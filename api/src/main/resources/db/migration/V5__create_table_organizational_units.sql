@@ -70,6 +70,8 @@ CREATE TRIGGER tg_organizational_unit_relations_audit
     FOR EACH ROW
 EXECUTE FUNCTION f_audit('parent=parent_id', 'child=child_id');
 
+CREATE INDEX idx_organizational_unit_relations_child_id ON organizational_unit_relations (child_id);
+
 COMMENT ON TABLE organizational_unit_relations IS 'Stores direct parent-child relationships. This is the source of truth for the graph structure.';
 
 COMMENT ON COLUMN organizational_unit_relations.our_id IS 'Primary key (UUID) of the organizational unit relation.';
@@ -81,6 +83,7 @@ COMMENT ON COLUMN organizational_unit_relations.insert_date IS 'Date and time wh
 COMMENT ON COLUMN organizational_unit_relations.update_date IS 'Date and time when the account record was last updated. Default is now(). Stored in UTC (TIMESTAMPTZ).';
 
 COMMENT ON TRIGGER tg_organizational_unit_relations_audit ON organizational_unit_relations IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on organizational_unit_relations to record the change, with the related parent and child organizational units, in the audit table.';
+COMMENT ON INDEX idx_organizational_unit_relations_child_id IS 'Index on child organizational unit identifier to optimize lookups and joins on organizational_unit_relations by child, such as the walk up to the ancestors of a unit.';
 
 -- =========================================================
 -- CLOSURE TABLE

@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account),
   `email` and `roles` claims.
 
+### Build
+
+- Resolved the authenticated account from the **`sub` claim** of the access token, matched against
+  `accounts.external_id`, instead of the `email` claim, which could be changed to impersonate another account. The
+  `sub` claim issued by the OIDC provider must equal the `external_id` of the account, otherwise its requests get
+  `401 Unauthorized`.
+- Made the **external identifier** of an account read-only once the account is created: `PUT /accounts/{id}` ignores
+  `externalId` and the account edit dialog no longer shows it, since an account administrator could otherwise bind an
+  account to the subject of another one and act with its rights. A database administrator can still fix a wrong
+  `external_id` with an SQL `UPDATE`, described in `docs/configuration/authentication/oidc.md`.
+
 ## [0.12.3] - 2026-12-07
 
 ### Fixed
@@ -56,26 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `defaultSort` option of `AccountsPage.json`, available since lin-pulsar 0.3.14.
 - Removed the `@module-federation/dts-plugin>undici` **override** of the UI: `@module-federation/dts-plugin` 2.9.4
   now depends on undici 7.30.1 itself, which keeps the fixes of the undici CVEs announced in 0.12.0.
-
-### Fixed
-
-#### Security
-
-- Fixed CVE-2026-120216 affecting fastify, used by the UI server.
-- Fixed CVE-2026-120213, CVE-2026-127060, CVE-2026-129500, CVE-2026-129502, CVE-2026-130647 and CVE-2026-133111
-  affecting `@fastify/http-proxy`, used by the UI server.
-- Fixed CVE-2026-127064, CVE-2026-130886 and CVE-2026-133212 affecting `@fastify/reply-from`, used by the UI server.
-- Fixed CVE-2026-130811 affecting `@fastify/static`, used by the UI server.
-- Fixed GHSA-6p98-c9vp-9m6w, GHSA-m43j-pwxc-mfqv and GHSA-rxmf-c4rq-fwr6 affecting Quasar.
-- Fixed GHSA-j5fg-jh38-f8q6 affecting `@quasar/app-vite`.
-- Fixed CVE-2026-140097 affecting Vite.
-- Fixed GHSA-473g-cvf6-mfxj, GHSA-4fx6-3h3f-fh66, GHSA-7356-3q55-jvxm, GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96 and
-  GHSA-jrxq-gc2q-9357 affecting vue-i18n, `@intlify/core-base` and `@intlify/shared`.
-
-### Build
-
-- Upgraded the **linagora/lin-pulsar** Docker image to version 0.3.15 in the demo and E2E environments.
-- Upgraded **Trivy** to version 0.76.2 in the scans of the Docker images in the CI.
 
 ## [0.12.0] - 2026-11-16
 

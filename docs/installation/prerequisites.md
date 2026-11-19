@@ -21,7 +21,6 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 ### 1️⃣ Database
 
 * **PostgreSQL** (version 18 or later)
-* Database user with **create/read/write privileges**
 * Database accessible from the LinId backend
 
 The LinId database needs the following PostgreSQL roles:

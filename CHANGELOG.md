@@ -18,21 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the **declaration of the SUPER_ADMIN through configuration** (`LINID_SUPER_ADMIN_SUB`): the account whose
   `external_id` equals this value is the SUPER_ADMIN, without anything written to the database, and the API logs a
   warning naming it at each startup while the variable is set.
-- Added the **global roles** (`global_roles` table, audited in `global_roles_audit`) and their endpoints
+- Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
   (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
   `DELETE /accounts/{accountId}/global-roles/{role}`), open to every authenticated user.
-- Added the **managers of an organizational unit**: the `organizational_unit_managers` table with its audit table and
+- Added the **managers of an organizational unit**: the `organizational_unit_managers` table with its audit trigger and
   SQL view, and the endpoints to list (`GET /organizational-units/{id}/managers`), add
   (`POST /organizational-units/{id}/managers`) and remove (`DELETE /organizational-units/{id}/managers/{accountId}`) a
   manager. A manager does not need to be attached to the organizational unit, can remove themselves, and the last
   manager can be removed. Deleting an organizational unit or an account removes its managers. These endpoints are open
   to every authenticated user.
-- Added the **managers of an application**: the `application_managers` table with its audit table and SQL view, and
+- Added the **managers of an application**: the `application_managers` table with its audit trigger and SQL view, and
   the endpoints to list (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
   (`DELETE /applications/{id}/managers/{accountId}`) a manager. A manager can remove themselves, and the last manager
   can be removed. Deleting an application or an account removes its managers. These endpoints are open to every
   authenticated user.
-- Added the **managers of a group**: the `group_managers` table with its audit table and SQL view, and the endpoints
+- Added the **managers of a group**: the `group_managers` table with its audit trigger and SQL view, and the endpoints
   to list (`GET /groups/{id}/managers`), add (`POST /groups/{id}/managers`) and remove
   (`DELETE /groups/{id}/managers/{accountId}`) a manager. A manager does not need to be a member of the group, can
   remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A
@@ -48,6 +48,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Backend
 
+- Changed the **audit of the database**: the 14 `*_audit` tables and their trigger functions are replaced by a single
+  `audit` table, filled by the generic trigger function `f_audit()`. A table is audited when the migration that creates
+  it also creates its trigger, whose arguments name the related rows to keep in the payload (for instance
+  `'account=act_id'`). The payload holds the changed row under `row`, the author under `changed_by` and one entry per
+  related row. The author is the account calling the API, read with `current_account_id()`: a deletion is now credited
+  to the account deleting the row, not to the last one that updated it. Without any context, the author of an insert
+  or an update is the account in the `updated_by` (or `created_by`) column of the row, and a deletion has no author. A
+  change in the system context (OPA deployment scheduler) has no author either.
+- Changed the migrations of the **SQL views** to create every view with `CREATE OR REPLACE VIEW`.
 - Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account)
   and `email` claims.
 - Changed the **group hierarchy** to be stored in the `group_closures` closure table, maintained by triggers on
@@ -65,7 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed the `Administrator` application role of the `LINID` application, replaced by the global roles.
 
-### Build
+### Fixed
+
+#### Security
 
 - Resolved the authenticated account from the **`sub` claim** of the access token, matched against
   `accounts.external_id`, instead of the `email` claim, which could be changed to impersonate another account. The
@@ -76,9 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account to the subject of another one and act with its rights. A database administrator can still fix a wrong
   `external_id` with an SQL `UPDATE`, described in `docs/configuration/authentication/oidc.md`.
 
-### Fixed
-
-#### Security
+#### Backend
 
 - Fixed the **deletion of an organizational unit relation**, which left in `organizational_unit_closures` the paths
   from the former ancestors to the child and its descendants: they are now rebuilt from

@@ -56,13 +56,3 @@ SELECT COALESCE(current_setting('linid.is_super_admin', true), '') = 'true';
 $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION is_super_admin() IS 'Returns true when the caller is the SUPER_ADMIN or runs in a system context, read from the linid.is_super_admin variable that the API sets for each transaction. Returns false when no context is set.';
-
-DO $$
-    BEGIN
-        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'audit_trigger_role') THEN
-            CREATE ROLE audit_trigger_role NOLOGIN;
-        END IF;
-    END
-$$;
-
-GRANT CREATE ON SCHEMA public TO audit_trigger_role;

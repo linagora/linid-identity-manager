@@ -18,6 +18,14 @@ CREATE TRIGGER tg_organizational_unit_managers_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
+GRANT SELECT ON organizational_unit_managers TO audit_trigger_role;
+
+CREATE TRIGGER tg_organizational_unit_managers_audit
+    AFTER INSERT OR UPDATE OR DELETE
+    ON organizational_unit_managers
+    FOR EACH ROW
+EXECUTE FUNCTION f_audit('organizational_unit=oun_id', 'account=act_id');
+
 COMMENT ON TABLE organizational_unit_managers IS 'Stores the managers of each organizational unit. A manager does not need to be attached to the organizational unit as an account.';
 
 COMMENT ON COLUMN organizational_unit_managers.oum_id IS 'Primary key (UUID) of the organizational unit manager.';
@@ -33,3 +41,4 @@ COMMENT ON CONSTRAINT uk_organizational_unit_managers_oun_id_act_id ON organizat
 COMMENT ON INDEX idx_organizational_unit_managers_act_id IS 'Index on account identifier to optimize lookups of the organizational units managed by an account.';
 
 COMMENT ON TRIGGER tg_organizational_unit_managers_set_update_date ON organizational_unit_managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
+COMMENT ON TRIGGER tg_organizational_unit_managers_audit ON organizational_unit_managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on organizational_unit_managers to record the change, with the related organizational unit and account, in the audit table.';

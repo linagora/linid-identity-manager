@@ -22,6 +22,14 @@ CREATE TRIGGER tg_global_roles_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
+GRANT SELECT ON global_roles TO audit_trigger_role;
+
+CREATE TRIGGER tg_global_roles_audit
+    AFTER INSERT OR UPDATE OR DELETE
+    ON global_roles
+    FOR EACH ROW
+EXECUTE FUNCTION f_audit('account=act_id');
+
 COMMENT ON TABLE global_roles IS 'Stores the global roles held by accounts. An account can hold several roles and gets the union of their rights. The SUPER_ADMIN is declared by configuration and never stored here.';
 
 COMMENT ON COLUMN global_roles.gro_id IS 'Primary key (UUID) of the global role assignment.';
@@ -36,3 +44,4 @@ COMMENT ON CONSTRAINT uk_global_roles_act_id_role ON global_roles IS 'Ensures th
 COMMENT ON CONSTRAINT ck_global_roles_role ON global_roles IS 'Restricts the role to the known global roles; SUPER_ADMIN is excluded because it is declared by configuration.';
 
 COMMENT ON TRIGGER tg_global_roles_set_update_date ON global_roles IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
+COMMENT ON TRIGGER tg_global_roles_audit ON global_roles IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on global_roles to record the change, with the related account, in the audit table.';

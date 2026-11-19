@@ -18,6 +18,14 @@ CREATE TRIGGER tg_application_managers_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
+GRANT SELECT ON application_managers TO audit_trigger_role;
+
+CREATE TRIGGER tg_application_managers_audit
+    AFTER INSERT OR UPDATE OR DELETE
+    ON application_managers
+    FOR EACH ROW
+EXECUTE FUNCTION f_audit('application=app_id', 'account=act_id');
+
 COMMENT ON TABLE application_managers IS 'Stores the managers of each application.';
 
 COMMENT ON COLUMN application_managers.apm_id IS 'Primary key (UUID) of the application manager.';
@@ -33,3 +41,4 @@ COMMENT ON CONSTRAINT uk_application_managers_app_id_act_id ON application_manag
 COMMENT ON INDEX idx_application_managers_act_id IS 'Index on account identifier to optimize lookups of the applications managed by an account.';
 
 COMMENT ON TRIGGER tg_application_managers_set_update_date ON application_managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
+COMMENT ON TRIGGER tg_application_managers_audit ON application_managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on application_managers to record the change, with the related application and account, in the audit table.';

@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A
   manager of an organizational unit, or of one of its parent units, who creates a group in this unit (`POST /groups`)
   becomes a manager of the new group. These endpoints are open to every authenticated user.
+- Added the **Row-Level Security (RLS) context of each transaction**: the API sets the `linid.account_id`,
+  `linid.is_super_admin` and `linid.super_admin_sub` variables, local to the transaction so they never leak to the next
+  request using the same connection, for the authenticated account, or a full-access context for the operations not
+  bound to a user (resolution of the account at authentication, read of the root organizational unit, OPA deployment
+  scheduler). The `current_account_id()` and `is_super_admin()` SQL functions read the first two.
 
 ### Changed
 
@@ -50,6 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   length, and `group_ancestors_view` reads this table instead of a recursive query. Each statement creating, moving
   or deleting groups first takes a transaction-level advisory lock, so that concurrent changes of the hierarchy run
   one at a time, without deadlocking, and can neither close a cycle nor leave wrong paths.
+- Changed the **loading of the root organizational unit** to happen at startup instead of on first use: the API now
+  refuses to start when the root organizational unit is missing, instead of answering `500 Internal Server Error` when
+  an organizational unit is updated or deleted.
 
 ### Removed
 

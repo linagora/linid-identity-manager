@@ -89,7 +89,7 @@
           "type": "Type",
           "separator": "or"
         },
-        "parentId": {
+        "id": {
           "type": "Organizational unit",
           "separator": "or",
           "value": "{name}"
@@ -116,7 +116,7 @@
         "columnFilter": {
           "name": "Name",
           "type": "Type",
-          "parentId": "Organizational unit",
+          "id": "Organizational unit",
           "roleNames": "Functional role",
           "createdBy": "Created by",
           "insertDate": "Creation date"

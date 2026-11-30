@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account),
   `email` and `roles` claims.
 
+#### Frontend
+
+- Changed the **organizational unit filter of the organizational units list** to keep the ticked organizational units
+  instead of their children.
+
 ### Fixed
 
 #### Security

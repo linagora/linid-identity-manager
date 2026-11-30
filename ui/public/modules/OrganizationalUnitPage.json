@@ -45,7 +45,7 @@
         }
       },
       {
-        "name": "parentId",
+        "name": "id",
         "type": "tree",
         "options": {
           "url": "/organizational-units",

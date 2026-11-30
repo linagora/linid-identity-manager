@@ -89,7 +89,7 @@
           "type": "Type",
           "separator": "ou"
         },
-        "parentId": {
+        "id": {
           "type": "Unité organisationnelle",
           "separator": "ou",
           "value": "{name}"
@@ -116,7 +116,7 @@
         "columnFilter": {
           "name": "Nom",
           "type": "Type",
-          "parentId": "Unité organisationnelle",
+          "id": "Unité organisationnelle",
           "roleNames": "Rôle fonctionnel",
           "createdBy": "Créé par",
           "insertDate": "Date de création"

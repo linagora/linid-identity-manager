@@ -44,7 +44,7 @@ node "Docker Network (linid-e2e-network)\nTrust assumption: plain-text flows rel
   rectangle "**UI server (BFF)**\nimage: linid-identity-manager-ui\nFastify (HTTPS)\n:9000 -> :443" as ui <<ui>>
   rectangle "**LinID API**\nimage: linid-identity-manager-api\nSpring Boot (HTTPS)\n:8443" as api <<api>>
   rectangle "**LinID Sync API**\nimage: linid-identity-manager-sync-api\nSpring Boot (HTTPS, mutual TLS)\n:8444 -> :8443" as sync_api <<api>>
-  rectangle "**LinPulsar** (LinOpenFactory)\nimage: linagora/lin-pulsar:v0.3.6\nHTTP :80" as lin_pulsar <<lof>>
+  rectangle "**LinPulsar** (LinOpenFactory)\nimage: linagora/lin-pulsar:v0.3.15\nHTTP :80" as lin_pulsar <<lof>>
   rectangle "**LemonLDAP::NG**\nimage: lemonldapng/lemonldap-ng:2.23\nHTTP :80" as auth <<auth>>
   rectangle "**OPA**\nimage: openpolicyagent/opa:1.18.1\nHTTP :8181" as opa <<opa>>
   rectangle "**Apache Superset** (optional)\nFROM apache/superset:6.1.0\nGunicorn (HTTPS)\n:8088 -> :8443" as superset <<superset>>

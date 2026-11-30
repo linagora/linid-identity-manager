@@ -15,6 +15,10 @@
     "idKey": "id",
     "enableActions": true,
     "creationPagePath": "/accounts/new",
+    "defaultSort": {
+      "sortBy": "updateDate",
+      "descending": true
+    },
     "filters": [
       {
         "name": "firstname",

@@ -681,3 +681,4 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "1"
           skip-files: ${{ matrix.skip-files }}
+          timeout: 15m

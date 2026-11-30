@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-11-30
+
+### Changed
+
+#### Frontend
+
+- Upgraded `@linagora/lin-pulsar-core` to **0.1.13** and the dependencies of the UI and of the UI server, including
+  Quasar 2.35.6, Vue 3.5.46, Vue Router 5.5, Vue I18n 11.4.23, Vite 8.3.8 and Vitest 5.1.
+
+### Build
+
+- Upgraded the **linagora/lin-pulsar** Docker image to version 0.3.11 in the demo and E2E environments.
+- Upgraded **Trivy** to version 0.76.2 in the scans of the Docker images in the CI.
+
 ## [0.12.0] - 2026-11-16
 
 ### Added
@@ -749,3 +763,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.11.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.11.3
 [0.11.4]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.11.4
 [0.12.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.0
+[0.13.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.13.0

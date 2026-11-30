@@ -153,15 +153,15 @@ export default defineConfig((ctx) => {
             shared: {
               vue: {
                 singleton: true,
-                requiredVersion: '3.5.44',
+                requiredVersion: '3.5.46',
               },
               'vue-router': {
                 singleton: true,
-                requiredVersion: '5.4.0',
+                requiredVersion: '5.5.1',
               },
               quasar: {
                 singleton: true,
-                requiredVersion: '2.35.2',
+                requiredVersion: '2.35.6',
               },
               '@linagora/lin-pulsar-core': {
                 singleton: true,
@@ -173,7 +173,7 @@ export default defineConfig((ctx) => {
               },
               'vue-i18n': {
                 singleton: true,
-                requiredVersion: '11.4.16',
+                requiredVersion: '11.4.23',
               },
             },
           })

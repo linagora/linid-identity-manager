@@ -33,7 +33,7 @@ System_Boundary(sso, "SSO / Identity") {
 
 ' --- Middle: LinID ----------------------------------------------------------------
 System_Boundary(linid, "LinID Identity Manager") {
-  Container(spa, "LinID UI (SPA)", "Vue 3.5, Quasar 2.35.2, Module Federation host", "Runs in the browser, pages built from config.json with LinPulsar components. Holds only a session cookie.")
+  Container(spa, "LinID UI (SPA)", "Vue 3.5, Quasar 2.35.6, Module Federation host", "Runs in the browser, pages built from config.json with LinPulsar components. Holds only a session cookie.")
   Container(bff, "UI server (BFF)", "Node.js, Fastify 5", "Serves the SPA; OIDC (code + PKCE); tokens kept in a server session; proxies /backend, /auth, /lin-pulsar.")
   Container(api, "LinID API", "Java 25, Spring Boot 4.1, JPA, Flyway", "REST API for identities, applications, rules, avatars, preferences, i18n. Deploys Rego policies, issues Superset guest tokens.")
   Container(sync_api, "LinID Sync API", "Java 25, Spring Boot 4.1, Spring Batch", "Batch jobs building the payload of each account and computing its rights (allow, roles, claims) on each application with OPA. Mutual TLS.")

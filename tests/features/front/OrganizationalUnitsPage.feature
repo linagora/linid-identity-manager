@@ -85,20 +85,18 @@ Feature: Test Organizational Units page display
     And  I expect the HTML element '[data-cy="cell-name_00000000-0000-4000-8000-00000000000b"]' contains "Company B"
 
     ## 106 Should display the organizational unit name in the tree filter chip
-    # Dept A1-1 and Dept A1-2 are the two organizational units whose parent is Division A1.
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units"
 
     When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
-    And  I click on '[data-cy="lin-pulsar-filter-panel_item-parentId"]'
+    And  I click on '[data-cy="lin-pulsar-filter-panel_item-id"]'
     And  I click on '[data-cy="generic-tree-checkbox-00000000-0000-4000-8000-00000000000c"]'
     And  I click on '[data-cy="tree-search-filter-panel_search"]'
-    Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units?parentId=00000000-0000-4000-8000-00000000000c"
-    And  I expect the HTML element '[data-cy="item-row"]' appear 2 times on screen
-    And  I expect the HTML element '[data-cy="cell-name_00000000-0000-4000-8000-00000000000f"]' contains "Dept A1-1"
-    And  I expect the HTML element '[data-cy="cell-name_00000000-0000-4000-8000-0000000000a1"]' contains "Dept A1-2"
-    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_parentId"]' contains "Division A1"
-    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_parentId"]' not contains "00000000-0000-4000-8000-00000000000c"
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units?id=00000000-0000-4000-8000-00000000000c"
+    And  I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
+    And  I expect the HTML element '[data-cy="cell-name_00000000-0000-4000-8000-00000000000c"]' contains "Division A1"
+    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_id"]' contains "Division A1"
+    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_id"]' not contains "00000000-0000-4000-8000-00000000000c"
 
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units"

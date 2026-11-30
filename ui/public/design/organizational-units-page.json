@@ -50,7 +50,7 @@
           },
           "q-chip": {}
         },
-        "parentId": {
+        "id": {
           "q-avatar": {
             "size": "28px",
             "color": "blue-8",

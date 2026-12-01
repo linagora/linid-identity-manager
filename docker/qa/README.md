@@ -23,7 +23,6 @@ task stop:qa    # deletes the containers and the volumes
 | ui                          | https://linid.localtest.me:19320   | UI and OIDC portal (`/auth`)   |
 | api                         | https://127.0.0.1:19321            | API, health `/actuator/health` |
 | sync-api                    | https://127.0.0.1:19322            | sync-api (mutual TLS)          |
-| auth                        | http://127.0.0.1:19323             | LemonLDAP::NG, debugging only  |
 | db, init-db, opa, lin-pulsar | (internal network)                | Same as the E2E environment    |
 
 Accounts: `admin`, `user1`, `user2`, `noaccount`, all with the password `password`. The certificates come from the

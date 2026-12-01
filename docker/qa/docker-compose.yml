@@ -41,8 +41,6 @@ services:
     env_file:
       - ../e2e/env/lemon.env
       - ./env/qa.env
-    ports:
-      - "127.0.0.1:19323:80"
     volumes:
       - ./resources/${CONFIG_DIR}/llng/conf:/var/lib/lemonldap-ng/conf
       - ./resources/oidc.key:/etc/keys/oidc.key:ro
@@ -123,9 +121,6 @@ services:
       - ../e2e/env/ui.env
     environment:
       APP_ENV: ${ENVIRONMENT}
-      OIDC_CLIENT_SECRET: linid-im-secret   # the public test value of docker/e2e/env/e2e.env, shared with LemonLDAP
-      LEMONLDAP_PORTAL_HOSTNAME: ${LEMONLDAP_PORTAL_HOSTNAME}
-      LEMONLDAP_REDIRECT_URL: ${LEMONLDAP_REDIRECT_URL}
     # The public address resolves to this container inside the network: the API and the UI server reach the OIDC
     # issuer through it, and so does a browser running in this network
     networks:

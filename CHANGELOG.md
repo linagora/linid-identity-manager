@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] - 2026-12-01
+
+### Changed
+
+#### Frontend
+
+- Upgraded `@linagora/lin-pulsar-core` to **0.1.13** and the dependencies of the UI and of the UI server, including
+  Quasar 2.35.6, Vue 3.5.46, Vue Router 5.5, Vue I18n 11.4.23, Vite 8.3.8 and Vitest 5.1.
+- The generic tables **no longer sort their rows by last update date** until a column is sorted
+  (`@linagora/lin-pulsar-core` 0.1.12): the lists without a default order in the API, such as the applications list,
+  are now displayed in the order returned by the database. The accounts list keeps this order through the
+  `defaultSort` option of `AccountsPage.json`, available since lin-pulsar 0.3.14.
+- Removed the `@module-federation/dts-plugin>undici` **override** of the UI: `@module-federation/dts-plugin` 2.9.4
+  now depends on undici 7.30.1 itself, which keeps the fixes of the undici CVEs announced in 0.12.0.
+
+### Fixed
+
+#### Security
+
+- Fixed CVE-2026-120216 affecting fastify, used by the UI server.
+- Fixed CVE-2026-120213, CVE-2026-127060, CVE-2026-129500, CVE-2026-129502, CVE-2026-130647 and CVE-2026-133111
+  affecting `@fastify/http-proxy`, used by the UI server.
+- Fixed CVE-2026-127064, CVE-2026-130886 and CVE-2026-133212 affecting `@fastify/reply-from`, used by the UI server.
+- Fixed CVE-2026-130811 affecting `@fastify/static`, used by the UI server.
+- Fixed GHSA-6p98-c9vp-9m6w, GHSA-m43j-pwxc-mfqv and GHSA-rxmf-c4rq-fwr6 affecting Quasar.
+- Fixed GHSA-j5fg-jh38-f8q6 affecting `@quasar/app-vite`.
+- Fixed CVE-2026-140097 affecting Vite.
+- Fixed GHSA-473g-cvf6-mfxj, GHSA-4fx6-3h3f-fh66, GHSA-7356-3q55-jvxm, GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96 and
+  GHSA-jrxq-gc2q-9357 affecting vue-i18n, `@intlify/core-base` and `@intlify/shared`.
+
+### Build
+
+- Upgraded the **linagora/lin-pulsar** Docker image to version 0.3.15 in the demo and E2E environments.
+- Upgraded **Trivy** to version 0.76.2 in the scans of the Docker images in the CI.
+
 ## [0.12.0] - 2026-11-16
 
 ### Added
@@ -749,3 +784,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.11.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.11.3
 [0.11.4]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.11.4
 [0.12.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.0
+[0.12.1]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.1

@@ -146,6 +146,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    # The UI is the last service to start: once it is healthy, the seed is done
     depends_on:
       lin-pulsar:
         condition: service_started
@@ -153,6 +154,8 @@ services:
         condition: service_healthy
       auth:
         condition: service_healthy
+      init-db:
+        condition: service_completed_successfully
 
   lin-pulsar:
     image: linagora/lin-pulsar:v0.3.6

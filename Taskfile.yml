@@ -310,21 +310,54 @@ tasks:
 
   start:qa:
     desc: Start the QA environment (all-in-Docker, on its own ports)
+    dir: docker/qa
+    # CONFIG_DIR for the preconditions, and the addresses shown once the stack is ready
+    dotenv: ["env/qa.env"]
+    vars:
+      LOG_FILE: /tmp/linid-qa-docker.log
+    preconditions:
+      # Docker would create each missing file as a directory owned by root, which task setup:qa could not replace
+      - sh: |
+          test -f resources/server.crt \
+            && test -f resources/${CONFIG_DIR}/llng/conf/lmConf-1.json \
+            && test -f resources/${CONFIG_DIR}/conf/server-config.json
+        msg: "The QA environment is not set up: run task setup:qa first"
+      - sh: |
+          docker image inspect linid-identity-manager-api linid-identity-manager-sync-api linid-identity-manager-ui \
+            >/dev/null 2>&1
+        msg: "The images of the QA environment are missing: run task setup:qa first"
     cmds:
       - echo "Starting all services..."
-      - task: start:service
-        vars:
-          SERVICE_NAME: Docker services
-          LOG_FILE: /tmp/linid-qa-docker.log
-          CMD: cd docker/qa && docker compose --env-file env/qa.env up -d --quiet-pull
-          HEALTHCHECK: curl -sk https://linid.localtest.me:19320/health >/dev/null 2>&1
-          TIMEOUT: 360
+      - cmd: |
+          compose() { docker compose --env-file env/qa.env "$@"; }
+          # Shows why the stack is not ready: the output of compose, the state of each service and the logs of
+          # those neither healthy, running without a healthcheck, nor exited successfully
+          report() {
+            printf "\r  ✗ %s — see {{.LOG_FILE}}\n" "$1"
+            tail -n 20 {{.LOG_FILE}} | sed 's/^/    /'
+            compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
+            for s in $(compose ps -a --format '{{"{{"}}.Service{{"}}"}}|{{"{{"}}.State{{"}}"}}|{{"{{"}}.Health{{"}}"}}|{{"{{"}}.ExitCode{{"}}"}}' \
+                | awk -F'|' '!($2 == "running" && ($3 == "" || $3 == "healthy")) && !($2 == "exited" && $4 == 0) { print $1 }'); do
+              echo "  ── logs of $s"
+              compose logs --no-log-prefix --tail 30 "$s" | sed 's/^/    /'
+            done
+            exit 1
+          }
+          printf "  ⏳ Starting Docker services (up to 6 minutes)..."
+          # --wait stops at the first service which exits or turns unhealthy, instead of waiting for the timeout. The
+          # seed (init-db, init-avatars) is checked too: the ui and api services wait for its successful completion.
+          compose up -d --quiet-pull --wait --wait-timeout 360 > {{.LOG_FILE}} 2>&1 \
+            || report "Docker services failed to start"
+          printf "\r  ✔ Docker services started                       \n"
       - echo ""
       - echo "  ✔ QA environment ready!"
-      - echo "  → https://linid.localtest.me:19320"
+      - echo "    Application → https://${PORTAL_HOSTNAME}:${UI_PORT} (admin / password)"
+      # localhost, not 127.0.0.1: the certificate names localhost, but no IP address
+      - echo "    API         → https://localhost:${API_PORT}"
+      - echo "    sync-api    → https://localhost:${SYNC_API_PORT} (mutual TLS)"
       - echo ""
       - echo "  Logs:"
-      - echo "    Docker       /tmp/linid-qa-docker.log"
+      - echo "    Docker       {{.LOG_FILE}}"
 
   stop:qa:
     desc: Stop the QA environment and delete its data

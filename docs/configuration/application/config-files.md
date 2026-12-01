@@ -805,6 +805,8 @@ LINID_SUPER_ADMIN_SUB=admin
 
 * The account must already exist in LinId: a token matching no account is rejected with `401`. Creating this account
   on an empty database is not handled.
+* Each transaction run for this account sets `linid.is_super_admin` to `true` in its Row-Level Security (RLS)
+  context, read by the `is_super_admin()` SQL function.
 * At each startup, while the variable is set, the API logs a warning naming the declared `external_id`.
 * To revoke the role, for example once an administrators manager is named, remove the variable then restart the API:
   the account loses the role and the warning is no longer logged.

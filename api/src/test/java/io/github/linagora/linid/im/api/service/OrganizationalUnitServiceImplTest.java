@@ -38,6 +38,7 @@ import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUn
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitStatusMapperImpl;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountView;
@@ -75,6 +76,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.hibernate.exception.ConstraintViolationException;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -88,6 +90,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 
 import java.util.List;
 import java.util.Map;
@@ -164,6 +168,12 @@ class OrganizationalUnitServiceImplTest {
     private OrganizationalUnitStatusMapperImpl organizationalUnitStatusMapper = new OrganizationalUnitStatusMapperImpl();
 
 
+    @Mock
+    private RlsInterceptor rlsInterceptor;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     @InjectMocks
     private OrganizationalUnitServiceImpl service;
 
@@ -181,31 +191,48 @@ class OrganizationalUnitServiceImplTest {
     }
 
     @Test
-    @DisplayName("should retrieve once the root organizational unit")
-    void testGetRoot_shouldRetrieveOnce() {
+    @DisplayName("should return the root organizational unit loaded at startup without reading it again")
+    void testGetRoot_shouldReturnLoadedRoot() {
         var root = OrganizationalUnit.builder()
             .id(UUID.randomUUID())
             .name("root")
             .type("root")
             .build();
+        loadRoot(root);
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        assertEquals(root, service.getRoot());
+        assertEquals(root, service.getRoot());
+        verify(organizationalUnitRepository, times(1)).findByNameAndType("root", "root");
+    }
 
-        var value = service.getRoot();
-        assertEquals(root, value);
+    @Test
+    @DisplayName("should load the root organizational unit in a read-only transaction with a system RLS context")
+    void testLoadRoot_shouldReadInSystemTransaction() {
+        var root = OrganizationalUnit.builder()
+            .id(UUID.randomUUID())
+            .name("root")
+            .type("root")
+            .build();
+        when(organizationalUnitRepository.findByNameAndType("root", "root")).thenReturn(Optional.of(root));
 
-        value = service.getRoot();
-        assertEquals(root, value);
-        verify(organizationalUnitRepository, times(1)).findByNameAndType(any(), any());
+        service.loadRoot();
+
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        var inOrder = inOrder(transactionManager, rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(transactionManager).getTransaction(definition.capture());
+        inOrder.verify(rlsInterceptor).securizeAsSystem();
+        inOrder.verify(organizationalUnitRepository).findByNameAndType("root", "root");
+        inOrder.verify(transactionManager).commit(any());
+        assertTrue(definition.getValue().isReadOnly());
     }
 
     @Test
     @DisplayName("should throw exception without root organizational unit")
-    void testGetRoot_shouldThrowException() {
+    void testLoadRoot_shouldThrowException() {
         when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.empty());
 
         var exception = assertThrows(ApiException.class,
-            () -> service.getRoot());
+            () -> service.loadRoot());
         assertEquals(500, exception.getStatusCode());
         assertEquals("error.organizational.unit.root.not_found", exception.getError().key());
     }
@@ -296,6 +323,10 @@ class OrganizationalUnitServiceImplTest {
 
         var result = service.create(userPrincipal, entity);
         assertEquals(expected, result);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).findById(uuid);
     }
 
     @Test
@@ -309,6 +340,26 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.organizational.unit.not_found", exception.getError().key());
         assertEquals(uuid.toString(), exception.getError().context().get("id"));
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).findById(uuid);
+    }
+
+    @Test
+    @DisplayName("findViewById should return the view of the organizational unit")
+    void testFindViewById_shouldReturnView() {
+        var uuid = UUID.randomUUID();
+        var view = new OrganizationalUnitDistinctView();
+        when(organizationalUnitDistinctViewRepository.findFirstById(uuid)).thenReturn(Optional.of(view));
+
+        var result = service.findViewById(userPrincipal, uuid);
+
+        assertEquals(view, result);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitDistinctViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitDistinctViewRepository).findFirstById(uuid);
     }
 
     @Test
@@ -322,12 +373,16 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
         when(organizationalUnitRepository.existsById(uuid)).thenReturn(true);
 
         service.deleteById(userPrincipal, uuid);
 
         verify(organizationalUnitRepository).deleteById(uuid);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(uuid);
     }
 
     @Test
@@ -352,6 +407,11 @@ class OrganizationalUnitServiceImplTest {
             ArgumentMatchers.any(),
             ArgumentMatchers.any(),
             ArgumentMatchers.any());
+
+        var inOrder = inOrder(rlsInterceptor, executor);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(executor).findDistinctPageEntities(
+            ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -372,6 +432,11 @@ class OrganizationalUnitServiceImplTest {
         verify(organizationalUnitAccountViewRepository).findAll(
             ArgumentMatchers.any(),
             any(Pageable.class));
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitAccountViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitAccountViewRepository).findAll(
+            ArgumentMatchers.<Specification<OrganizationalUnitAccountView>>any(), any(Pageable.class));
     }
 
     @Test
@@ -398,6 +463,10 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(userPrincipal.getId(), result.getCreatedBy());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
         verify(accountService).existsById(userPrincipal, accountId);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(organizationalUnitId);
     }
 
     @Test
@@ -493,6 +562,10 @@ class OrganizationalUnitServiceImplTest {
 
         assertEquals(Map.of("key", "updated"), result.getExtraParameters());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(organizationalUnitId);
     }
 
     @Test
@@ -599,6 +672,10 @@ class OrganizationalUnitServiceImplTest {
         assertDoesNotThrow(() -> service.detachAccount(userPrincipal, organizationalUnitId, accountId));
 
         verify(organizationalUnitAccountRepository).delete(entity);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(organizationalUnitId);
     }
 
     @Test
@@ -650,6 +727,11 @@ class OrganizationalUnitServiceImplTest {
         verify(organizationalUnitManagerViewRepository).findAll(
             ArgumentMatchers.<Specification<OrganizationalUnitManagerView>>any(),
             any(Pageable.class));
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitManagerViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitManagerViewRepository).findAll(
+            ArgumentMatchers.<Specification<OrganizationalUnitManagerView>>any(), any(Pageable.class));
     }
 
     @Test
@@ -672,6 +754,10 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(userPrincipal.getId(), result.getCreatedBy());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
         verify(accountService).existsById(userPrincipal, accountId);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(organizationalUnitId);
     }
 
     @Test
@@ -830,7 +916,9 @@ class OrganizationalUnitServiceImplTest {
 
         assertDoesNotThrow(() -> service.removeManager(userPrincipal, organizationalUnitId, accountId));
 
-        InOrder order = inOrder(organizationalUnitManagerRepository);
+        InOrder order = inOrder(rlsInterceptor, organizationalUnitRepository, organizationalUnitManagerRepository);
+        order.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        order.verify(organizationalUnitRepository).existsById(organizationalUnitId);
         order.verify(organizationalUnitManagerRepository).delete(entity);
         order.verify(organizationalUnitManagerRepository).flush();
     }
@@ -901,7 +989,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
 
         var exception = assertThrows(ApiException.class,
             () -> service.deleteById(userPrincipal, uuid));
@@ -920,7 +1008,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
 
         var exception = assertThrows(ApiException.class,
             () -> service.deleteById(userPrincipal, uuid));
@@ -950,6 +1038,10 @@ class OrganizationalUnitServiceImplTest {
         when(organizationalUnitRepository.existsById(any())).thenReturn(true);
 
         assertDoesNotThrow(() -> service.existsById(userPrincipal, uuid));
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(uuid);
     }
 
     @Test
@@ -963,8 +1055,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any()))
-            .thenReturn(Optional.of(root));
+        loadRoot(root);
 
         var record = new OrganizationalUnitRecord(rootId, "test", "test", Map.of());
 
@@ -986,8 +1077,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any()))
-            .thenReturn(Optional.of(root));
+        loadRoot(root);
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "root", "test", Map.of());
 
@@ -1010,8 +1100,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any()))
-            .thenReturn(Optional.of(root));
+        loadRoot(root);
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "test", "root", Map.of());
 
         var exception = assertThrows(ApiException.class,
@@ -1033,8 +1122,7 @@ class OrganizationalUnitServiceImplTest {
             .type("root")
             .build();
 
-        when(organizationalUnitRepository.findByNameAndType(any(), any()))
-            .thenReturn(Optional.of(root));
+        loadRoot(root);
         when(organizationalUnitRepository.findAll(any(SpringQueryFilterSpecification.class))).thenReturn(List.of(new OrganizationalUnit()));
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "test", "test", Map.of());
@@ -1071,7 +1159,7 @@ class OrganizationalUnitServiceImplTest {
             .build();
 
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
         when(organizationalUnitRepository.save(any())).thenReturn(updated);
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of());
@@ -1081,6 +1169,12 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(updated, result);
 
         verify(organizationalUnitRepository, times(1)).save(entity);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).findAll(any(SpringQueryFilterSpecification.class));
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).findById(uuid);
     }
 
     @Test
@@ -1155,6 +1249,12 @@ class OrganizationalUnitServiceImplTest {
             commonMapper.endOf(status.getSuspensionPeriod()).toInstant());
         verify(organizationalUnitSuspensionValidator).validate(status, record, uuid);
         verify(organizationalUnitStatusRepository).saveAndFlush(status);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository, organizationalUnitDistinctViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(uuid);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitDistinctViewRepository).findFirstById(uuid);
     }
 
     @Test
@@ -1216,6 +1316,12 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(userPrincipal.getId(), status.getUpdatedBy());
         verify(organizationalUnitReactivationValidator).validate(status, record, uuid);
         verify(organizationalUnitStatusRepository).saveAndFlush(status);
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository, organizationalUnitDistinctViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitRepository).existsById(uuid);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitDistinctViewRepository).findFirstById(uuid);
     }
 
     @Test
@@ -1230,7 +1336,7 @@ class OrganizationalUnitServiceImplTest {
             .extraParameters(Map.of("team", "core"))
             .build();
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
         when(organizationalUnitRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", null);
@@ -1296,7 +1402,7 @@ class OrganizationalUnitServiceImplTest {
             .extraParameters(Map.of("team", "core"))
             .build();
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
-        when(organizationalUnitRepository.findByNameAndType(any(), any())).thenReturn(Optional.of(root));
+        loadRoot(root);
         when(organizationalUnitRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of("team", "platform"));
@@ -1315,6 +1421,11 @@ class OrganizationalUnitServiceImplTest {
             accountId, organizationalUnitId)).thenReturn(true);
 
         assertTrue(service.isManagedBy(userPrincipal, organizationalUnitId, accountId));
+
+        var inOrder = inOrder(rlsInterceptor, organizationalUnitManagerRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(organizationalUnitManagerRepository).isManagerOfOrganizationalUnitOrAncestor(
+            accountId, organizationalUnitId);
     }
 
     @Test
@@ -1326,5 +1437,13 @@ class OrganizationalUnitServiceImplTest {
             accountId, organizationalUnitId)).thenReturn(false);
 
         assertFalse(service.isManagedBy(userPrincipal, organizationalUnitId, accountId));
+    }
+
+    /**
+     * Loads the given root organizational unit into the service, as done at startup.
+     */
+    private void loadRoot(final OrganizationalUnit root) {
+        when(organizationalUnitRepository.findByNameAndType("root", "root")).thenReturn(Optional.of(root));
+        service.loadRoot();
     }
 }

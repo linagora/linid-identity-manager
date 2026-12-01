@@ -84,6 +84,7 @@ When the token is valid but no account matches its `sub` claim, the API responds
 The SUPER_ADMIN is declared by configuration, never stored in the database: the account whose `external_id` (the `sub` claim of its tokens) equals `LINID_SUPER_ADMIN_SUB` has every right. The global roles, SUPER_ADMIN included, stay internal to the API and are not added to the tokens.
 
 - The declared account must already exist, since a token matching no account gets a `401`.
+- Each transaction run for this account sets `linid.is_super_admin` to `true` in its Row-Level Security (RLS) context, read by the `is_super_admin()` SQL function.
 - At each startup, while the variable is set, the API logs a warning naming the declared `external_id`.
 - To take the role away, for example once an administrators manager is named, remove the variable then restart the API: the account loses the role and the warning is no longer logged.
 

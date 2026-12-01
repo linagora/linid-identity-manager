@@ -3,7 +3,9 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 # CI supplies credentials as a BuildKit secret; local builds use Maven Central.
+# The Maven repository is a BuildKit cache, so that a rebuild does not download the dependencies again.
 RUN --mount=type=secret,id=maven_settings \
+    --mount=type=cache,target=/root/.m2 \
     if [ -f /run/secrets/maven_settings ]; then \
       mvn -B -s /run/secrets/maven_settings clean package -DskipTests; \
     else \

@@ -1,7 +1,7 @@
 {
   "environment": "__APP_ENV__",
   "http": {
-    "port": 443,
+    "port": ${UI_HTTP_PORT},
     "trustProxy": ${HTTP_TRUST_PROXY},
     "tls": {
       "cert": "${SERVER_CERT_PATH}",

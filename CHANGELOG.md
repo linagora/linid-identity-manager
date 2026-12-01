@@ -89,6 +89,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   organizational units, now first takes a transaction-level advisory lock, so that these changes run one at a time,
   without deadlocking.
 
+### Build
+
+- Added the **QA environment** (`docker/qa`), a throw-away stack built from the working tree for Twake QA or a
+  developer: the services of the E2E environment, with its seed, under the compose project `linid-qa`, on ports of its
+  own published on 127.0.0.1 only (UI and OIDC portal on `https://linid.localtest.me:19320`, API on
+  `https://localhost:19321`, sync-api on `https://localhost:19322`), run with `task setup:qa`, `task start:qa` and
+  `task stop:qa`.
+- Added BuildKit caches for the Maven repository and the pnpm store to the Dockerfiles of `api`, `sync-api` and `ui`,
+  and the `DOCKER_BUILD_NETWORK` variable to choose the network of the image builds.
+- Made `task stop:dev` and `task stop:e2e` also delete an environment whose containers have all exited (after a
+  reboot, for instance), with its volumes, instead of reporting it as not running.
+
 ## [0.12.0] - 2026-11-16
 
 ### Added

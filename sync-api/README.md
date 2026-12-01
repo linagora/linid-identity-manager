@@ -20,7 +20,7 @@ the computed rights to that database. They are started in two ways, never when t
 
 ## Prerequisites
 
-- Java 25, also needed by `task setup:dev` and `task setup:e2e`, which build the truststore with `keytool`
+- Java 25, also needed by `task setup:dev`, `task setup:e2e` and `task setup:qa`, which build the truststore with `keytool`
 - Maven 3.9+ (or the included `./mvnw` wrapper)
 - PostgreSQL 18
 

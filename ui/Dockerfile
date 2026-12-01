@@ -4,11 +4,12 @@ WORKDIR /app
 COPY . .
 ENV CI=true
 RUN rm -rf node_modules dist server/node_modules server/dist
-RUN pnpm install --frozen-lockfile
+# The pnpm store is a BuildKit cache, so that a rebuild does not download the dependencies again
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm build
 # Build the server, then extract it with its production dependencies only (no SPA nor dev dependencies)
 RUN pnpm --filter @linagora/linid-identity-manager-ui-server build
-RUN pnpm --filter @linagora/linid-identity-manager-ui-server --prod --config.inject-workspace-packages=true deploy /deploy/server
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm --filter @linagora/linid-identity-manager-ui-server --prod --config.inject-workspace-packages=true deploy /deploy/server
 
 FROM node:22-alpine
 # Only node runs here: the npm, corepack and yarn shipped by the official image are removed

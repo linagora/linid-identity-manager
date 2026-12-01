@@ -19,6 +19,7 @@ operating system survives environment restarts.
 ```bash
 task setup:certs        # dev + e2e
 task setup:certs:demo   # demo
+task setup:certs:qa     # qa (passwords of docker/e2e/env/cert.env)
 ```
 
 To start from scratch, delete `docker/certs/` and run the task again (you will need to

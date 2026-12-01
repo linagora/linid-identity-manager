@@ -1,0 +1,161 @@
+# The LinID QA stack: the services of docker/e2e (same env files, same seed) with the values of env/qa.env, under the
+# compose project linid-qa, with its ports on 127.0.0.1 only. Run it with `task setup:qa` and `task start:qa`.
+name: linid-qa
+
+services:
+  db:
+    image: postgres:18.4-alpine
+    env_file:
+      - ../e2e/env/db.env
+    volumes:
+      - ../init-db/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U $$POSTGRES_USER -d $$POSTGRES_DB -c 'SELECT 1' || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  init-db:
+    image: postgres:18.4-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../e2e/env/db.env
+    volumes:
+      - ../init-db/scripts:/app/scripts:ro
+      - ../init-db/init_data.sh:/app/init_data.sh:ro
+    entrypoint: ["/bin/sh", "/app/init_data.sh"]
+
+  # The avatars live in a volume (the API writes them, the UI serves them), seeded with the default administrator's one
+  init-avatars:
+    image: postgres:18.4-alpine
+    user: root
+    volumes:
+      - ../avatars:/seed:ro
+      - avatars:/avatars
+    entrypoint: ["sh", "-c", "cp -a /seed/. /avatars/ && chmod -R a+rwX /avatars"]
+
+  auth:
+    image: lemonldapng/lemonldap-ng:2.23
+    env_file:
+      - ../e2e/env/lemon.env
+      - ./env/qa.env
+    volumes:
+      - ./resources/${CONFIG_DIR}/llng/conf:/var/lib/lemonldap-ng/conf
+      - ./resources/oidc.key:/etc/keys/oidc.key:ro
+      - ./resources/oidc.pub:/etc/keys/oidc.pub:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q --header=\"Host: $$SSODOMAIN\" \"http://127.0.0.1/checkstate?secret=$$LEMONLDAP_CHECKSTATE_SECRET\""]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  opa:
+    image: openpolicyagent/opa:1.18.1
+    command: ["run", "--server", "--addr=0.0.0.0:8181"]
+    healthcheck:
+      test: ["CMD", "/opa", "version"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  api:
+    image: linid-identity-manager-api
+    env_file:
+      - ../e2e/env/api.env
+      - ./env/qa.env
+    ports:
+      - "127.0.0.1:${API_PORT}:8443"
+    volumes:
+      - ./resources/truststore.jks:/etc/ssl/truststore.jks:ro
+      - ./resources/api-client-keystore.p12:/etc/ssl/api-client-keystore.p12:ro
+      - ../e2e/resources/superset.yaml:/app/superset.yaml:ro
+      - avatars:/app/avatars
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 bash -c '</dev/tcp/localhost/8443' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      auth:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+      init-avatars:
+        condition: service_completed_successfully
+
+  sync-api:
+    image: linid-identity-manager-sync-api
+    env_file:
+      - ../e2e/env/sync-api.env
+    ports:
+      - "127.0.0.1:${SYNC_API_PORT}:8443"
+    volumes:
+      - ./resources/sync-api-keystore.p12:/etc/ssl/keystore.p12:ro
+      - ./resources/truststore.jks:/etc/ssl/truststore.jks:ro
+      - ../e2e/resources/sync/sync-config.yaml:/app/sync-config.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 bash -c '</dev/tcp/localhost/8443' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+
+  ui:
+    image: linid-identity-manager-ui
+    env_file:
+      - ../e2e/env/ui.env
+    environment:
+      APP_ENV: ${ENVIRONMENT}
+    # The public address resolves to this container inside the network: the API and the UI server reach the OIDC
+    # issuer through it, and so does a browser running in this network
+    networks:
+      default:
+        aliases:
+          - ${PORTAL_HOSTNAME}
+    ports:
+      - "127.0.0.1:${UI_PORT}:${UI_HTTP_PORT}"
+    volumes:
+      - ../certs/ca.crt:/etc/server/certs/ca.crt:ro
+      - ./resources/${CONFIG_DIR}/conf/server-config.json:/app/server-config.json:ro
+      - ./resources/server.crt:/etc/server/certs/server.crt:ro
+      - ./resources/server.key:/etc/server/certs/server.key:ro
+      - ./resources/${CONFIG_DIR}/conf/config.json:/app/spa/config.json:ro
+      - avatars:/app/spa/avatars:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://localhost:${UI_HTTP_PORT}/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # The UI is the last service to start: once it is healthy, the seed is done
+    depends_on:
+      lin-pulsar:
+        condition: service_started
+      api:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      init-db:
+        condition: service_completed_successfully
+
+  lin-pulsar:
+    image: linagora/lin-pulsar:v0.3.6
+    volumes:
+      - ../e2e/resources/nginx-modules.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  avatars:

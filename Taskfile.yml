@@ -36,6 +36,16 @@ tasks:
       - task: setup:config
       - task: build:images
 
+  setup:qa:
+    desc: Setup certificates, config files and Docker images for QA environment
+    cmds:
+      - task: setup:certs:qa
+      - task: setup:lemonldap-config:qa
+      - task: setup:config:qa
+      - task: build:image:ui
+      - task: build:image:api
+      - task: build:image:sync-api
+
   setup:certs:
     desc: Generate all certificates and keys for all environments
     cmds:
@@ -65,6 +75,14 @@ tasks:
         vars:
           ENV: e2e
 
+  setup:certs:qa:
+    desc: Generate certificates and keys for QA environment
+    cmds:
+      - task: generate:certs
+        vars:
+          ENV: qa
+          ENV_FILE: ../e2e/env/cert.env
+
   setup:config:
     desc: Generate configuration files
     cmds:
@@ -80,6 +98,16 @@ tasks:
         vars:
           ENV: demo
           ENV_FILE: .env
+
+  setup:config:qa:
+    desc: Generate configuration files for QA environment, from the templates of the E2E environment
+    cmds:
+      - task: generate:config
+        vars:
+          ENV: qa
+          ENV_FILE: env/qa.env
+          UI_ENV_FILE: ../e2e/env/ui.env
+          TEMPLATE_DIR: ../../e2e/resources
 
   setup:lemonldap-config:
     desc: Generate LemonLDAP configuration for all environment
@@ -117,6 +145,15 @@ tasks:
         vars:
           ENV: "{{.ENV}}"
           ENV_FILE: env/e2e.env
+
+  setup:lemonldap-config:qa:
+    desc: Generate LemonLDAP configuration for QA environment, from the template of the E2E environment
+    cmds:
+      - task: generate:config:lemonldap
+        vars:
+          ENV: qa
+          ENV_FILE: env/qa.env
+          TEMPLATE_DIR: ../../e2e/resources
 
   # ─── Demo environment ─────────────────────────────────────────────
 
@@ -269,6 +306,78 @@ tasks:
       - echo ""
       - task: start:e2e
 
+  # ─── QA environment ───────────────────────────────────────────────
+
+  start:qa:
+    desc: Start the QA environment (all-in-Docker, on its own ports)
+    dir: docker/qa
+    # CONFIG_DIR for the preconditions, and the addresses shown once the stack is ready
+    dotenv: ["env/qa.env"]
+    vars:
+      LOG_FILE: /tmp/linid-qa-docker.log
+    preconditions:
+      # Docker would create each missing file as a directory owned by root, which task setup:qa could not replace
+      - sh: |
+          test -f resources/server.crt \
+            && test -f resources/${CONFIG_DIR}/llng/conf/lmConf-1.json \
+            && test -f resources/${CONFIG_DIR}/conf/server-config.json
+        msg: "The QA environment is not set up: run task setup:qa first"
+      - sh: |
+          docker image inspect linid-identity-manager-api linid-identity-manager-sync-api linid-identity-manager-ui \
+            >/dev/null 2>&1
+        msg: "The images of the QA environment are missing: run task setup:qa first"
+    cmds:
+      - echo "Starting all services..."
+      - cmd: |
+          compose() { docker compose --env-file env/qa.env "$@"; }
+          # Shows why the stack is not ready: the output of compose, the state of each service and the logs of
+          # those neither healthy, running without a healthcheck, nor exited successfully
+          report() {
+            printf "\r  ✗ %s — see {{.LOG_FILE}}\n" "$1"
+            tail -n 20 {{.LOG_FILE}} | sed 's/^/    /'
+            compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
+            for s in $(compose ps -a --format '{{"{{"}}.Service{{"}}"}}|{{"{{"}}.State{{"}}"}}|{{"{{"}}.Health{{"}}"}}|{{"{{"}}.ExitCode{{"}}"}}' \
+                | awk -F'|' '!($2 == "running" && ($3 == "" || $3 == "healthy")) && !($2 == "exited" && $4 == 0) { print $1 }'); do
+              echo "  ── logs of $s"
+              compose logs --no-log-prefix --tail 30 "$s" | sed 's/^/    /'
+            done
+            exit 1
+          }
+          printf "  ⏳ Starting Docker services (up to 6 minutes)..."
+          # --wait stops at the first service which exits or turns unhealthy, instead of waiting for the timeout. The
+          # seed (init-db, init-avatars) is checked too: the ui and api services wait for its successful completion.
+          compose up -d --quiet-pull --wait --wait-timeout 360 > {{.LOG_FILE}} 2>&1 \
+            || report "Docker services failed to start"
+          printf "\r  ✔ Docker services started                       \n"
+      - echo ""
+      - echo "  ✔ QA environment ready!"
+      - echo "    Application → https://${PORTAL_HOSTNAME}:${UI_PORT} (admin / password)"
+      # localhost, not 127.0.0.1: the certificate names localhost, but no IP address
+      - echo "    API         → https://localhost:${API_PORT}"
+      - echo "    sync-api    → https://localhost:${SYNC_API_PORT} (mutual TLS)"
+      - echo ""
+      - echo "  Logs:"
+      - echo "    Docker       {{.LOG_FILE}}"
+
+  stop:qa:
+    desc: Stop the QA environment and delete its data
+    cmds:
+      - echo "Stopping all services..."
+      - task: stop:compose
+        vars:
+          SERVICE_NAME: Docker services
+          DIR: docker/qa
+          ENV_FILE: env/qa.env
+      - echo ""
+      - echo "  QA environment stopped."
+
+  restart:qa:
+    desc: Restart the QA environment
+    cmds:
+      - task: stop:qa
+      - echo ""
+      - task: start:qa
+
   # ─── Tests ─────────────────────────────────────────────────────────
 
   setup:test:
@@ -412,13 +521,16 @@ tasks:
     desc: Generate configuration from templates using env variables
     internal: true
     dir: "docker/{{.ENV}}/resources"
-    # env/ui.env does not exist in demo: a missing dotenv file is ignored
-    dotenv: ["../{{.ENV_FILE}}", "../env/ui.env"]
+    # env/ui.env does not exist in demo: a missing dotenv file is ignored. The first file defining a variable wins.
+    dotenv: ["../{{.ENV_FILE}}", '../{{.UI_ENV_FILE | default "env/ui.env"}}']
+    vars:
+      # Directory of the templates, relative to the resources of the environment
+      TEMPLATE_DIR: '{{.TEMPLATE_DIR | default "."}}'
     cmds:
       - rm -rf ${CONFIG_DIR}/conf
       - mkdir -p ${CONFIG_DIR}/conf
-      - envsubst < config.template.json > ${CONFIG_DIR}/conf/config.json
-      - envsubst < server-config.template.json > ${CONFIG_DIR}/conf/server-config.json
+      - envsubst < {{.TEMPLATE_DIR}}/config.template.json > ${CONFIG_DIR}/conf/config.json
+      - envsubst < {{.TEMPLATE_DIR}}/server-config.template.json > ${CONFIG_DIR}/conf/server-config.json
 
   generate:config:lemonldap:
     desc: Generate LemonLDAP configuration from template using env variables
@@ -427,12 +539,14 @@ tasks:
     dotenv: ["../{{.ENV_FILE}}"]
     vars:
       CONFIG_DIR: "${CONFIG_DIR:+${CONFIG_DIR}/}"
+      # Directory of the template, relative to the resources of the environment
+      TEMPLATE_DIR: '{{.TEMPLATE_DIR | default "."}}'
     cmd: |
       rm -rf {{.CONFIG_DIR}}llng
       export OIDC_PRIVATE_KEY=$(awk '{printf "%s\\n", $0}' oidc.key)
       export OIDC_PUBLIC_KEY=$(awk '{printf "%s\\n", $0}' oidc.pub)
       mkdir -p {{.CONFIG_DIR}}llng/conf
-      envsubst < lmConf-1.template.json > {{.CONFIG_DIR}}llng/conf/lmConf-1.json
+      envsubst < {{.TEMPLATE_DIR}}/lmConf-1.template.json > {{.CONFIG_DIR}}llng/conf/lmConf-1.json
 
   build:images:
     desc: Build all Docker images
@@ -486,9 +600,15 @@ tasks:
     cmd: |
       sh -c '
         set --
+        # Network of the build steps (Maven, pnpm), the default one of BuildKit unless set: "host" only works around a
+        # machine whose default build network stalls, since it opens the services of the machine to every build step,
+        # the install scripts of the dependencies included
+        if [ -n "${DOCKER_BUILD_NETWORK:-}" ]; then
+          set -- --network "$DOCKER_BUILD_NETWORK"
+        fi
         if [ -n "${MAVEN_SETTINGS_FILE:-}" ]; then
           [ -f "$MAVEN_SETTINGS_FILE" ] || { printf "\r  ✗ {{.IMAGE_NAME}} image build failed — %s not found\n" "$MAVEN_SETTINGS_FILE"; exit 1; }
-          set -- --secret "id=maven_settings,src=$MAVEN_SETTINGS_FILE"
+          set -- "$@" --secret "id=maven_settings,src=$MAVEN_SETTINGS_FILE"
         fi
         docker build "$@" --quiet -f {{.DOCKERFILE}} -t {{.IMAGE_NAME}} {{.CONTEXT_DIR}} > {{.LOG_FILE}} 2>&1 &
         p=$!
@@ -553,9 +673,10 @@ tasks:
     internal: true
     dir: "{{.DIR}}"
     cmd: |
-      running=$(docker compose --env-file "{{.ENV_FILE}}" ps --status running -q 2>/dev/null || true)
+      # Exited containers too (after a reboot, nothing runs): down -v must still delete them and their volumes
+      containers=$(docker compose --env-file "{{.ENV_FILE}}" ps -a -q 2>/dev/null || true)
 
-      if [ -z "$running" ]; then
+      if [ -z "$containers" ]; then
         echo "  ○ {{.SERVICE_NAME}} (not running)"
         exit 0
       fi

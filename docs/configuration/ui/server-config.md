@@ -12,6 +12,7 @@
 |---------------|----------------------------------------------------------------------------------------------|
 | Development   | `ui/server/server-config.json`                                                               |
 | E2E, demo     | Generated from `docker/<env>/resources/server-config.template.json` by `task setup:config`   |
+| QA            | Generated from `docker/e2e/resources/server-config.template.json` by `task setup:qa`         |
 
 * The path can be changed with `SERVER_CONFIG_PATH`.
 * The file is read at startup: **restart the server** after a change.

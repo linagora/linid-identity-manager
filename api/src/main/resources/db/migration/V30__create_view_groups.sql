@@ -1,4 +1,4 @@
-CREATE VIEW groups_view AS
+CREATE OR REPLACE VIEW groups_view AS
 SELECT g.grp_id,
        g.parent_id,
        parent.name                                                     AS parent_name,

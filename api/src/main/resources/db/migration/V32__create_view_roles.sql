@@ -1,4 +1,4 @@
-CREATE VIEW roles_view AS
+CREATE OR REPLACE VIEW roles_view AS
 SELECT r.rol_id,
        r.code,
        r.name,

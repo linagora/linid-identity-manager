@@ -1,4 +1,4 @@
-CREATE VIEW application_roles_view AS
+CREATE OR REPLACE VIEW application_roles_view AS
 SELECT r.aro_id,
        r.app_id,
        r.name,

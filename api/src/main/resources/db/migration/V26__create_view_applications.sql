@@ -1,4 +1,4 @@
-CREATE VIEW applications_view AS
+CREATE OR REPLACE VIEW applications_view AS
 SELECT a.app_id,
        a.code,
        a.name,

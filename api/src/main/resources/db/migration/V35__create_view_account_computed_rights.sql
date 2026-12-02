@@ -1,4 +1,4 @@
-CREATE VIEW account_computed_rights_view AS
+CREATE OR REPLACE VIEW account_computed_rights_view AS
 SELECT
     accounts.act_id,
     accounts.external_id,

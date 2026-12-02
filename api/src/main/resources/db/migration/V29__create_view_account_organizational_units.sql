@@ -1,4 +1,4 @@
-CREATE VIEW account_organizational_units_view AS
+CREATE OR REPLACE VIEW account_organizational_units_view AS
 SELECT DISTINCT
     organizational_unit_accounts.act_id,
     organizational_units_view.oun_id,

@@ -1,4 +1,4 @@
-CREATE VIEW group_ancestors_view AS
+CREATE OR REPLACE VIEW group_ancestors_view AS
 SELECT c.ancestor_id::text || c.descendant_id::text AS id,
        c.descendant_id                              AS grp_id,
        c.ancestor_id

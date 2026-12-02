@@ -1,4 +1,4 @@
-CREATE VIEW account_payload_view AS
+CREATE OR REPLACE VIEW account_payload_view AS
 SELECT
     accounts.act_id,
     COALESCE((SELECT ARRAY_AGG(DISTINCT ou.name ORDER BY ou.name)

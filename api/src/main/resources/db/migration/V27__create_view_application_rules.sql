@@ -1,4 +1,4 @@
-CREATE VIEW application_rules_view AS
+CREATE OR REPLACE VIEW application_rules_view AS
 SELECT r.aru_id,
        r.app_id,
        r.code,

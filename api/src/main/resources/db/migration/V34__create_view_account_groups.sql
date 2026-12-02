@@ -1,4 +1,4 @@
-CREATE VIEW account_groups_view AS
+CREATE OR REPLACE VIEW account_groups_view AS
 SELECT
     group_accounts.act_id,
     groups_view.grp_id,

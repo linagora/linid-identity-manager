@@ -8,3 +8,6 @@ minimumReleaseAgeExclude:
   - '@linagora/lin-pulsar-core@0.1.13'
 overrides:
   joi: 17.13.9
+  # Fixes the ws CVE: @module-federation/dts-plugin 2.9.4 pins ws to 8.21.3.
+  # TODO: Drop this override once a release ships ws >= 8.23.0.
+  '@module-federation/dts-plugin>ws': 8.23.1

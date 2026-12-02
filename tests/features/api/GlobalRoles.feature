@@ -79,7 +79,7 @@ Feature: Test API Global role endpoints
     And  I store 'globalRoleId' as '{{response.body.id}}' in context
 
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
-    When  I execute sql request "SELECT operation, payload->'global_roles'->>'role' AS role, payload->'account'->>'email' AS email, payload->'changed_by'->>'email' AS changed_by FROM global_roles_audit WHERE gro_id = '{{ctx.globalRoleId}}'"
+    When  I execute sql request "SELECT operation, payload->'row'->>'role' AS role, payload->'account'->>'email' AS email, payload->'changed_by'->>'email' AS changed_by FROM audit WHERE table_name = 'global_roles' AND record_id = '{{ctx.globalRoleId}}'"
     Then  I expect 1 database results
     And   I expect '{{ctx.dbResults[0].operation}}' is 'INSERT'
     And   I expect '{{ctx.dbResults[0].role}}' is 'ACCOUNTS_ADMIN'
@@ -384,7 +384,7 @@ Feature: Test API Global role endpoints
     And  I expect '{{response.body.totalElements}}' is '0'
 
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
-    When  I execute sql request "SELECT operation, payload->'global_roles'->>'role' AS role FROM global_roles_audit WHERE gro_id = '{{ctx.globalRoleId}}' AND operation = 'DELETE'"
+    When  I execute sql request "SELECT operation, payload->'row'->>'role' AS role FROM audit WHERE table_name = 'global_roles' AND record_id = '{{ctx.globalRoleId}}' AND operation = 'DELETE'"
     Then  I expect 1 database results
     And   I expect '{{ctx.dbResults[0].role}}' is 'ADMINISTRATORS_MANAGER'
 

@@ -666,7 +666,7 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'application'->>'code' AS app_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM application_managers_audit WHERE apm_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'application'->>'code' AS app_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -681,7 +681,7 @@ Feature: Test API Application manager endpoints
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM application_managers_audit WHERE apm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -745,12 +745,13 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'user2ManagerId' as '{{response.body.id}}' in context
 
-    # Deleting the account writes the DELETE audit row of its manager record.
+    # Deleting the account writes the DELETE audit row of its manager record, credited to admin, who deletes it, not to
+    # user1, who last updated it.
     Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'application_managers'->>'app_id' AS app_id, payload->'application_managers'->>'act_id' AS act_id FROM application_managers_audit WHERE apm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -759,12 +760,14 @@ Feature: Test API Application manager endpoints
     Then I expect 1 database results
     And  I expect '{{ctx.dbResults[0].app_id}}' is '{{ctx.appId}}'
     And  I expect '{{ctx.dbResults[0].act_id}}' is '{{ctx.accountId}}'
+    And  I expect '{{ctx.dbResults[0].updated_by}}' is '{{ctx.user1Id}}'
+    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
-    # Deleting the application writes the DELETE audit row of each of its manager records.
+    # Deleting the application writes the DELETE audit row of each of its manager records, credited to admin.
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'application_managers'->>'app_id' AS app_id, payload->'application_managers'->>'act_id' AS act_id FROM application_managers_audit WHERE apm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"
@@ -773,6 +776,8 @@ Feature: Test API Application manager endpoints
     Then I expect 1 database results
     And  I expect '{{ctx.dbResults[0].app_id}}' is '{{ctx.appId}}'
     And  I expect '{{ctx.dbResults[0].act_id}}' is '{{ctx.user2Id}}'
+    And  I expect '{{ctx.dbResults[0].updated_by}}' is '{{ctx.user1Id}}'
+    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
   Scenario: 308 - Should let an account without any role remove a manager of an application
     When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:

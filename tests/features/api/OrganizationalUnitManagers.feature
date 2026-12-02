@@ -651,7 +651,7 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'organizational_unit'->>'name' AS ou_name, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM organizational_unit_managers_audit WHERE oum_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'organizational_unit'->>'name' AS ou_name, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -666,7 +666,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM organizational_unit_managers_audit WHERE oum_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -735,7 +735,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'organizational_unit_managers'->>'oun_id' AS oun_id, payload->'organizational_unit_managers'->>'act_id' AS act_id FROM organizational_unit_managers_audit WHERE oum_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -749,7 +749,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'organizational_unit_managers'->>'oun_id' AS oun_id, payload->'organizational_unit_managers'->>'act_id' AS act_id FROM organizational_unit_managers_audit WHERE oum_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"

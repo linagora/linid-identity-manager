@@ -20,7 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warning naming it at each startup while the variable is set.
 - Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
   (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
-  `DELETE /accounts/{accountId}/global-roles/{role}`), open to every authenticated user.
+  `DELETE /accounts/{accountId}/global-roles/{role}`), restricted by Row-Level Security: the SUPER_ADMIN and the
+  administrators managers read, grant and revoke every global role, only the SUPER_ADMIN updates one, and every other
+  user reads only their own.
 - Added the **managers of an organizational unit**: the `organizational_unit_managers` table with its audit trigger and
   SQL view, and the endpoints to list (`GET /organizational-units/{id}/managers`), add
   (`POST /organizational-units/{id}/managers`) and remove (`DELETE /organizational-units/{id}/managers/{accountId}`) a

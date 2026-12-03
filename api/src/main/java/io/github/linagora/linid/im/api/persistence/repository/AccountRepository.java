@@ -29,6 +29,8 @@ package io.github.linagora.linid.im.api.persistence.repository;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -53,9 +55,13 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
     /**
      * Retrieves an {@link Account} associated with the given external identifier.
      *
+     * <p>Read through the {@code SECURITY DEFINER} function {@code find_account_by_external_id()}: called at
+     * authentication, before any RLS context can be set.</p>
+     *
      * @param externalId the external identifier used to search for the account
      * @return an {@link Optional} containing the matching {@link Account} if found,
      * or {@link Optional#empty()} if no account exists for the given external identifier
      */
-    Optional<Account> findAccountByExternalId(String externalId);
+    @Query(value = "SELECT * FROM find_account_by_external_id(:externalId)", nativeQuery = true)
+    Optional<Account> findAccountByExternalId(@Param("externalId") String externalId);
 }

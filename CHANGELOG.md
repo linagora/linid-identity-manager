@@ -74,8 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Frontend
 
 - Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
-  role, filters on the role, the last name and the email, and lets the user grant a role to any account, found with
-  an account picker based on `GET /accounts/search`, and revoke it after a confirmation.
+  role and a badge coloured by the category of the role, explained by a legend above the list, filters on the role, the
+  last name and the email, and lets the user grant a role to any account, found with an account picker based on
+  `GET /accounts/search`, and revoke it after a confirmation. The role filter, its chip and the grant dialog list the
+  roles by their label. The legend and the labels of the role chip need the `linagora/lin-pulsar` image `v0.4.3`.
 - Added the **access control of the interface**: each user sees only the tabs, pages and actions that their permissions
   allow, loaded from `GET /me/permissions` after the login and reloaded before each change of page. The module
   configurations carry `acl` rules calling the ACL functions of LinId (`ui/src/acl/rules.ts`). Auditors get read-only
@@ -242,6 +244,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the **colours of the e2e and demo pages**: their configurations kept the default colours instead of those of
   the design, and lacked its `background` and `background-search-bar` theme variables.
+- Fixed the **renaming of a smart-filter favorite**, which replaced its saved filter with the current search, or
+  emptied it when no filter was active and hid the favorite: renaming now only changes its name. Renaming a favorite to
+  its current name is allowed, and a name made only of spaces is refused when creating or renaming a favorite, with the
+  new `validation.pattern` message of the `CreateFavoriteDialog` and `RenameFavoriteDialog` name fields. Added the
+  missing `CreateFavoriteDialog.duplicateName` message. Brought by the `linagora/lin-pulsar` image `v0.4.2`.
 
 ## [0.12.3] - 2026-12-07
 

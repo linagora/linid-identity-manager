@@ -45,3 +45,23 @@ COMMENT ON INDEX idx_accounts_external_id IS 'Unique index on external_id to enf
 
 COMMENT ON TRIGGER tg_accounts_set_update_date ON accounts IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_accounts_audit ON accounts IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on accounts to record the change in the audit table.';
+
+-- Read at authentication, before the identity of the caller is known: no row-level security context exists yet.
+CREATE OR REPLACE FUNCTION find_account_by_external_id(subject TEXT)
+    RETURNS SETOF accounts
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT *
+FROM accounts
+WHERE external_id = subject
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION find_account_by_external_id(TEXT) IS 'Returns the account whose external_id, the sub claim of its access tokens, equals the given subject, compared as is; none when no account carries it. Runs with the rights of its owner, whatever the row-level security policies of accounts, since the API calls it to authenticate a caller not known yet.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION find_account_by_external_id(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION find_account_by_external_id(TEXT) TO linid_runtime_role;

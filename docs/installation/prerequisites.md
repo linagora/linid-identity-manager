@@ -25,10 +25,19 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 
 LinId backend uses two accounts in its database:
 
-* A **superuser account** (`DATABASE_ADMIN_USER`), which runs the migrations: they give the `BYPASSRLS` attribute to
-  `audit_trigger_role` and create the audit triggers, which a database owner without the superuser attribute cannot do
-  (`permission denied to alter role`)
-* A **runtime account** (`DATABASE_USER`) with **read/write privileges**
+* A **superuser account** (`DATABASE_ADMIN_USER`), owner of the database and of the tables, which runs the migrations:
+  they give the `BYPASSRLS` attribute to `audit_trigger_role` and create the audit triggers, which a database owner
+  without the superuser attribute cannot do (`permission denied to alter role`)
+* A **runtime account** (`DATABASE_USER`) with **read/write privileges**, which must neither own the database or its
+  tables nor have the `BYPASSRLS` attribute, so that the Row-Level Security policies apply to it, must not be allowed
+  to create objects in the `public` schema, and must be a member of `linid_runtime_role`, the only role allowed to run
+  the `SECURITY DEFINER` functions of the API. LinId backend checks these conditions at startup and refuses to start
+  when one is not met (see [Row-Level Security](../../api/README.md#row-level-security)):
+
+  ```sql
+  CREATE ROLE linid_runtime_role NOLOGIN;
+  GRANT linid_runtime_role TO <DATABASE_USER>;
+  ```
 
 `sync-api` has its own `sync_api` database, with two accounts:
 
@@ -107,10 +116,13 @@ LinId backend calls `sync-api` with mutual TLS, which requires:
 `sync-api` connects to the LinId database with its own account (`LINID_DATABASE_USER`), which must not create nor alter
 any table:
 
-* Created like `sync_api_linid_user` in [`init_db.sql`](../../docker/init-db/init_db.sql)
+* Created like `sync_api_linid_user` in [`init_db.sql`](../../docker/init-db/init_db.sql), with the `BYPASSRLS`
+  attribute: `sync-api` computes the rights of every account, whatever the Row-Level Security policies. The LinId
+  migrations do not know the name of this account, so this attribute is set by the deployment
 * Granted with [`init_sync_api_linid_user.sql`](../../docker/init-db/scripts/init_sync_api_linid_user.sql), once LinId
   backend has created its tables
-* With the `SELECT` grant on each source of the account payloads (`sync-data.job.sources`)
+* With the `SELECT` grant on each source of the account payloads (`sync-data.job.sources`), and on everything it
+  reads: the views run with the rights of their caller
 
 Its writes have a **technical account** of LinId as author: create it, then set the returned `act_id` as
 `SYNC_TECHNICAL_ACCOUNT_ID`:

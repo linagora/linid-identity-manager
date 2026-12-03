@@ -491,6 +491,9 @@ E2E_DATABASE_ADMIN_PASSWORD=password
 # Name of the database
 E2E_DATABASE_NAME=linid
 
+# Username of the API in the database, the DATABASE_USER of api.env
+E2E_DATABASE_USER=linid_user
+
 # Username of sync-api in the database, the LINID_DATABASE_USER of sync-api.env
 E2E_DATABASE_SYNC_API_USER=sync_api_linid_user
 

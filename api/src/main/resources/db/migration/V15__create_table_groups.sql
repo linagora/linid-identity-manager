@@ -88,6 +88,15 @@ COMMENT ON CONSTRAINT ck_group_closures_depth_positive ON group_closures IS 'Ens
 
 COMMENT ON INDEX idx_group_closures_descendant_id IS 'Index on descendant group identifier to optimize the lookups of the ancestors of a group.';
 
+-- Holds only ids: readable by everyone, written only by the SECURITY DEFINER trigger functions below.
+ALTER TABLE group_closures ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY group_closures_select ON group_closures
+    FOR SELECT
+    USING (true);
+
+COMMENT ON POLICY group_closures_select ON group_closures IS 'Lets every user read the closure table, which holds only ids. No policy allows writes: only the SECURITY DEFINER trigger functions maintaining it write there.';
+
 -- =========================================================
 -- 1. REBUILD THE ANCESTOR PATHS OF GROUPS
 -- =========================================================
@@ -129,7 +138,10 @@ COMMENT ON FUNCTION group_closures_rebuild(UUID[]) IS 'Recomputes from groups.pa
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION group_closures_refresh()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- tg_groups_hierarchy_lock holds the lock of the group hierarchy: each statement below reads what was committed
@@ -202,3 +214,8 @@ CREATE TRIGGER tg_groups_hierarchy_lock
 EXECUTE FUNCTION hierarchy_lock('group_closures');
 
 COMMENT ON TRIGGER tg_groups_hierarchy_lock ON groups IS 'Trigger that invokes hierarchy_lock() before each INSERT, DELETE or UPDATE of parent_id, to take the lock of the group hierarchy before any group is locked.';
+
+-- By default, PUBLIC can execute a function: any database account could attach this SECURITY DEFINER function to its
+-- own temporary table and write the table it maintains. Creating a trigger needs this privilege, firing it does not:
+-- the trigger created above keeps working for every account.
+REVOKE EXECUTE ON FUNCTION group_closures_refresh() FROM PUBLIC;

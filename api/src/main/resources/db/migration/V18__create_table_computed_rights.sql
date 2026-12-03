@@ -60,3 +60,22 @@ COMMENT ON INDEX idx_computed_rights_app_id IS 'Index on application identifier 
 
 COMMENT ON TRIGGER tg_computed_rights_set_update_date ON computed_rights IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_computed_rights_audit ON computed_rights IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on computed_rights to record the change, with the related account and application (without its script, claims template and configuration), in the audit table.';
+
+-- Applications linked to accounts: an accounts administrator must not read computed_rights rows.
+CREATE OR REPLACE FUNCTION applications_with_accounts()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT DISTINCT app_id
+FROM computed_rights
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION applications_with_accounts() IS 'Returns the ids of the applications having computed rights, each once, without exposing the computed_rights rows to the caller. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION applications_with_accounts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION applications_with_accounts() TO linid_runtime_role;

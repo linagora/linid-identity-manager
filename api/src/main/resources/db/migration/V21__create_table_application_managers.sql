@@ -42,3 +42,22 @@ COMMENT ON INDEX idx_application_managers_act_id IS 'Index on account identifier
 
 COMMENT ON TRIGGER tg_application_managers_set_update_date ON application_managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_application_managers_audit ON application_managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on application_managers to record the change, with the related application and account, in the audit table.';
+
+CREATE OR REPLACE FUNCTION managed_applications()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT app_id
+FROM application_managers
+WHERE act_id = current_account_id()
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION managed_applications() IS 'Returns the ids of the applications managed by the account calling the API; none when no context is set. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_applications() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_applications() TO linid_runtime_role;

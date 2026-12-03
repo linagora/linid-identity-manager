@@ -42,3 +42,23 @@ COMMENT ON INDEX idx_organizational_unit_managers_act_id IS 'Index on account id
 
 COMMENT ON TRIGGER tg_organizational_unit_managers_set_update_date ON organizational_unit_managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_organizational_unit_managers_audit ON organizational_unit_managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on organizational_unit_managers to record the change, with the related organizational unit and account, in the audit table.';
+
+CREATE OR REPLACE FUNCTION managed_organizational_units()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT c.descendant_id
+FROM organizational_unit_managers m
+         JOIN organizational_unit_closures c ON c.ancestor_id = m.oun_id
+WHERE m.act_id = current_account_id()
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION managed_organizational_units() IS 'Returns the ids of the organizational units managed by the account calling the API, with all their descendants; none when no context is set. An organizational unit reached through several managed ancestors is returned once per ancestor. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_organizational_units() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_organizational_units() TO linid_runtime_role;

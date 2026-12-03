@@ -11,6 +11,10 @@ Feature: Test Account homepage display
   ## 108 Should disable the favorite override button when no filter is active
   ## 109 Should delete a favorite filter set from its delete button
   ## 110 Should display the organizational unit name in the tree filter chip
+  ## 111 Should keep the saved filter of a favorite when renaming it while another search is active
+  ## 112 Should keep the saved filter of a favorite when renaming it with no active filter
+  ## 113 Should allow renaming a favorite to its current name
+  ## 114 Should reject a blank favorite name when creating or renaming a favorite
 
   Scenario: Roundtrip about Account homepage
 
@@ -229,4 +233,118 @@ Feature: Test Account homepage display
 
     # Remove the chip so no filter is left active
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    ## 111 Should keep the saved filter of a favorite when renaming it while another search is active
+    # Create a favorite out of a firstname search
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="lin-pulsar-filter-panel_item-firstname"]'
+    And  I set the text "user5_fn" in the HTML element '[data-cy="text-search-filter-panel_input"]'
+    And  I click on '[data-cy="text-search-filter-panel_search"]'
+    And  I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="lin-pulsar-smart-favorite-panel"] [data-cy="button_create"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "KeptFavorite" in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '[data-cy="favorite-label_0"]' contains "KeptFavorite"
+
+    # Close the menu, then replace the search with a lastname filter
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    Then I expect the HTML element '[data-cy="lin-pulsar-smart-filter-menu"]' not exists
+    When I click on '[data-cy="lin-pulsar-smart-filter-clear"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="lin-pulsar-filter-panel_item-lastname"]'
+    And  I set the text "user6_ln" in the HTML element '[data-cy="text-search-filter-panel_input"]'
+    And  I click on '[data-cy="text-search-filter-panel_search"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts?lastname=lk_*user6_ln*"
+
+    # Rename the favorite while the lastname search is active
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="button_rename_0"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "KeptFavorite2" in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element ".q-notification__message" contains "Le favori 'KeptFavorite2' a été renommé."
+    And  I expect the HTML element ".q-dialog__backdrop" not exists
+
+    # Applying the renamed favorite still restores its own firstname search, not the lastname one
+    When I click on '[data-cy="favorite-label_0"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts?firstname=lk_*user5_fn*"
+
+    ## 112 Should keep the saved filter of a favorite when renaming it with no active filter
+    # The menu is still open from the previous apply; clear the active filter
+    When I click on '[data-cy="lin-pulsar-smart-filter-clear"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    # Rename the favorite with no active filter
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="button_rename_0"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "KeptFavorite3" in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element ".q-notification__message" contains "Le favori 'KeptFavorite3' a été renommé."
+    And  I expect the HTML element ".q-dialog__backdrop" not exists
+
+    # After a reload, the favorite is still listed and still restores its firstname search
+    # (assertions staged from the host menu to the smart filter, so the app boot gets several retry windows)
+    When I reload to '{{ env.E2E_FRONT_URL }}/accounts'
+    Then I expect the HTML element '[data-cy="item_moduleAccountsPage"]' to be visible
+    And  I expect the HTML element '.lin-pulsar-smart-filter' to be visible
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    Then I expect the HTML element '[data-cy="lin-pulsar-smart-favorite-panel"]' to be visible
+    And  I expect the HTML element '[data-cy="favorite-label_0"]' contains "KeptFavorite3"
+    When I click on '[data-cy="favorite-label_0"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts?firstname=lk_*user5_fn*"
+
+    ## 113 Should allow renaming a favorite to its current name
+    # Applying the favorite closed the menu: open it again
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="button_rename_0"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "KeptFavorite3" in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element ".q-notification__message" contains "Le favori 'KeptFavorite3' a été renommé."
+    And  I expect the HTML element ".q-dialog__backdrop" not exists
+    And  I expect the HTML element '[data-cy="favorite-label_0"]' contains "KeptFavorite3"
+
+    ## 114 Should reject a blank favorite name when creating or renaming a favorite
+    # A blank name is refused by the rename form, which stays open
+    When I click on '[data-cy="button_rename_0"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "   " in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog_field-container_favoriteName"]' contains "Le nom ne peut pas être vide."
+    And  I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '[data-cy="favorite-label_0"]' contains "KeptFavorite3"
+
+    # A blank name is refused by the create form too, and no favorite is added
+    When I click on '[data-cy="lin-pulsar-smart-favorite-panel"] [data-cy="button_create"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "   " in the HTML element '[data-cy="field_favoriteName"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog_field-container_favoriteName"]' contains "Le nom ne peut pas être vide."
+    And  I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '[data-cy="favorite-label_1"]' not exists
+
+    # Delete the favorite so no user preference is left behind
+    When I click on '[data-cy="button_delete_0"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' to be visible
+    When I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element ".q-notification__message" contains "Le favori 'KeptFavorite3' a été supprimé."
+    And  I expect the HTML element '[data-cy="favorite-label_0"]' not exists
+
+    # Close the menu and clear the search so no filter is left active
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    Then I expect the HTML element '[data-cy="lin-pulsar-smart-filter-menu"]' not exists
+    When I click on '[data-cy="lin-pulsar-smart-filter-clear"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"

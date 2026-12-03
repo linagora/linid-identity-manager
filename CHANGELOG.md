@@ -98,6 +98,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   organizational units, now first takes a transaction-level advisory lock, so that these changes run one at a time,
   without deadlocking.
 
+#### Frontend
+
+- Fixed the **renaming of a smart-filter favorite**, which replaced its saved filter with the current search, or
+  emptied it when no filter was active and hid the favorite: renaming now only changes its name. Renaming a favorite to
+  its current name is allowed, and a name made only of spaces is refused when creating or renaming a favorite, with the
+  new `validation.pattern` message of the `CreateFavoriteDialog` and `RenameFavoriteDialog` name fields. Added the
+  missing `CreateFavoriteDialog.duplicateName` message.
+
 ## [0.12.2] - 2026-12-02
 
 ### Fixed

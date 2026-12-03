@@ -73,7 +73,7 @@ Authentication is configured via:
 - `AUTH_AUDIENCE`: expected `aud` claim of the access tokens, i.e. the audience declared for the API at the OIDC provider (not the client ID)
 - `AUTH_JWT_EXPECTED_TYPE`: JOSE `typ` header required on access tokens (default `at+jwt`, compared case-insensitively); only change it if the OIDC provider issues another type. Leave the variable unset to use the default: an empty value is not the default and rejects every token
 
-The `UserAuthenticationFilter` resolves the account whose `external_id` matches the `sub` claim of the JWT token and creates a `UserPrincipal` in the security context.
+The `UserAuthenticationFilter` resolves the account whose `external_id` matches the `sub` claim of the JWT token and creates a `UserPrincipal` in the security context. The account is read through the `SECURITY DEFINER` SQL function `find_account_by_external_id()`, since no Row-Level Security (RLS) context can be set before the caller is known.
 The `email` claim is never used to resolve the account: some OIDC providers let users change their own email address, whereas only the OIDC provider sets the subject.
 The `external_id` is set when the account is created and cannot be changed afterwards through the API: `PUT /accounts/{id}` ignores it, since changing it would bind the account to another identity. A database administrator can still change it with SQL: see [Changing the External Identifier of an Account](../docs/configuration/authentication/oidc.md#-changing-the-external-identifier-of-an-account).
 The subject is only as stable as the attribute the OIDC provider derives it from: see [Before a Real Deployment](../docs/configuration/authentication/oidc.md#-before-a-real-deployment).
@@ -94,15 +94,15 @@ The SUPER_ADMIN is declared by configuration, never stored in the database: the 
 
 ### Database
 
-| Variable                  | Description                          | Required |
-| ------------------------- | ------------------------------------ | -------- |
-| `DATABASE_HOST`           | PostgreSQL host                      | Yes      |
-| `DATABASE_PORT`           | PostgreSQL port                      | Yes      |
-| `DATABASE_NAME`           | Database name                        | Yes      |
-| `DATABASE_USER`           | Application database user            | Yes      |
-| `DATABASE_PASSWORD`       | Application database password        | Yes      |
-| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations     | Yes      |
-| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations | Yes      |
+| Variable                  | Description                                                                                                                                                                  | Required |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                                              | Yes      |
+| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                                              | Yes      |
+| `DATABASE_NAME`           | Database name                                                                                                                                                                | Yes      |
+| `DATABASE_USER`           | Application database user, owner of neither the database nor its tables, without `BYPASSRLS`, member of `linid_runtime_role` (see [Row-Level Security](#row-level-security)) | Yes      |
+| `DATABASE_PASSWORD`       | Application database password                                                                                                                                                | Yes      |
+| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                                             | Yes      |
+| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                                         | Yes      |
 
 ### Authentication
 
@@ -243,3 +243,44 @@ set to `public, pg_temp`, so that a temporary table named `audit` cannot receive
 `audit_trigger_role`, its owner, can execute it, so that no database account can attach it to its own table to write
 forged audit records. The account running the migrations must be a superuser, to give `BYPASSRLS` to
 `audit_trigger_role` and to create the audit triggers.
+
+### Row-Level Security
+
+The schema is ready for PostgreSQL Row-Level Security (RLS), enabled table by table by later migrations:
+
+- `DATABASE_USER` must neither own the tables nor have the `BYPASSRLS` attribute, otherwise every policy is ignored,
+  nor own the database, whose owner owns the `public` schema and could drop the tables. The database and the tables
+  belong to `DATABASE_ADMIN_USER`, which runs the migrations: never run them as `DATABASE_USER`. The
+  `SECURITY DEFINER` functions below run as the owner of the tables, which the policies do not restrict.
+- `DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: only
+  its members can run the helper functions below and `find_account_by_external_id()`, which the API calls to
+  authenticate its caller. No database account can run the closure and status trigger functions, so that none can
+  attach them to another table; the triggers still fire for every account.
+- Every `SECURITY DEFINER` function sets `search_path = public, pg_temp`, so that a temporary table of the caller
+  cannot take the place of a table it reads or writes, and revokes `EXECUTE` from `PUBLIC`. New ones must do the same.
+- Every view is created `WITH (security_invoker = true)`, so that it runs with the rights of its caller and the
+  policies of its tables apply. New views must do the same. A database user reading a view therefore needs `SELECT`
+  on the view and on everything it reads.
+- `f_audit()` runs as `audit_trigger_role`, which has `BYPASSRLS` (see [Audit](#audit)): the audit payloads stay
+  complete whatever the caller can read. The `audit` table has no RLS.
+- The closure and status triggers (`organizational_unit_self_closures()`, `organizational_unit_closures_insert()`,
+  `organizational_unit_closures_delete()`, `group_closures_refresh()`, `f_init_organizational_unit_status()`) are
+  `SECURITY DEFINER`. `organizational_unit_closures` and `group_closures` have RLS with a read policy only: only these
+  triggers write there.
+- The policies use these `STABLE SECURITY DEFINER` helper functions; those reading the caller return nothing, or
+  false, when no context is set:
+
+  | Function                           | Returns                                                                                                                        |
+  | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+  | `has_global_role(VARIADIC TEXT[])` | Whether the caller holds one of the given global roles                                                                         |
+  | `holds_administrator_role(UUID)`   | Whether the account is the declared SUPER_ADMIN, or holds `ADMINISTRATORS_MANAGER` or a `*_ADMIN` role; false for the auditors |
+  | `managed_organizational_units()`   | The organizational units managed by the caller, with their child organizational units                                          |
+  | `managed_groups()`                 | The groups managed by the caller, directly or through a managed organizational unit, with their child groups                   |
+  | `managed_applications()`           | The applications managed by the caller                                                                                         |
+  | `applications_with_accounts()`     | The applications having computed rights, without exposing the `computed_rights` rows                                           |
+
+- `sync-api` connects with `LINID_DATABASE_USER`, which has `BYPASSRLS` (see
+  [sync-api access to the LinId database](../docs/installation/prerequisites.md#-sync-api-access-to-the-linid-database)).
+
+Since the project is not yet in 1.0.0, these changes were made in the existing migrations: their Flyway checksums
+changed, so existing development and E2E databases must be recreated.

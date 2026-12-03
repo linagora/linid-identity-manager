@@ -118,10 +118,18 @@ sync_api_linid_user
 ```
 
 `sync_api_linid_user` is the account of `sync-api` in the `linid` database, granted by
-`scripts/init_sync_api_linid_user.sql`.
+`scripts/init_sync_api_linid_user.sql`. It has the `BYPASSRLS` attribute, so that `sync-api` reads every row whatever
+the Row-Level Security policies of the `linid` tables: the API migrations do not know the name of this account.
 
-Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
-`sync_api_user` cannot create tables in it.
+`linid_user`, the account of the API, has neither `BYPASSRLS` nor the ownership of the `linid` database or of its
+tables, which belong to the administrator running the migrations: the Row-Level Security policies apply to it.
+It is a member of the `linid_runtime_role` role, created here so that it can be granted before the migrations: only
+the members of this role can run the `SECURITY DEFINER` functions of the API migrations that read what these policies
+hide.
+
+Each database is owned by its corresponding application role, except `linid` and `sync_api`, owned by the
+administrator so that `linid_user` and `sync_api_user` cannot create or drop tables in them: the owner of a database
+owns its `public` schema.
 
 This provides logical separation between applications and avoids using the PostgreSQL superuser from application containers.
 
@@ -370,10 +378,14 @@ Their script is copied from the template `opa-policy.rego.j2` of linid-api: appl
 
 This script gives `sync_api_linid_user` the grants `sync-api` needs in the `linid` database:
 
-| Table or view                                                                                           | Grants                       |
-| ------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `accounts`, `applications`, `application_roles`, `account_computed_rights_view`, `account_payload_view` | `SELECT`                     |
-| `account_payloads`, `computed_rights`                                                                   | `SELECT`, `INSERT`, `UPDATE` |
+| Table or view                                                                                                                                                                                                                                                      | Grants                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `accounts`, `applications`, `application_roles`, `account_computed_rights_view`, `account_payload_view`                                                                                                                                                            | `SELECT`                     |
+| `account_organizational_units_view`, `account_groups_view`, `organizational_units_view`, `groups_view`, `organizational_units`, `organizational_unit_status`, `organizational_unit_relations`, `organizational_unit_accounts`, `roles`, `groups`, `group_accounts` | `SELECT`                     |
+| `account_payloads`, `computed_rights`                                                                                                                                                                                                                              | `SELECT`, `INSERT`, `UPDATE` |
+
+The views run with the rights of their caller (`security_invoker`): reading `account_payload_view` also needs `SELECT`
+on the views and tables it reads, on the second row.
 
 `sync_api_linid_user` cannot change the other tables, nor create or alter a table.
 

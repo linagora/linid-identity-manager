@@ -21,8 +21,14 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 ### 1️⃣ Database
 
 * **PostgreSQL** (version 18 or later)
-* Database user with **create/read/write privileges**
 * Database accessible from the LinId backend
+
+LinId backend uses two accounts in its database:
+
+* A **superuser account** (`DATABASE_ADMIN_USER`), which runs the migrations: they give the `BYPASSRLS` attribute to
+  `audit_trigger_role` and create the audit triggers, which a database owner without the superuser attribute cannot do
+  (`permission denied to alter role`)
+* A **runtime account** (`DATABASE_USER`) with **read/write privileges**
 
 `sync-api` has its own `sync_api` database, with two accounts:
 

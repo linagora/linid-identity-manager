@@ -655,7 +655,7 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'group'->>'code' AS group_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM group_managers_audit WHERE grm_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'group'->>'code' AS group_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'group_managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -670,7 +670,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM group_managers_audit WHERE grm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -738,7 +738,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'group_managers'->>'grp_id' AS grp_id, payload->'group_managers'->>'act_id' AS act_id FROM group_managers_audit WHERE grm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -752,7 +752,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'group_managers'->>'grp_id' AS grp_id, payload->'group_managers'->>'act_id' AS act_id FROM group_managers_audit WHERE grm_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"

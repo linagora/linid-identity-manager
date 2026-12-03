@@ -46,11 +46,13 @@
     "CreateFavoriteDialog": {
       "title": "Créer un favori ?",
       "content": "Créer un favori à partir de la recherche actuelle.",
+      "duplicateName": "Le favori '{name}' existe déjà.",
       "fields": {
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },
@@ -68,7 +70,8 @@
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },

@@ -105,12 +105,24 @@ COMMENT ON COLUMN organizational_unit_closures.ancestor_id IS 'Ancestor node ID 
 COMMENT ON COLUMN organizational_unit_closures.descendant_id IS 'Descendant node ID in the hierarchy.';
 COMMENT ON COLUMN organizational_unit_closures.depth IS 'Distance between ancestor and descendant (0 = self, 1 = direct relation).';
 
+-- Holds only ids: readable by everyone, written only by the SECURITY DEFINER trigger functions below.
+ALTER TABLE organizational_unit_closures ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY organizational_unit_closures_select ON organizational_unit_closures
+    FOR SELECT
+    USING (true);
+
+COMMENT ON POLICY organizational_unit_closures_select ON organizational_unit_closures IS 'Lets every user read the closure table, which holds only ids. No policy allows writes: only the SECURITY DEFINER trigger functions maintaining it write there.';
+
 -- =========================================================
 -- 1. SELF CLOSURE (depth = 0)
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_self_closures()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     INSERT INTO organizational_unit_closures (ancestor_id, descendant_id, depth)
@@ -131,7 +143,10 @@ EXECUTE FUNCTION organizational_unit_self_closures();
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_insert()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- trg_ou_relation_hierarchy_lock holds the lock of the organizational unit hierarchy: each statement below reads
@@ -215,7 +230,10 @@ COMMENT ON FUNCTION organizational_unit_closures_rebuild(UUID[]) IS 'Recomputes 
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_delete()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- Under the same lock as organizational_unit_closures_insert(), also taken by trg_ou_hierarchy_lock when the
@@ -256,3 +274,8 @@ EXECUTE FUNCTION hierarchy_lock('organizational_unit_closures');
 
 COMMENT ON TRIGGER trg_ou_hierarchy_lock ON organizational_units IS 'Trigger that invokes hierarchy_lock() before each DELETE, which also deletes the relations of the organizational unit, to take the lock of the organizational unit hierarchy before any organizational unit is locked.';
 COMMENT ON TRIGGER trg_ou_relation_hierarchy_lock ON organizational_unit_relations IS 'Trigger that invokes hierarchy_lock() before each INSERT or DELETE, to take the lock of the organizational unit hierarchy before any organizational unit is locked.';
+
+-- By default, PUBLIC can execute a function: any database account could attach these SECURITY DEFINER functions to its
+-- own temporary table and write the tables they maintain. Creating a trigger needs this privilege, firing it does not:
+-- the triggers created above keep working for every account.
+REVOKE EXECUTE ON FUNCTION organizational_unit_self_closures(), organizational_unit_closures_insert(), organizational_unit_closures_delete() FROM PUBLIC;

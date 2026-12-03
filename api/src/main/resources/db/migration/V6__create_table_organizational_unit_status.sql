@@ -40,7 +40,10 @@ EXECUTE FUNCTION f_audit('organizational_unit=oun_id');
 -- updater (e.g. the bootstrap 'root' unit), since organizational_units allows
 -- NULL there while organizational_unit_status requires NOT NULL.
 CREATE OR REPLACE FUNCTION f_init_organizational_unit_status()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     INSERT INTO organizational_unit_status (oun_id, created_by, updated_by)
@@ -81,3 +84,8 @@ COMMENT ON TRIGGER tg_organizational_unit_status_audit ON organizational_unit_st
 COMMENT ON FUNCTION f_init_organizational_unit_status() IS 'Trigger function that automatically inserts a default organizational_unit_status row (no suspension) whenever an organizational unit is created, falling back to a constant system UUID for audit fields when the source unit has no creator / updater.';
 
 COMMENT ON TRIGGER tg_organizational_unit_status_init ON organizational_units IS 'Trigger that invokes f_init_organizational_unit_status() after every INSERT on organizational_units to guarantee a status row exists for each organizational unit.';
+
+-- By default, PUBLIC can execute a function: any database account could attach this SECURITY DEFINER function to its
+-- own temporary table and write the table it maintains. Creating a trigger needs this privilege, firing it does not:
+-- the trigger created above keeps working for every account.
+REVOKE EXECUTE ON FUNCTION f_init_organizational_unit_status() FROM PUBLIC;

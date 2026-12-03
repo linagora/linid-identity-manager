@@ -42,3 +42,28 @@ COMMENT ON INDEX idx_group_managers_act_id IS 'Index on account identifier to op
 
 COMMENT ON TRIGGER tg_group_managers_set_update_date ON group_managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_group_managers_audit ON group_managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on group_managers to record the change, with the related group and account, in the audit table.';
+
+CREATE OR REPLACE FUNCTION managed_groups()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT c.descendant_id
+FROM group_closures c
+WHERE c.ancestor_id IN (SELECT grp_id
+                        FROM group_managers
+                        WHERE act_id = current_account_id()
+                        UNION
+                        SELECT grp_id
+                        FROM groups
+                        WHERE oun_id IN (SELECT managed_organizational_units()))
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION managed_groups() IS 'Returns the ids of the groups managed by the account calling the API, directly or through a managed organizational unit, with all their descendants; none when no context is set. A group reached through several managed ancestors is returned once per ancestor. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_groups() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_groups() TO linid_runtime_role;

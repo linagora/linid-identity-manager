@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW account_computed_rights_view AS
+CREATE OR REPLACE VIEW account_computed_rights_view WITH (security_invoker = true) AS
 SELECT
     accounts.act_id,
     accounts.external_id,

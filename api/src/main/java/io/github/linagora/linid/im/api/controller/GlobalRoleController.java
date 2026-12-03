@@ -58,6 +58,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Provides the listing, assignment and removal of global roles, with pagination and filtering
  * support via {@code spring-query-filter}.</p>
+ *
+ * <p>Row-level security restricts them: the SUPER_ADMIN and the administrators managers read, assign and remove every
+ * global role; any other user reads only their own.</p>
  */
 @Slf4j
 @RestController
@@ -81,7 +84,7 @@ public class GlobalRoleController {
     private final PagedResponseStatusResolver pagedResponseStatusResolver;
 
     /**
-     * Retrieves a paginated and optionally filtered list of global roles.
+     * Retrieves a paginated and optionally filtered list of the global roles the caller can read.
      *
      * @param userPrincipal the authenticated user
      * @param filters       generated filter DTO from query parameters
@@ -89,7 +92,7 @@ public class GlobalRoleController {
      * @return a page of global role view DTOs
      */
     @GetMapping("/global-roles")
-    @Operation(summary = "Get all global roles with pagination and filtering")
+    @Operation(summary = "Get the global roles the caller can read, with pagination and filtering")
     @ApiResponse(responseCode = "200", description = "Full list of global roles")
     @ApiResponse(responseCode = "206", description = "Partial list of global roles (more pages available)")
     public ResponseEntity<Page<GlobalRoleViewDTO>> findAll(
@@ -103,7 +106,7 @@ public class GlobalRoleController {
     }
 
     /**
-     * Retrieves the global roles held by an account, with pagination and filtering.
+     * Retrieves the global roles held by an account that the caller can read, with pagination and filtering.
      *
      * @param userPrincipal the authenticated user
      * @param accountId     the account UUID
@@ -112,7 +115,7 @@ public class GlobalRoleController {
      * @return a page of global role view DTOs
      */
     @GetMapping("/accounts/{accountId}/global-roles")
-    @Operation(summary = "Get all global roles of an account with pagination and filtering")
+    @Operation(summary = "Get the global roles of an account that the caller can read, with pagination and filtering")
     @ApiResponse(responseCode = "200", description = "Full list of the account global roles")
     @ApiResponse(responseCode = "206",
         description = "Partial list of the account global roles (more pages available)")
@@ -138,7 +141,8 @@ public class GlobalRoleController {
      * @return the created global role with HTTP 201 status
      */
     @PostMapping("/accounts/{accountId}/global-roles/{role}")
-    @Operation(summary = "Assign a global role to an account")
+    @Operation(summary = "Assign a global role to an account",
+        description = "Only the SUPER_ADMIN and the administrators managers can assign a global role.")
     @ApiResponse(responseCode = "201", description = "Global role successfully assigned")
     @ApiResponse(responseCode = "400",
         description = "Unknown role (SUPER_ADMIN included) or role already assigned to the account",
@@ -163,10 +167,12 @@ public class GlobalRoleController {
      * @return an empty response with HTTP 204 status
      */
     @DeleteMapping("/accounts/{accountId}/global-roles/{role}")
-    @Operation(summary = "Remove a global role from an account")
+    @Operation(summary = "Remove a global role from an account",
+        description = "Only the SUPER_ADMIN and the administrators managers can remove a global role.")
     @ApiResponse(responseCode = "204", description = "Global role successfully removed")
     @ApiResponse(responseCode = "400", description = "Unknown role (SUPER_ADMIN included)", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account not found or role not assigned to the account",
+    @ApiResponse(responseCode = "404",
+        description = "Account not found, or role not assigned to the account or not readable by the caller",
         content = @Content)
     public ResponseEntity<Void> delete(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

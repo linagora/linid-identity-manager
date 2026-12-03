@@ -246,7 +246,7 @@ forged audit records. The account running the migrations must be a superuser, to
 
 ### Row-Level Security
 
-The schema is ready for PostgreSQL Row-Level Security (RLS), enabled table by table by later migrations:
+The schema is ready for PostgreSQL Row-Level Security (RLS), enabled table by table (see the table below):
 
 - `DATABASE_USER` must neither own the tables nor have the `BYPASSRLS` attribute, otherwise every policy is ignored,
   nor own the database, whose owner owns the `public` schema and could drop the tables. The database and the tables
@@ -284,3 +284,13 @@ The schema is ready for PostgreSQL Row-Level Security (RLS), enabled table by ta
 
 Since the project is not yet in 1.0.0, these changes were made in the existing migrations: their Flyway checksums
 changed, so existing development and E2E databases must be recreated.
+
+RLS is enabled on these tables in their creation migration, with one policy per command; whatever a policy does not
+allow is denied, and a table with RLS returns no row when no context is set:
+
+| Table          | SUPER_ADMIN | `ADMINISTRATORS_MANAGER`        | Any other user    |
+| -------------- | ----------- | ------------------------------- | ----------------- |
+| `global_roles` | All         | Read, insert and delete any row | Read its own rows |
+
+Only the SUPER_ADMIN updates a `global_roles` row. On a database holding no `ADMINISTRATORS_MANAGER`, declare the
+[SUPER_ADMIN](#super_admin) to grant the first global roles.

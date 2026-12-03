@@ -1,7 +1,9 @@
 Feature: Test API Global role endpoints
 
-  # Note: Background authenticates as user1, an account without any global role:
-  #       these endpoints do not restrict access, every authenticated user can call them.
+  # Note: Background grants ADMINISTRATORS_MANAGER to user1, then authenticates as user1: row-level security lets only
+  #       the SUPER_ADMIN and the administrators managers grant and revoke global roles (RowLevelSecurityGlobalRoles.feature).
+  #       Each scenario revokes it at the end, so that the other features keep user1 without any global role.
+  #       206 and 306 also call as norole, an account without any role.
   # Each scenario creates its own account, and deletes it at the end;
   # deleting an account cascades to its global roles.
 
@@ -19,6 +21,7 @@ Feature: Test API Global role endpoints
   ## 203 Should return the global roles of an account only
   ## 204 Should return 404 when listing the global roles of an account that does not exist
   ## 205 Should return 206 when the page does not hold all the global roles
+  ## 206 Should return only their own global roles to a user who is neither SUPER_ADMIN nor administrators manager
 
   ################## Delete (DELETE /accounts/{accountId}/global-roles/{role}) ##################
   ## 301 Should remove a global role from the given account and audit the delete
@@ -26,8 +29,12 @@ Feature: Test API Global role endpoints
   ## 303 Should return 404 when the account does not exist
   ## 304 Should return 400 when the role is unknown
   ## 305 Should remove the global roles of an account when the account is deleted
+  ## 306 Should return 404 when a user who cannot read the global role of another account removes it
 
   Background:
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "INSERT INTO global_roles (act_id, role, created_by, updated_by) VALUES ('00000000-0000-4000-8000-00000000a002', 'ADMINISTRATORS_MANAGER', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001') ON CONFLICT (act_id, role) DO NOTHING"
+
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
@@ -89,6 +96,9 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 102 - Should assign several global roles to the same account
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -122,6 +132,9 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 103 - Should return 400 when the account already holds the role
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -152,20 +165,32 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 104 - Should return 400 when the role is unknown
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a003/global-roles/UNKNOWN_ROLE' with method 'POST'
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.global_role.unknown'
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   Scenario: 105 - Should return 400 when the role is SUPER_ADMIN
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a003/global-roles/SUPER_ADMIN' with method 'POST'
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.global_role.unknown'
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 106 - Should return 404 when the account does not exist
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-0000-0000-000000000000/global-roles/ACCOUNTS_AUDITOR' with method 'POST'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   ###############################################################
   ################## Find (GET /global-roles, GET /accounts/{accountId}/global-roles) ##################
@@ -212,6 +237,9 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 202 - Should filter the global roles by role
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -245,6 +273,9 @@ Feature: Test API Global role endpoints
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   Scenario: 203 - Should return the global roles of an account only
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -305,10 +336,16 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.otherAccountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 204 - Should return 404 when listing the global roles of an account that does not exist
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-0000-0000-000000000000/global-roles' with method 'GET'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   Scenario: 205 - Should return 206 when the page does not hold all the global roles
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -347,6 +384,72 @@ Feature: Test API Global role endpoints
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
+  Scenario: 206 - Should return only their own global roles to a user who is neither SUPER_ADMIN nor administrators manager
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-gro-206",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john-gro-206@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_AUDITOR' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=norole&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'noRoleToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Content-Type' with 'application/json'
+    And   I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
+
+    When I request '{{env.E2E_API_URL}}/global-roles' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And  I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a013/global-roles/GROUPS_AUDITOR' with method 'POST'
+    Then I expect status code is 201
+
+    When I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
+    And  I request '{{env.E2E_API_URL}}/global-roles' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '1'
+    And  I expect '{{response.body.content[0].accountId}}' is '00000000-0000-4000-8000-00000000a013'
+    And  I expect '{{response.body.content[0].role}}' is 'GROUPS_AUDITOR'
+
+    When I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And  I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a013/global-roles/GROUPS_AUDITOR' with method 'DELETE'
+    Then I expect status code is 204
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   ###############################################################
   ######## Delete (DELETE /accounts/{accountId}/global-roles/{role}) ########
@@ -391,6 +494,9 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 302 - Should return 404 when the account does not hold the role
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -418,15 +524,24 @@ Feature: Test API Global role endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 303 - Should return 404 when the account does not exist
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-0000-0000-000000000000/global-roles/GROUPS_ADMIN' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
   Scenario: 304 - Should return 400 when the role is unknown
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a003/global-roles/SUPER_ADMIN' with method 'DELETE'
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.global_role.unknown'
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
 
   Scenario: 305 - Should remove the global roles of an account when the account is deleted
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -457,3 +572,55 @@ Feature: Test API Global role endpoints
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     When  I execute sql request "SELECT gro_id FROM global_roles WHERE act_id = '{{ctx.accountId}}'"
     Then  I expect 0 database results
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"
+
+  Scenario: 306 - Should return 404 when a user who cannot read the global role of another account removes it
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-gro-306",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john-gro-306@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=norole&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'noRoleToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Content-Type' with 'application/json'
+    And   I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'DELETE'
+    Then I expect status code is 404
+    And  I expect '{{response.body.errorKey}}' is 'error.global_role.not_assigned'
+
+    When I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '1'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "DELETE FROM global_roles WHERE act_id = '00000000-0000-4000-8000-00000000a002' AND role = 'ADMINISTRATORS_MANAGER'"

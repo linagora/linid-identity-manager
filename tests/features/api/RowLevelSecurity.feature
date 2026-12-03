@@ -1,7 +1,8 @@
 Feature: Test the preparation of the database for row-level security
 
   # Note: each scenario enables RLS on the tables it needs in a transaction, as the administrator, then runs its queries
-  #       as the API database user (SET LOCAL ROLE), and rolls everything back.
+  #       as the API database user (SET LOCAL ROLE), and rolls everything back. global_roles has RLS and its policies
+  #       from its migration (RowLevelSecurityGlobalRoles.feature).
   #       ENABLE ROW LEVEL SECURITY locks its table until the end of the transaction: the server ends a transaction left
   #       open by a failed scenario after 10 s (idle_in_transaction_session_timeout, set for the session before BEGIN:
   #       an error would revert a SET LOCAL), so that the next features do not wait for this lock.
@@ -88,7 +89,6 @@ Feature: Test the preparation of the database for row-level security
     When  I execute sql request "SET idle_in_transaction_session_timeout = '10s'"
     And   I execute sql request "BEGIN"
     And   I execute sql request "INSERT INTO global_roles (act_id, role, created_by, updated_by) VALUES ('00000000-0000-4000-8000-00000000a002', 'ACCOUNTS_AUDITOR', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')"
-    And   I execute sql request "ALTER TABLE global_roles ENABLE ROW LEVEL SECURITY"
     And   I execute sql request "SET LOCAL ROLE {{env.E2E_DATABASE_USER}}"
     And   I execute sql request "SELECT set_config('linid.account_id', '00000000-0000-4000-8000-00000000a002', true)"
     And   I execute sql request "SELECT has_global_role('ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR') AS held, has_global_role('ACCOUNTS_ADMIN') AS not_held"
@@ -102,7 +102,6 @@ Feature: Test the preparation of the database for row-level security
     And   I execute sql request "BEGIN"
     And   I execute sql request "INSERT INTO global_roles (act_id, role, created_by, updated_by) VALUES ('00000000-0000-4000-8000-00000000a004', 'ADMINISTRATORS_MANAGER', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001'), ('00000000-0000-4000-8000-00000000a005', 'GROUPS_ADMIN', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001'), ('00000000-0000-4000-8000-00000000a006', 'GROUPS_AUDITOR', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')"
     And   I execute sql request "ALTER TABLE accounts ENABLE ROW LEVEL SECURITY"
-    And   I execute sql request "ALTER TABLE global_roles ENABLE ROW LEVEL SECURITY"
     And   I execute sql request "SET LOCAL ROLE {{env.E2E_DATABASE_USER}}"
     And   I execute sql request "SELECT set_config('linid.account_id', '00000000-0000-4000-8000-00000000a002', true), set_config('linid.super_admin_sub', 'user2', true)"
     And   I execute sql request "SELECT holds_administrator_role('00000000-0000-4000-8000-00000000a003') AS super_admin, holds_administrator_role('00000000-0000-4000-8000-00000000a004') AS administrators_manager, holds_administrator_role('00000000-0000-4000-8000-00000000a005') AS admin, holds_administrator_role('00000000-0000-4000-8000-00000000a006') AS auditor, holds_administrator_role('00000000-0000-4000-8000-00000000a007') AS no_role"
@@ -274,10 +273,9 @@ Feature: Test the preparation of the database for row-level security
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     When  I execute sql request "SET idle_in_transaction_session_timeout = '10s'"
     And   I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO global_roles (act_id, role, created_by, updated_by) VALUES ('00000000-0000-4000-8000-00000000a002', 'ADMINISTRATORS_MANAGER', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')"
     And   I execute sql request "ALTER TABLE accounts ENABLE ROW LEVEL SECURITY"
     And   I execute sql request "CREATE POLICY accounts_test ON accounts FOR SELECT USING (act_id = (SELECT current_account_id()))"
-    And   I execute sql request "ALTER TABLE global_roles ENABLE ROW LEVEL SECURITY"
-    And   I execute sql request "CREATE POLICY global_roles_test ON global_roles USING (true)"
     And   I execute sql request "SET LOCAL ROLE {{env.E2E_DATABASE_USER}}"
     And   I execute sql request "SELECT set_config('linid.account_id', '00000000-0000-4000-8000-00000000a002', true)"
     And   I execute sql request "SELECT count(*) AS visible FROM accounts WHERE act_id = '00000000-0000-4000-8000-00000000a003'"

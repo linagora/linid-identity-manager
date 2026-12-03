@@ -66,6 +66,39 @@ COMMENT ON FUNCTION has_global_role(TEXT[]) IS 'Returns true when the account ca
 REVOKE EXECUTE ON FUNCTION has_global_role(TEXT[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION has_global_role(TEXT[]) TO linid_runtime_role;
 
+-- Only the SUPER_ADMIN and the administrators managers grant and revoke the global roles; any other user reads their
+-- own. Created after has_global_role(), which the policies call, in a subquery so that PostgreSQL evaluates it once per
+-- query, not once per row.
+ALTER TABLE global_roles ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY global_roles_select ON global_roles
+    FOR SELECT
+    USING ((SELECT is_super_admin())
+        OR (SELECT has_global_role('ADMINISTRATORS_MANAGER'))
+        OR act_id = (SELECT current_account_id()));
+
+COMMENT ON POLICY global_roles_select ON global_roles IS 'The SUPER_ADMIN and the administrators managers read every global role; any other user reads only their own.';
+
+CREATE POLICY global_roles_insert ON global_roles
+    FOR INSERT
+    WITH CHECK ((SELECT is_super_admin())
+        OR (SELECT has_global_role('ADMINISTRATORS_MANAGER')));
+
+COMMENT ON POLICY global_roles_insert ON global_roles IS 'Only the SUPER_ADMIN and the administrators managers grant a global role, to any account, their own included.';
+
+CREATE POLICY global_roles_update ON global_roles
+    FOR UPDATE
+    USING ((SELECT is_super_admin()));
+
+COMMENT ON POLICY global_roles_update ON global_roles IS 'Only the SUPER_ADMIN updates a global role assignment.';
+
+CREATE POLICY global_roles_delete ON global_roles
+    FOR DELETE
+    USING ((SELECT is_super_admin())
+        OR (SELECT has_global_role('ADMINISTRATORS_MANAGER')));
+
+COMMENT ON POLICY global_roles_delete ON global_roles IS 'Only the SUPER_ADMIN and the administrators managers revoke a global role, from any account, their own included.';
+
 -- Not for auditors: they read, they do not administer.
 CREATE OR REPLACE FUNCTION holds_administrator_role(target UUID)
     RETURNS BOOLEAN

@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW global_roles_view AS
+CREATE OR REPLACE VIEW global_roles_view WITH (security_invoker = true) AS
 SELECT
     global_roles.gro_id,
     global_roles.act_id,

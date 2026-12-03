@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW group_accounts_view AS
+CREATE OR REPLACE VIEW group_accounts_view WITH (security_invoker = true) AS
 SELECT DISTINCT
     group_accounts.grp_id,
     accounts_view.act_id,

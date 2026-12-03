@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW organizational_unit_managers_view AS
+CREATE OR REPLACE VIEW organizational_unit_managers_view WITH (security_invoker = true) AS
 SELECT
     organizational_unit_managers.oum_id,
     organizational_unit_managers.oun_id,

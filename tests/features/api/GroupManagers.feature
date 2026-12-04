@@ -80,7 +80,8 @@ Feature: Test API Group manager endpoints
       """
     Then I expect status code is 201
     And  I expect '{{response.body.id}}' is not empty
-    And  I expect '{{response.body.groupId}}' is '{{ctx.groupId}}'
+    And  I expect '{{response.body.resourceType}}' is 'GROUP'
+    And  I expect '{{response.body.resourceId}}' is '{{ctx.groupId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
     And  I expect '{{response.body.createdBy}}' is '{{ctx.adminId}}'
     And  I expect '{{response.body.updatedBy}}' is '{{ctx.adminId}}'
@@ -184,10 +185,10 @@ Feature: Test API Group manager endpoints
     # renaming a column or naming the constraint changes them, and the service would then return a 500.
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
 
-    When I execute sql request "SELECT conname FROM pg_constraint WHERE conrelid = 'group_managers'::regclass AND contype = 'f' ORDER BY conname"
+    When I execute sql request "SELECT conname FROM pg_constraint WHERE conrelid = 'managers'::regclass AND contype = 'f' AND confrelid IN ('groups'::regclass, 'accounts'::regclass) ORDER BY conname"
     Then I expect 2 database results
-    And  I expect '{{ctx.dbResults[0].conname}}' is 'group_managers_act_id_fkey'
-    And  I expect '{{ctx.dbResults[1].conname}}' is 'group_managers_grp_id_fkey'
+    And  I expect '{{ctx.dbResults[0].conname}}' is 'managers_act_id_fkey'
+    And  I expect '{{ctx.dbResults[1].conname}}' is 'managers_grp_id_fkey'
 
   ######################################################################
   ################## Find (GET /groups/{id}/managers) ##################
@@ -344,7 +345,7 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupAId}}/managers?groupId={{ctx.groupBId}}' with method 'GET'
+    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupAId}}/managers?resourceId={{ctx.groupBId}}' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
@@ -515,7 +516,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT grm_id FROM group_managers WHERE grp_id = $1" with values:
+    When I execute sql request "SELECT mgr_id FROM managers WHERE grp_id = $1" with values:
       """
       [
         "{{ctx.groupId}}"
@@ -546,7 +547,7 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'group'->>'code' AS group_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'group_managers' AND record_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'group'->>'code' AS group_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -561,7 +562,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -626,7 +627,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -640,7 +641,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'group_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'grp_id' AS grp_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"

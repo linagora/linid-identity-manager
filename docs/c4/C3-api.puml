@@ -21,7 +21,7 @@ Container_Boundary(api, "LinID API") {
   Component(super_admin_config, "SuperAdminConfig", "Config", "Reads the subject of the SUPER_ADMIN (LINID_SUPER_ADMIN_SUB); tells whether an account is the SUPER_ADMIN; logs a warning at each startup while one is declared.")
 
   ' --- Filters & Exception handler ----------------------------------------
-  Component(user_auth_filter, "UserAuthenticationFilter", "Security Filter", "Runs after JWT Bearer filter; resolves the LinID account whose external_id matches the sub claim, read in a system RLS context since the caller is not known yet; sets UserPrincipal in security context, flagged superAdmin when the account is the SUPER_ADMIN declared by SuperAdminConfig. Rejects 401 if no account matches.")
+  Component(user_auth_filter, "UserAuthenticationFilter", "Security Filter", "Runs after JWT Bearer filter; resolves the LinID account whose external_id matches the sub claim, read through the SECURITY DEFINER function find_account_by_external_id() since the caller is not known yet; sets UserPrincipal in security context, flagged superAdmin when the account is the SUPER_ADMIN declared by SuperAdminConfig. Rejects 401 if no account matches.")
   Component(copyright_filter, "CopyrightFilter", "Servlet Filter", "Adds configurable X-Copyright header to all responses (modes: default, custom, none).")
   Component(exception_handler, "GlobalExceptionHandler", "Controller Advice", "Intercepts ApiException & validation exceptions, translates messages via i18n, returns standardized error body.")
 
@@ -151,7 +151,7 @@ Rel(security_config, user_auth_filter, "Registers filter")
 Rel(exception_handler, i18n_svc, "Translates error messages")
 
 ' --- Relationships: RLS context --------------------------------------------
-Rel(account_svc, rls_interceptor, "Sets the RLS context (system for the external_id lookup)")
+Rel(account_svc, rls_interceptor, "Sets the RLS context")
 Rel(application_svc, rls_interceptor, "Sets the RLS context")
 Rel(app_role_svc, rls_interceptor, "Sets the RLS context")
 Rel(app_rule_svc, rls_interceptor, "Sets the RLS context")

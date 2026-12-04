@@ -24,21 +24,31 @@ CREATE ROLE superset_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE datalake_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE sync_api_user WITH LOGIN PASSWORD 'password';
 
+-- Role of the API database user in the linid database: only its members may run
+-- the SECURITY DEFINER functions that read what the row-level security policies
+-- hide. The migrations create it when it does not exist, but do not know the
+-- name of the API database user: the membership is given here.
+CREATE ROLE linid_runtime_role NOLOGIN;
+GRANT linid_runtime_role TO linid_user;
+
 -- Account of sync-api in the linid database, limited to the tables it reads
 -- and writes: its grants are given by scripts/init_sync_api_linid_user.sql,
 -- once the linid tables are created by the API migrations.
-CREATE ROLE sync_api_linid_user WITH LOGIN PASSWORD 'password';
+-- BYPASSRLS: sync-api computes the rights of every account, whatever the
+-- row-level security policies of the linid tables. Set here and not by the
+-- migrations, which do not know the name of this account.
+CREATE ROLE sync_api_linid_user WITH LOGIN BYPASSRLS PASSWORD 'password';
 
 -- ============================================================================
 -- Database ownership
 -- ============================================================================
 -- Assign each database to its corresponding application user.
 -- This allows each application to manage objects in its own database.
--- The sync_api database stays owned by the administrator: the owner of a database
--- owns its public schema, so sync_api_user could create tables in it.
+-- The linid and sync_api databases stay owned by the administrator, which runs
+-- their migrations: the owner of a database owns its public schema, so
+-- linid_user or sync_api_user could create and drop tables in it.
 -- ============================================================================
 
-ALTER DATABASE linid OWNER TO linid_user;
 ALTER DATABASE lemon OWNER TO lemon_user;
 ALTER DATABASE superset OWNER TO superset_user;
 ALTER DATABASE datalake OWNER TO datalake_user;

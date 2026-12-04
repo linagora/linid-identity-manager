@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW organizational_units_view AS
+CREATE OR REPLACE VIEW organizational_units_view WITH (security_invoker = true) AS
 SELECT child.oun_id,
        child.name,
        child.type,

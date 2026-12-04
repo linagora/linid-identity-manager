@@ -41,8 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the **Row-Level Security (RLS) context of each transaction**: the API sets the `linid.account_id`,
   `linid.is_super_admin` and `linid.super_admin_sub` variables, local to the transaction so they never leak to the next
   request using the same connection, for the authenticated account, or a full-access context for the operations not
-  bound to a user (resolution of the account at authentication, read of the root organizational unit, OPA deployment
-  scheduler). The `current_account_id()` and `is_super_admin()` SQL functions read the first two.
+  bound to a user (read of the root organizational unit, OPA deployment scheduler). The `current_account_id()` and
+  `is_super_admin()` SQL functions read the first two.
+- Added the **preparation of the database for Row-Level Security**: the `has_global_role()`,
+  `holds_administrator_role()`, `managed_organizational_units()`, `managed_groups()`, `managed_applications()` and
+  `applications_with_accounts()` helper functions of the policies, and RLS with a read policy only on
+  `organizational_unit_closures` and `group_closures`.
 
 ### Changed
 
@@ -57,6 +61,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or an update is the account in the `updated_by` (or `created_by`) column of the row, and a deletion has no author. A
   change in the system context (OPA deployment scheduler) has no author either.
 - Changed the migrations of the **SQL views** to create every view with `CREATE OR REPLACE VIEW`.
+- Changed every **SQL view** to run with the rights of its caller (`security_invoker`), so that the Row-Level Security
+  policies of its tables apply, the **closure and status triggers** to run as `SECURITY DEFINER`, and the **resolution
+  of the account at authentication** to read it through the `SECURITY DEFINER` function
+  `find_account_by_external_id()` instead of a full-access context. The existing migrations were changed: existing
+  development and E2E databases must be recreated. The account of `sync-api` in the LinId database
+  (`LINID_DATABASE_USER`) now needs the `BYPASSRLS` attribute and the `SELECT` grant on the views and tables read by
+  `account_payload_view`, and the account of the API (`DATABASE_USER`) must neither own the database or its tables
+  nor have `BYPASSRLS`: in the development and E2E environments, the `linid` database is now owned by the
+  administrator. `DATABASE_USER` must also be a member of `linid_runtime_role`, the only role allowed to run the
+  helper functions and `find_account_by_external_id()`; no database account can run the closure and status trigger
+  functions, and every `SECURITY DEFINER` function searches the `public` schema before the temporary tables of its
+  caller. The API now refuses to start when `DATABASE_USER` is a superuser, has `BYPASSRLS`, owns a table of the
+  `public` schema, the database or this schema, directly or through one of its roles, can create objects in this
+  schema, or is not a member of `linid_runtime_role`, naming each condition that is not met.
 - Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account)
   and `email` claims.
 - Changed the **group hierarchy** to be stored in the `group_closures` closure table, maintained by triggers on

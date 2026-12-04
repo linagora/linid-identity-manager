@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW group_managers_view AS
+CREATE OR REPLACE VIEW group_managers_view WITH (security_invoker = true) AS
 SELECT
     group_managers.grm_id,
     group_managers.grp_id,

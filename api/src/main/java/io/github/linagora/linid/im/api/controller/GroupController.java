@@ -32,19 +32,21 @@ import io.github.linagora.linid.im.api.model.group.GroupAccountMapper;
 import io.github.linagora.linid.im.api.model.group.GroupAccountRecord;
 import io.github.linagora.linid.im.api.model.group.GroupAccountViewDTO;
 import io.github.linagora.linid.im.api.model.group.GroupDTO;
-import io.github.linagora.linid.im.api.model.group.GroupManagerDTO;
-import io.github.linagora.linid.im.api.model.group.GroupManagerMapper;
-import io.github.linagora.linid.im.api.model.group.GroupManagerRecord;
-import io.github.linagora.linid.im.api.model.group.GroupManagerViewDTO;
 import io.github.linagora.linid.im.api.model.group.GroupMapper;
 import io.github.linagora.linid.im.api.model.group.GroupRecord;
 import io.github.linagora.linid.im.api.model.group.GroupViewDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccountViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.model.GroupManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.GroupViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
 import io.github.linagora.linid.im.api.service.GroupService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -102,9 +104,14 @@ public class GroupController {
     private final GroupAccountMapper groupAccountMapper;
 
     /**
-     * Mapper for group manager entity-to-DTO conversion.
+     * Service handling the managers of the organizational units, groups and applications.
      */
-    private final GroupManagerMapper groupManagerMapper;
+    private final ManagerService managerService;
+
+    /**
+     * Mapper for manager entity-to-DTO conversion.
+     */
+    private final ManagerMapper managerMapper;
 
     /**
      * Resolver for paginated response HTTP status.
@@ -265,20 +272,16 @@ public class GroupController {
     @ApiResponse(responseCode = "200", description = "Full list of group managers")
     @ApiResponse(responseCode = "206", description = "Partial list of group managers (more pages available)")
     @ApiResponse(responseCode = "404", description = "Group not found", content = @Content)
-    public ResponseEntity<Page<GroupManagerViewDTO>> findAllManagers(
+    public ResponseEntity<Page<ManagerViewDTO>> findAllManagers(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID groupId,
-        final GroupManagerViewQueryFilterDto filters,
+        final ManagerViewQueryFilterDto filters,
         final Pageable pageable) {
         log.info("[{}] Received GET request for group {} managers with {}", userPrincipal.getEmail(), groupId,
             filters);
 
-        groupService.existsById(userPrincipal, groupId);
-
-        filters.setGroupId(List.of(groupId.toString()));
-
-        var pages = groupService.findAllManagers(userPrincipal, filters, pageable)
-            .map(groupManagerMapper::toDTO);
+        var pages = managerService.findAll(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, filters, pageable)
+            .map(managerMapper::toDTO);
 
         return pagedResponseStatusResolver.resolve(pages);
     }
@@ -297,14 +300,14 @@ public class GroupController {
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
         content = @Content)
     @ApiResponse(responseCode = "404", description = "Group or account not found", content = @Content)
-    public ResponseEntity<GroupManagerDTO> addManager(
+    public ResponseEntity<ManagerDTO> addManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID groupId,
-        @Valid @RequestBody final GroupManagerRecord record) {
+        @Valid @RequestBody final ManagerRecord record) {
         log.info("[{}] Received POST request to add a manager to group {} with {}", userPrincipal.getEmail(),
             groupId, record);
-        var entity = groupService.addManager(userPrincipal, groupId, record);
-        return ResponseEntity.status(HttpStatus.CREATED).body(groupManagerMapper.toDTO(entity));
+        var entity = managerService.add(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, record);
+        return ResponseEntity.status(HttpStatus.CREATED).body(managerMapper.toDTO(entity));
     }
 
     /**
@@ -325,7 +328,7 @@ public class GroupController {
         @PathVariable final UUID accountId) {
         log.info("[{}] Received DELETE request to remove manager {} from group {}", userPrincipal.getEmail(),
             accountId, groupId);
-        groupService.removeManager(userPrincipal, groupId, accountId);
+        managerService.remove(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, accountId);
         return ResponseEntity.noContent().build();
     }
 

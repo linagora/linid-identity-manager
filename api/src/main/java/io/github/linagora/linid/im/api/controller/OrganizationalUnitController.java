@@ -27,26 +27,28 @@
 package io.github.linagora.linid.im.api.controller;
 
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountMapper;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitDTO;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerDTO;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
+import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -105,9 +107,14 @@ public class OrganizationalUnitController {
     private final OrganizationalUnitAccountMapper accountMapper;
 
     /**
-     * Mapper converting organizational unit manager entities into DTOs.
+     * Service handling the managers of the organizational units, groups and applications.
      */
-    private final OrganizationalUnitManagerMapper managerMapper;
+    private final ManagerService managerService;
+
+    /**
+     * Mapper for manager entity-to-DTO conversion.
+     */
+    private final ManagerMapper managerMapper;
 
     /**
      * Resolver for paginated response HTTP status.
@@ -305,19 +312,16 @@ public class OrganizationalUnitController {
     @ApiResponse(responseCode = "206",
         description = "Partial list of organizational unit managers (more pages available)")
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
-    public ResponseEntity<Page<OrganizationalUnitManagerViewDTO>> findAllManagers(
+    public ResponseEntity<Page<ManagerViewDTO>> findAllManagers(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID organizationalUnitId,
-        final OrganizationalUnitManagerViewQueryFilterDto filters,
+        final ManagerViewQueryFilterDto filters,
         final Pageable pageable) {
         log.info("[{}] Received GET request for organizational unit {} managers with {}", userPrincipal.getEmail(),
             organizationalUnitId, filters);
 
-        service.existsById(userPrincipal, organizationalUnitId);
-
-        filters.setOrganizationalUnitId(List.of(organizationalUnitId.toString()));
-
-        var pages = service.findAllManagers(userPrincipal, filters, pageable)
+        var pages = managerService.findAll(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT,
+                organizationalUnitId, filters, pageable)
             .map(managerMapper::toDTO);
 
         return pagedResponseStatusResolver.resolve(pages);
@@ -338,13 +342,14 @@ public class OrganizationalUnitController {
         content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit or account not found",
         content = @Content)
-    public ResponseEntity<OrganizationalUnitManagerDTO> addManager(
+    public ResponseEntity<ManagerDTO> addManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID organizationalUnitId,
-        @Valid @RequestBody final OrganizationalUnitManagerRecord record) {
+        @Valid @RequestBody final ManagerRecord record) {
         log.info("[{}] Received POST request to add a manager to organizational unit {} with {}",
             userPrincipal.getEmail(), organizationalUnitId, record);
-        var entity = service.addManager(userPrincipal, organizationalUnitId, record);
+        var entity = managerService.add(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT,
+            organizationalUnitId, record);
         return ResponseEntity.status(HttpStatus.CREATED).body(managerMapper.toDTO(entity));
     }
 
@@ -367,7 +372,8 @@ public class OrganizationalUnitController {
         @PathVariable final UUID accountId) {
         log.info("[{}] Received DELETE request to remove manager {} from organizational unit {}",
             userPrincipal.getEmail(), accountId, organizationalUnitId);
-        service.removeManager(userPrincipal, organizationalUnitId, accountId);
+        managerService.remove(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId,
+            accountId);
         return ResponseEntity.noContent().build();
     }
 

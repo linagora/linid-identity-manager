@@ -23,6 +23,9 @@ They can:
 * Be managed centrally
 * Be attached to organizational units, holding a functional role in each of them
 * Receive permissions dynamically
+* Read their own permissions, which tell the interface what to show: their global roles and the organizational units,
+  groups and applications they manage, including the child units of a managed unit, the child groups of a managed
+  group and the groups of the managed units with their child groups
 
 ---
 

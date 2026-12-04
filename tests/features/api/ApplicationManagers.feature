@@ -78,7 +78,8 @@ Feature: Test API Application manager endpoints
       """
     Then I expect status code is 201
     And  I expect '{{response.body.id}}' is not empty
-    And  I expect '{{response.body.applicationId}}' is '{{ctx.appId}}'
+    And  I expect '{{response.body.resourceType}}' is 'APPLICATION'
+    And  I expect '{{response.body.resourceId}}' is '{{ctx.appId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
     And  I expect '{{response.body.createdBy}}' is '{{ctx.adminId}}'
     And  I expect '{{response.body.updatedBy}}' is '{{ctx.adminId}}'
@@ -185,10 +186,10 @@ Feature: Test API Application manager endpoints
     # renaming a column or naming the constraint changes them, and the service would then return a 500.
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
 
-    When I execute sql request "SELECT conname FROM pg_constraint WHERE conrelid = 'application_managers'::regclass AND contype = 'f' ORDER BY conname"
+    When I execute sql request "SELECT conname FROM pg_constraint WHERE conrelid = 'managers'::regclass AND contype = 'f' AND confrelid IN ('applications'::regclass, 'accounts'::regclass) ORDER BY conname"
     Then I expect 2 database results
-    And  I expect '{{ctx.dbResults[0].conname}}' is 'application_managers_act_id_fkey'
-    And  I expect '{{ctx.dbResults[1].conname}}' is 'application_managers_app_id_fkey'
+    And  I expect '{{ctx.dbResults[0].conname}}' is 'managers_act_id_fkey'
+    And  I expect '{{ctx.dbResults[1].conname}}' is 'managers_app_id_fkey'
 
   ######################################################################
   ################## Find (GET /applications/{id}/managers) ############
@@ -350,7 +351,7 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appAId}}/managers?applicationId={{ctx.appBId}}' with method 'GET'
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appAId}}/managers?resourceId={{ctx.appBId}}' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
@@ -525,7 +526,7 @@ Feature: Test API Application manager endpoints
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT apm_id FROM application_managers WHERE app_id = $1" with values:
+    When I execute sql request "SELECT mgr_id FROM managers WHERE app_id = $1" with values:
       """
       [
         "{{ctx.appId}}"
@@ -557,7 +558,7 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'application'->>'code' AS app_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'application'->>'code' AS app_code, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -572,7 +573,7 @@ Feature: Test API Application manager endpoints
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -633,7 +634,7 @@ Feature: Test API Application manager endpoints
       """
     Then I expect status code is 201
     And  I store 'user2ManagerId' as '{{response.body.id}}' in context
-    When I execute sql request "UPDATE application_managers SET updated_by = $1 WHERE app_id = $2 RETURNING apm_id" with values:
+    When I execute sql request "UPDATE managers SET updated_by = $1 WHERE app_id = $2 RETURNING mgr_id" with values:
       """
       [
         "{{ctx.user1Id}}",
@@ -647,7 +648,7 @@ Feature: Test API Application manager endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -663,7 +664,7 @@ Feature: Test API Application manager endpoints
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'application_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'app_id' AS app_id, payload->'row'->>'act_id' AS act_id, payload->'row'->>'updated_by' AS updated_by, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"
@@ -693,7 +694,8 @@ Feature: Test API Application manager endpoints
       }
       """
     Then I expect status code is 201
-    And  I expect '{{response.body.applicationId}}' is '{{ctx.linidId}}'
+    And  I expect '{{response.body.resourceType}}' is 'APPLICATION'
+    And  I expect '{{response.body.resourceId}}' is '{{ctx.linidId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.linidId}}/managers/{{ctx.user2Id}}' with method 'DELETE'

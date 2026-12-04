@@ -64,9 +64,7 @@ Feature: Test API current user permissions endpoint
 
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     When  I execute sql request "DELETE FROM global_roles WHERE act_id IN ('{{ctx.user1Id}}', '{{ctx.user2Id}}', '{{ctx.superAdminId}}')"
-    And   I execute sql request "DELETE FROM organizational_unit_managers WHERE act_id = '{{ctx.user2Id}}'"
-    And   I execute sql request "DELETE FROM group_managers WHERE act_id = '{{ctx.user2Id}}'"
-    And   I execute sql request "DELETE FROM application_managers WHERE act_id = '{{ctx.user2Id}}'"
+    And   I execute sql request "DELETE FROM managers WHERE act_id = '{{ctx.user2Id}}'"
 
   ######################################################################
   ################## Find (GET /me/permissions) ########################

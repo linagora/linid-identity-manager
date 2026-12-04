@@ -17,6 +17,7 @@ Feature: Test API Organizational unit manager endpoints
   ## 104 Should return 404 when adding an unknown account as a manager
   ## 105 Should return 400 with a bad request payload (missing accountId when adding a manager)
   ## 106 Should let an account without any role add a manager
+  ## 107 Should keep the organizational unit manager foreign key names that the service maps to a 404
 
   ################## Find (GET /organizational-units/{id}/managers) ##################
   ## 201 Should return the managers of the organizational unit with their identity and the audit
@@ -93,7 +94,8 @@ Feature: Test API Organizational unit manager endpoints
       """
     Then I expect status code is 201
     And  I expect '{{response.body.id}}' is not empty
-    And  I expect '{{response.body.organizationalUnitId}}' is '{{ctx.ouId}}'
+    And  I expect '{{response.body.resourceType}}' is 'ORGANIZATIONAL_UNIT'
+    And  I expect '{{response.body.resourceId}}' is '{{ctx.ouId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
     And  I expect '{{response.body.createdBy}}' is '{{ctx.user1Id}}'
     And  I expect '{{response.body.updatedBy}}' is '{{ctx.user1Id}}'
@@ -230,6 +232,17 @@ Feature: Test API Organizational unit manager endpoints
     Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
+
+  Scenario: 107 - Should keep the organizational unit manager foreign key names that the service maps to a 404
+    # When a concurrent request deletes the organizational unit or the account between the checks and the insert, the
+    # service maps the violated foreign key to the matching 404 by its name. PostgreSQL generates these names from the
+    # columns: renaming a column or naming the constraint changes them, and the service would then return a 500.
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+
+    When I execute sql request "SELECT conname FROM pg_constraint WHERE conrelid = 'managers'::regclass AND contype = 'f' AND confrelid IN ('organizational_units'::regclass, 'accounts'::regclass) ORDER BY conname"
+    Then I expect 2 database results
+    And  I expect '{{ctx.dbResults[0].conname}}' is 'managers_act_id_fkey'
+    And  I expect '{{ctx.dbResults[1].conname}}' is 'managers_oun_id_fkey'
 
   ######################################################################
   ################## Find (GET /organizational-units/{id}/managers) ####
@@ -618,7 +631,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT oum_id FROM organizational_unit_managers WHERE oun_id = $1" with values:
+    When I execute sql request "SELECT mgr_id FROM managers WHERE oun_id = $1" with values:
       """
       [
         "{{ctx.ouId}}"
@@ -651,7 +664,7 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'managerId' as '{{response.body.id}}' in context
 
-    When I execute sql request "SELECT operation, payload->'organizational_unit'->>'name' AS ou_name, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1" with values:
+    When I execute sql request "SELECT operation, payload->'organizational_unit'->>'name' AS ou_name, payload->'account'->>'external_id' AS account, payload->'changed_by'->>'external_id' AS changed_by FROM audit WHERE table_name = 'managers' AND record_id = $1" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -666,7 +679,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT operation FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.managerId}}"
@@ -735,7 +748,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.accountManagerId}}"
@@ -749,7 +762,7 @@ Feature: Test API Organizational unit manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'organizational_unit_managers' AND record_id = $1 AND operation = 'DELETE'" with values:
+    When I execute sql request "SELECT payload->'row'->>'oun_id' AS oun_id, payload->'row'->>'act_id' AS act_id FROM audit WHERE table_name = 'managers' AND record_id = $1 AND operation = 'DELETE'" with values:
       """
       [
         "{{ctx.user2ManagerId}}"

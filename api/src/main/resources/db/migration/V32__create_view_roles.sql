@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW roles_view AS
+CREATE OR REPLACE VIEW roles_view WITH (security_invoker = true) AS
 SELECT r.rol_id,
        r.code,
        r.name,

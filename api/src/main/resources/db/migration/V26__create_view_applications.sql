@@ -1,4 +1,4 @@
-CREATE OR REPLACE VIEW applications_view AS
+CREATE OR REPLACE VIEW applications_view WITH (security_invoker = true) AS
 SELECT a.app_id,
        a.code,
        a.name,

@@ -24,60 +24,32 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.persistence.model;
+package io.github.linagora.linid.im.api.model.manager;
 
-import io.github.zorin95670.predicate.FilterType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import java.util.UUID;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-import lombok.experimental.SuperBuilder;
-import org.hibernate.annotations.DynamicInsert;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import org.mapstruct.Mapper;
 
 /**
- * Represents an account managing an application.
- *
- * <p>The entity is mapped to the {@code application_managers} table. A database-level unique
- * constraint ensures that the same application and account pair cannot be inserted more than
- * once.</p>
+ * MapStruct mapper responsible for converting between {@link Manager} / {@link ManagerView} entities and
+ * their associated DTO models.
  */
-@Entity
-@Table(name = "application_managers")
-@DynamicInsert
-@Data
-@SuperBuilder
-@NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = true)
-public class ApplicationManager extends AbstractEntity {
+@Mapper(componentModel = "spring")
+public interface ManagerMapper {
 
     /**
-     * Unique identifier of the application manager, auto-generated as UUID.
+     * Converts a {@link ManagerView} entity into a {@link ManagerViewDTO}.
+     *
+     * @param managerView the source entity
+     * @return the mapped DTO
      */
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "apm_id")
-    @FilterType(type = UUID.class)
-    private UUID id;
+    ManagerViewDTO toDTO(ManagerView managerView);
 
     /**
-     * Identifier of the managed application.
+     * Converts a {@link Manager} entity into a {@link ManagerDTO}.
+     *
+     * @param manager the source entity
+     * @return the mapped DTO
      */
-    @Column(name = "app_id", nullable = false)
-    @FilterType(type = UUID.class)
-    private UUID applicationId;
-
-    /**
-     * Identifier of the manager account.
-     */
-    @Column(name = "act_id", nullable = false)
-    @FilterType(type = UUID.class)
-    private UUID accountId;
+    ManagerDTO toDTO(Manager manager);
 }

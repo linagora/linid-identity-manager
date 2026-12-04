@@ -24,32 +24,20 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.application.manager;
+package io.github.linagora.linid.im.api.model.manager;
 
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManager;
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManagerView;
-import org.mapstruct.Mapper;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
 
 /**
- * MapStruct mapper responsible for converting between {@link ApplicationManager} /
- * {@link ApplicationManagerView} entities and their associated DTO models.
+ * Request payload for adding a manager to an organizational unit, a group or an application.
+ *
+ * @param accountId identifier of the account to add as a manager
  */
-@Mapper(componentModel = "spring")
-public interface ApplicationManagerMapper {
-
-    /**
-     * Converts an {@link ApplicationManagerView} entity into an {@link ApplicationManagerViewDTO}.
-     *
-     * @param applicationManagerView the source entity
-     * @return the mapped DTO
-     */
-    ApplicationManagerViewDTO toDTO(ApplicationManagerView applicationManagerView);
-
-    /**
-     * Converts an {@link ApplicationManager} entity into an {@link ApplicationManagerDTO}.
-     *
-     * @param applicationManager the source entity
-     * @return the mapped DTO
-     */
-    ApplicationManagerDTO toDTO(ApplicationManager applicationManager);
+@Schema(description = "Request payload for adding a manager to an organizational unit, a group or an application")
+public record ManagerRecord(
+    @NotNull @Schema(description = "Identifier of the account to add as a manager")
+    UUID accountId
+) {
 }

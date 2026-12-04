@@ -24,7 +24,7 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.manager;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
@@ -35,15 +35,16 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Data Transfer Object representing a manager of an organizational unit, with the identity attributes of
- * the manager account.
+ * Data Transfer Object representing a manager of an organizational unit, a group or an application, with the
+ * identity attributes of the manager account.
  */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Manager of an organizational unit, with the identity attributes of the manager account")
-public class OrganizationalUnitManagerViewDTO {
+@Schema(description = "Manager of an organizational unit, a group or an application, with the identity attributes"
+    + " of the manager account")
+public class ManagerViewDTO {
 
     /**
      * Unique identifier of the manager record.

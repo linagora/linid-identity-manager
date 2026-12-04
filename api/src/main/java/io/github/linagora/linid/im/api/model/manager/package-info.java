@@ -25,9 +25,9 @@
  */
 
 /**
- * Model classes for the Application Manager domain.
+ * Model classes for the Manager domain.
  *
- * <p>This package contains DTOs, records, and mappers for the
- * Application Manager domain in the LinID-identity-manager API.</p>
+ * <p>This package contains DTOs, records, and mappers for the managers of the organizational units,
+ * groups and applications in the LinID-identity-manager API.</p>
  */
-package io.github.linagora.linid.im.api.model.application.manager;
+package io.github.linagora.linid.im.api.model.manager;

@@ -31,6 +31,8 @@ import io.github.zorin95670.processor.annotation.QueryFilter;
 import io.github.zorin95670.processor.annotation.QueryFilterField;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
@@ -42,20 +44,20 @@ import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.Immutable;
 
 /**
- * Read-only projection of a manager of an application.
+ * Read-only projection of a manager of an organizational unit, a group or an application.
  *
- * <p>This entity is mapped to the {@code application_managers_view} database view, which holds
- * one row per (application, account) pair, enriched with the identity attributes of the
- * manager account.</p>
+ * <p>This entity is mapped to the {@code managers_view} database view, which holds one row per
+ * (managed resource, account) pair, enriched with the identity attributes of the manager account.</p>
  *
- * <p>The identifier is {@code apm_id}, the identifier of the manager record: it is unique across all
- * applications. The manager account is carried by {@link #accountId}.</p>
+ * <p>The identifier is {@code mgr_id}, the identifier of the manager record: it is unique across all
+ * resources. The managed resource is carried by {@link #resourceType} and {@link #resourceId}, the manager
+ * account by {@link #accountId}.</p>
  *
  * <p>This entity is immutable and intended strictly for read operations; persistence changes must be
- * performed through {@link ApplicationManager}.</p>
+ * performed through {@link Manager}.</p>
  */
 @Entity
-@Table(name = "application_managers_view")
+@Table(name = "managers_view")
 @Data
 @Immutable
 @SuperBuilder
@@ -63,24 +65,33 @@ import org.hibernate.annotations.Immutable;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @QueryFilter
-public class ApplicationManagerView extends AbstractViewEntity {
+public class ManagerView extends AbstractViewEntity {
 
     /**
-     * Identifier of the application manager (UUID).
+     * Identifier of the manager (UUID).
      */
     @Id
-    @Column(name = "apm_id")
+    @Column(name = "mgr_id")
     @FilterType(type = UUID.class)
-    @QueryFilterField(type = UUID.class, description = "Application manager identifier")
+    @QueryFilterField(type = UUID.class, description = "Manager identifier")
     private UUID id;
 
     /**
-     * Identifier of the managed application (UUID).
+     * Type of the managed resource.
      */
-    @Column(name = "app_id")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resource_type")
+    @FilterType(type = String.class)
+    @QueryFilterField(type = String.class, description = "Type of the managed resource")
+    private ManagedResourceTypeEnum resourceType;
+
+    /**
+     * Identifier of the managed organizational unit, group or application (UUID).
+     */
+    @Column(name = "resource_id")
     @FilterType(type = UUID.class)
-    @QueryFilterField(type = UUID.class, description = "Application identifier")
-    private UUID applicationId;
+    @QueryFilterField(type = UUID.class, description = "Managed resource identifier")
+    private UUID resourceId;
 
     /**
      * Identifier of the manager account (UUID).

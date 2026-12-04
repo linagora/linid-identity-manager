@@ -26,35 +26,51 @@
 
 package io.github.linagora.linid.im.api.persistence.repository;
 
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManager;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
- * Spring Data JPA repository for {@link ApplicationManager}.
+ * Spring Data JPA repository for {@link Manager}.
  *
  * <p>Extends {@link JpaRepository} to support CRUD operations. Dynamic filtering is not exposed
- * here: the managers are read through the {@code ApplicationManagerView} projection, which
- * carries the {@code spring-query-filter} support.</p>
+ * here: the managers are read through the {@code ManagerView} projection, which carries the
+ * {@code spring-query-filter} support.</p>
  */
-public interface ApplicationManagerRepository extends JpaRepository<ApplicationManager, UUID> {
+public interface ManagerRepository extends JpaRepository<Manager, UUID> {
 
     /**
-     * Finds the manager record of the given account on the given application, if any.
+     * Finds the manager record of the given account on the given resource, if any.
      *
-     * @param applicationId the application identifier
-     * @param accountId     the account identifier
-     * @return the manager record, or empty when the account is not a manager of the application
+     * @param resourceId the identifier of the organizational unit, group or application
+     * @param accountId  the account identifier
+     * @return the manager record, or empty when the account is not a manager of the resource
      */
-    Optional<ApplicationManager> findByApplicationIdAndAccountId(UUID applicationId, UUID accountId);
+    Optional<Manager> findByResourceIdAndAccountId(UUID resourceId, UUID accountId);
 
     /**
-     * Checks whether the given account is already a manager of the given application.
+     * Checks whether the given account is already a manager of the given resource.
      *
-     * @param applicationId the application identifier
-     * @param accountId     the account identifier
+     * @param resourceId the identifier of the organizational unit, group or application
+     * @param accountId  the account identifier
      * @return {@code true} when the manager record exists
      */
-    boolean existsByApplicationIdAndAccountId(UUID applicationId, UUID accountId);
+    boolean existsByResourceIdAndAccountId(UUID resourceId, UUID accountId);
+
+    /**
+     * Checks whether the given account is a manager of the given organizational unit or of one of its ancestors,
+     * read from the closure table.
+     *
+     * @param accountId            the account identifier
+     * @param organizationalUnitId the organizational unit identifier
+     * @return {@code true} when the account manages the organizational unit or one of its ancestors
+     */
+    @Query("SELECT COUNT(m) > 0 FROM Manager m"
+        + " JOIN OrganizationalUnitClosure c ON c.ancestorId = m.organizationalUnitId"
+        + " WHERE c.descendantId = :organizationalUnitId AND m.accountId = :accountId")
+    boolean isManagerOfOrganizationalUnitOrAncestor(@Param("accountId") UUID accountId,
+                                                    @Param("organizationalUnitId") UUID organizationalUnitId);
 }

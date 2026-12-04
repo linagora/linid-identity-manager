@@ -30,17 +30,19 @@ import io.github.linagora.linid.im.api.model.application.ApplicationDTO;
 import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
 import io.github.linagora.linid.im.api.model.application.ApplicationViewDTO;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerDTO;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerMapper;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerRecord;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.ApplicationService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OpaApplicationDeployerService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
@@ -53,7 +55,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -104,9 +105,14 @@ public class ApplicationController {
     private final ApplicationMapper applicationMapper;
 
     /**
-     * Mapper for application manager entity-to-DTO conversion.
+     * Service handling the managers of the organizational units, groups and applications.
      */
-    private final ApplicationManagerMapper applicationManagerMapper;
+    private final ManagerService managerService;
+
+    /**
+     * Mapper for manager entity-to-DTO conversion.
+     */
+    private final ManagerMapper managerMapper;
 
     /**
      * Resolver for paginated response HTTP status.
@@ -351,20 +357,17 @@ public class ApplicationController {
     @ApiResponse(responseCode = "200", description = "Full list of application managers")
     @ApiResponse(responseCode = "206", description = "Partial list of application managers (more pages available)")
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
-    public ResponseEntity<Page<ApplicationManagerViewDTO>> findAllManagers(
+    public ResponseEntity<Page<ManagerViewDTO>> findAllManagers(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID applicationId,
-        final ApplicationManagerViewQueryFilterDto filters,
+        final ManagerViewQueryFilterDto filters,
         final Pageable pageable) {
         log.info("[{}] Received GET request to list managers of application {} with filters {} and pageable {}",
             userPrincipal.getEmail(), applicationId, filters, pageable);
 
-        applicationService.existsById(userPrincipal, applicationId);
-
-        filters.setApplicationId(List.of(applicationId.toString()));
-
-        var page = applicationService.findAllManagers(userPrincipal, filters, pageable)
-            .map(applicationManagerMapper::toDTO);
+        var page = managerService
+            .findAll(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, filters, pageable)
+            .map(managerMapper::toDTO);
         return pagedResponseStatusResolver.resolve(page);
     }
 
@@ -382,14 +385,14 @@ public class ApplicationController {
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
         content = @Content)
     @ApiResponse(responseCode = "404", description = "Application or account not found", content = @Content)
-    public ResponseEntity<ApplicationManagerDTO> addManager(
+    public ResponseEntity<ManagerDTO> addManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID applicationId,
-        @Valid @RequestBody final ApplicationManagerRecord record) {
+        @Valid @RequestBody final ManagerRecord record) {
         log.info("[{}] Received POST request to add a manager to application {} with {}",
             userPrincipal.getEmail(), applicationId, record);
-        var entity = applicationService.addManager(userPrincipal, applicationId, record);
-        return ResponseEntity.status(HttpStatus.CREATED).body(applicationManagerMapper.toDTO(entity));
+        var entity = managerService.add(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, record);
+        return ResponseEntity.status(HttpStatus.CREATED).body(managerMapper.toDTO(entity));
     }
 
     /**
@@ -410,7 +413,7 @@ public class ApplicationController {
         @PathVariable final UUID accountId) {
         log.info("[{}] Received DELETE request to remove manager {} from application {}",
             userPrincipal.getEmail(), accountId, applicationId);
-        applicationService.removeManager(userPrincipal, applicationId, accountId);
+        managerService.remove(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, accountId);
         return ResponseEntity.noContent().build();
     }
 }

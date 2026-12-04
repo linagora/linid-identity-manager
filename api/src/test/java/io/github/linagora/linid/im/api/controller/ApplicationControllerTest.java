@@ -26,25 +26,27 @@
 
 package io.github.linagora.linid.im.api.controller;
 
+import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerDTO;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerMapper;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerRecord;
-import io.github.linagora.linid.im.api.model.application.manager.ApplicationManagerViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Application;
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManager;
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManagerView;
-import io.github.linagora.linid.im.api.persistence.model.ApplicationManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationView;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.ApplicationService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OpaApplicationDeployerService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
-import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,7 +97,10 @@ class ApplicationControllerTest {
     private ApplicationMapper applicationMapper;
 
     @Mock
-    private ApplicationManagerMapper applicationManagerMapper;
+    private ManagerService managerService;
+
+    @Mock
+    private ManagerMapper managerMapper;
 
     @Mock
     private SyncApiService syncApiService;
@@ -112,7 +117,7 @@ class ApplicationControllerTest {
             avatarService,
             applicationService,
             applicationMapper,
-            applicationManagerMapper,
+            managerService, managerMapper,
             pagedResponseStatusResolver,
             opaApplicationDeployerService,
             syncApiService
@@ -343,51 +348,51 @@ class ApplicationControllerTest {
     }
 
     @Test
-    @DisplayName("Should find the managers of an application, filtered on this application")
+    @DisplayName("Should find the managers of an application through the manager service")
     void testFindAllManagers() {
         var applicationId = UUID.randomUUID();
-        var view = new ApplicationManagerView();
-        var dto = ApplicationManagerViewDTO.builder().id(UUID.randomUUID()).build();
-        var filters = new ApplicationManagerViewQueryFilterDto();
+        var view = new ManagerView();
+        var dto = ManagerViewDTO.builder().id(UUID.randomUUID()).build();
+        var filters = new ManagerViewQueryFilterDto();
         var pageable = Pageable.unpaged();
-        ResponseEntity<Page<ApplicationManagerViewDTO>> expected = ResponseEntity.ok(new PageImpl<>(List.of(dto)));
-        when(applicationService.findAllManagers(userPrincipal, filters, pageable))
+        ResponseEntity<Page<ManagerViewDTO>> expected = ResponseEntity.ok(new PageImpl<>(List.of(dto)));
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, filters, pageable))
             .thenReturn(new PageImpl<>(List.of(view)));
-        when(applicationManagerMapper.toDTO(view)).thenReturn(dto);
-        when(pagedResponseStatusResolver.<ApplicationManagerViewDTO>resolve(any())).thenReturn(expected);
+        when(managerMapper.toDTO(view)).thenReturn(dto);
+        when(pagedResponseStatusResolver.<ManagerViewDTO>resolve(any())).thenReturn(expected);
 
         var response = controller.findAllManagers(userPrincipal, applicationId, filters, pageable);
 
         assertSame(expected, response);
-        assertEquals(List.of(applicationId.toString()), filters.getApplicationId());
-        verify(applicationService).existsById(userPrincipal, applicationId);
-        verify(applicationManagerMapper).toDTO(view);
+        verify(managerMapper).toDTO(view);
     }
 
     @Test
     @DisplayName("Should propagate the 404 raised when the application of the managers does not exist")
     void testFindAllManagers_shouldPropagateUnknownApplication() {
         var applicationId = UUID.randomUUID();
-        var filters = new ApplicationManagerViewQueryFilterDto();
-        doThrow(new ApiException(404, I18nMessage.of("error.application.not_found")))
-            .when(applicationService).existsById(userPrincipal, applicationId);
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, filters, pageable))
+            .thenThrow(new ApiException(404, I18nMessage.of("error.application.not_found")));
 
-        var exception = assertThrows(ApiException.class, () -> controller.findAllManagers(
-            userPrincipal, applicationId, filters, Pageable.unpaged()));
+        var exception = assertThrows(ApiException.class,
+            () -> controller.findAllManagers(userPrincipal, applicationId, filters, pageable));
 
         assertEquals(404, exception.getStatusCode());
-        verify(applicationService, never()).findAllManagers(any(), any(), any());
+        verify(pagedResponseStatusResolver, never()).resolve(any());
     }
 
     @Test
     @DisplayName("Should add a manager to an application")
     void testAddManager() {
         var applicationId = UUID.randomUUID();
-        var managerRecord = new ApplicationManagerRecord(UUID.randomUUID());
-        var entity = new ApplicationManager();
-        var dto = ApplicationManagerDTO.builder().id(UUID.randomUUID()).build();
-        when(applicationService.addManager(userPrincipal, applicationId, managerRecord)).thenReturn(entity);
-        when(applicationManagerMapper.toDTO(entity)).thenReturn(dto);
+        var managerRecord = new ManagerRecord(UUID.randomUUID());
+        var entity = new Manager();
+        var dto = ManagerDTO.builder().id(UUID.randomUUID()).build();
+        when(managerService.add(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, managerRecord))
+            .thenReturn(entity);
+        when(managerMapper.toDTO(entity)).thenReturn(dto);
 
         var response = controller.addManager(userPrincipal, applicationId, managerRecord);
 
@@ -405,6 +410,6 @@ class ApplicationControllerTest {
 
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         assertNull(response.getBody());
-        verify(applicationService).removeManager(userPrincipal, applicationId, accountId);
+        verify(managerService).remove(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, accountId);
     }
 }

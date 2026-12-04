@@ -21,23 +21,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
   (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
   `DELETE /accounts/{accountId}/global-roles/{role}`), open to every authenticated user.
-- Added the **managers of an organizational unit**: the `organizational_unit_managers` table with its audit trigger and
-  SQL view, and the endpoints to list (`GET /organizational-units/{id}/managers`), add
-  (`POST /organizational-units/{id}/managers`) and remove (`DELETE /organizational-units/{id}/managers/{accountId}`) a
-  manager. A manager does not need to be attached to the organizational unit, can remove themselves, and the last
-  manager can be removed. Deleting an organizational unit or an account removes its managers. These endpoints are open
-  to every authenticated user.
-- Added the **managers of an application**: the `application_managers` table with its audit trigger and SQL view, and
-  the endpoints to list (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
+- Added the **managers of an organizational unit**, stored in the `managers` table, and the endpoints to list
+  (`GET /organizational-units/{id}/managers`), add (`POST /organizational-units/{id}/managers`) and remove
+  (`DELETE /organizational-units/{id}/managers/{accountId}`) a manager. A manager does not need to be attached to the
+  organizational unit, can remove themselves, and the last manager can be removed. Deleting an organizational unit or an
+  account removes its managers. These endpoints are open to every authenticated user.
+- Added the **managers of an application**, stored in the `managers` table, and the endpoints to list
+  (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
   (`DELETE /applications/{id}/managers/{accountId}`) a manager. A manager can remove themselves, and the last manager
   can be removed. Deleting an application or an account removes its managers. These endpoints are open to every
   authenticated user.
-- Added the **managers of a group**: the `group_managers` table with its audit trigger and SQL view, and the endpoints
-  to list (`GET /groups/{id}/managers`), add (`POST /groups/{id}/managers`) and remove
+- Added the **managers of a group**, stored in the `managers` table, and the endpoints to list
+  (`GET /groups/{id}/managers`), add (`POST /groups/{id}/managers`) and remove
   (`DELETE /groups/{id}/managers/{accountId}`) a manager. A manager does not need to be a member of the group, can
-  remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A
-  manager of an organizational unit, or of one of its parent units, who creates a group in this unit (`POST /groups`)
-  becomes a manager of the new group. These endpoints are open to every authenticated user.
+  remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A manager
+  of an organizational unit, or of one of its parent units, who creates a group in this unit (`POST /groups`) becomes a
+  manager of the new group. These endpoints are open to every authenticated user.
+- Added the **`managers` table**, shared by the managers of the organizational units, groups and applications: each row
+  references exactly one managed resource through its own foreign key (`oun_id`, `grp_id` or `app_id`), and the
+  database generates `resource_type` and `resource_id` from it. Its changes are audited in the `audit` table, and the
+  `managers_view` SQL view gives the identity of each manager. The managers endpoints of the three resources return
+  the managed resource as `resourceType` (`ORGANIZATIONAL_UNIT`, `GROUP` or `APPLICATION`) and `resourceId`.
 - Added the **Row-Level Security (RLS) context of each transaction**: the API sets the `linid.account_id`,
   `linid.is_super_admin` and `linid.super_admin_sub` variables, local to the transaction so they never leak to the next
   request using the same connection, for the authenticated account, or a full-access context for the operations not

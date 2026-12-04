@@ -24,32 +24,37 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.persistence.repository;
 
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitManager;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitManagerView;
-import org.mapstruct.Mapper;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import java.util.UUID;
+import org.jspecify.annotations.NonNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.repository.Repository;
 
 /**
- * MapStruct mapper responsible for converting between {@link OrganizationalUnitManager} /
- * {@link OrganizationalUnitManagerView} entities and their associated DTO models.
+ * Read-only Spring Data repository for {@link ManagerView}.
+ *
+ * <p>Exposes only read operations: mutating methods from {@code JpaRepository} (save, delete,
+ * flush...) are intentionally not inherited, since {@link ManagerView} is backed by a database view.</p>
+ *
+ * <p>Extends {@link JpaSpecificationExecutor} to support dynamic filtering via
+ * {@code spring-query-filter} specifications.</p>
  */
-@Mapper(componentModel = "spring")
-public interface OrganizationalUnitManagerMapper {
+public interface ManagerViewRepository
+    extends Repository<ManagerView, UUID>, JpaSpecificationExecutor<ManagerView> {
 
     /**
-     * Converts an {@link OrganizationalUnitManagerView} entity into an {@link OrganizationalUnitManagerViewDTO}.
+     * Finds all manager views matching the given specification and pageable.
      *
-     * @param organizationalUnitManagerView the source entity
-     * @return the mapped DTO
+     * @param specification the specification to filter manager views.
+     * @param pageable      the pagination information.
+     * @return a page of manager views matching the specification and pagination criteria.
      */
-    OrganizationalUnitManagerViewDTO toDTO(OrganizationalUnitManagerView organizationalUnitManagerView);
-
-    /**
-     * Converts an {@link OrganizationalUnitManager} entity into an {@link OrganizationalUnitManagerDTO}.
-     *
-     * @param organizationalUnitManager the source entity
-     * @return the mapped DTO
-     */
-    OrganizationalUnitManagerDTO toDTO(OrganizationalUnitManager organizationalUnitManager);
+    @Override
+    @NonNull
+    Page<ManagerView> findAll(@NonNull Specification<ManagerView> specification, @NonNull Pageable pageable);
 }

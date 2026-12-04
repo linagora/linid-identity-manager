@@ -24,20 +24,72 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.manager;
 
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
 import java.util.UUID;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * Request payload for adding a manager to an organizational unit.
- *
- * @param accountId identifier of the account to add as a manager
+ * Data Transfer Object representing a manager of an organizational unit, a group or an application.
  */
-@Schema(description = "Request payload for adding a manager to an organizational unit")
-public record OrganizationalUnitManagerRecord(
-    @NotNull @Schema(description = "Identifier of the account to add as a manager")
-    UUID accountId
-) {
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "Manager of an organizational unit, a group or an application")
+public class ManagerDTO {
+
+    /**
+     * Unique identifier of the manager record.
+     */
+    @Schema(description = "Unique identifier of the manager record")
+    private UUID id;
+
+    /**
+     * Type of the managed resource.
+     */
+    @Schema(description = "Type of the managed resource", example = "GROUP")
+    private ManagedResourceTypeEnum resourceType;
+
+    /**
+     * Identifier of the managed organizational unit, group or application.
+     */
+    @Schema(description = "Identifier of the managed organizational unit, group or application")
+    private UUID resourceId;
+
+    /**
+     * Identifier of the manager account.
+     */
+    @Schema(description = "Identifier of the manager account")
+    private UUID accountId;
+
+    /**
+     * Identifier of the record creator.
+     */
+    @Schema(description = "Identifier of the record creator")
+    private UUID createdBy;
+
+    /**
+     * Identifier of the record last updater.
+     */
+    @Schema(description = "Identifier of the record last updater")
+    private UUID updatedBy;
+
+    /**
+     * Timestamp when the record was created.
+     */
+    @Schema(description = "Timestamp when the record was created")
+    private OffsetDateTime insertDate;
+
+    /**
+     * Timestamp when the record was last updated.
+     */
+    @Schema(description = "Timestamp when the record was last updated")
+    private OffsetDateTime updateDate;
 }

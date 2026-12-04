@@ -24,39 +24,28 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.persistence.repository;
-
-import io.github.linagora.linid.im.api.persistence.model.GroupManagerView;
-import java.util.UUID;
-import org.jspecify.annotations.NonNull;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.repository.Repository;
+package io.github.linagora.linid.im.api.persistence.model;
 
 /**
- * Read-only Spring Data repository for {@link GroupManagerView}.
+ * Types of the resources an account can manage, stored in the generated {@code resource_type} column of the
+ * {@code managers} table.
  *
- * <p>Exposes only read operations: mutating methods from {@code JpaRepository} (save, delete,
- * flush...) are intentionally not inherited, since {@link GroupManagerView} is backed by a
- * database view.</p>
- *
- * <p>Extends {@link JpaSpecificationExecutor} to support dynamic filtering via
- * {@code spring-query-filter} specifications.</p>
+ * <p>Each type matches one of the foreign key columns of the table: exactly one of them is set on a manager.</p>
  */
-public interface GroupManagerViewRepository
-    extends Repository<GroupManagerView, UUID>, JpaSpecificationExecutor<GroupManagerView> {
+public enum ManagedResourceTypeEnum {
 
     /**
-     * Finds all group manager views matching the given specification and pageable.
-     *
-     * @param specification the specification to filter group manager views.
-     * @param pageable      the pagination information.
-     * @return a page of group manager views matching the specification and pagination criteria.
+     * An organizational unit, referenced by the {@code oun_id} column.
      */
-    @Override
-    @NonNull
-    Page<GroupManagerView> findAll(@NonNull Specification<GroupManagerView> specification,
-                                   @NonNull Pageable pageable);
+    ORGANIZATIONAL_UNIT,
+
+    /**
+     * A group, referenced by the {@code grp_id} column.
+     */
+    GROUP,
+
+    /**
+     * An application, referenced by the {@code app_id} column.
+     */
+    APPLICATION
 }

@@ -1,17 +1,12 @@
 Feature: Test API Group manager endpoints
 
-  # Note: Background logs in three users and stores the root organizational unit ID in context.
-  # - admin creates and deletes the fixtures (groups, organizational units, accounts) and names the managers of
-  #   organizational units;
-  # - user1, an account without any global role (it only holds the MANAGER and MEMBER functional roles), calls every
-  #   endpoint under test (managers endpoints, group creation): these endpoints do not restrict access, every
-  #   authenticated user can call them;
-  # - norole, an account without any role, global or functional, calls each endpoint in 106, 206 and 308.
-  # The default Authorization header is the admin one; scenarios switch to user1 or norole before each call under test.
-  # Seeded accounts: user1 (00000000-0000-4000-8000-00000000a002), user2 (00000000-0000-4000-8000-00000000a003) and
-  # norole (00000000-0000-4000-8000-00000000a013).
+  # Note: Background logs in admin, which holds every global role, and stores the root organizational unit ID in
+  # context: admin creates and deletes the fixtures (groups, organizational units, accounts), names the managers of
+  # organizational units and calls every endpoint under test (managers endpoints, group creation).
+  # Seeded accounts: admin (00000000-0000-4000-8000-00000000a001), user1 (00000000-0000-4000-8000-00000000a002) and
+  # user2 (00000000-0000-4000-8000-00000000a003).
   # Deleting a group or an account cascades to its managers.
-  # Groups created by admin have no organizational unit: their creator never becomes a manager.
+  # The fixture groups have no organizational unit: their creator never becomes a manager.
 
   ################## Add (POST /groups/{id}/managers) ##################
   ## 101 Should add a manager to a group
@@ -19,7 +14,6 @@ Feature: Test API Group manager endpoints
   ## 103 Should return 404 when adding a manager to an unknown group
   ## 104 Should return 404 when adding an unknown account as a manager of a group
   ## 105 Should return 400 with a bad request payload (missing accountId when adding a manager to a group)
-  ## 106 Should let an account without any role add a manager to a group
   ## 107 Should keep the group manager foreign key names that the service maps to a 404
 
   ################## Find (GET /groups/{id}/managers) ##################
@@ -28,7 +22,6 @@ Feature: Test API Group manager endpoints
   ## 203 Should filter the managers of the group
   ## 204 Should not return the managers of another group
   ## 205 Should return 404 when listing the managers of an unknown group
-  ## 206 Should let an account without any role list the managers of a group
 
   ################## Remove (DELETE /groups/{id}/managers/{accountId}) ##################
   ## 301 Should remove the last manager of a group
@@ -38,7 +31,6 @@ Feature: Test API Group manager endpoints
   ## 305 Should remove the managers when the account or the group is deleted
   ## 306 Should audit the addition and the removal of a group manager
   ## 307 Should audit the managers removed with a deleted account or group
-  ## 308 Should let an account without any role remove a manager of a group
 
   ################## Creator (POST /groups by an organizational unit manager) ##################
   ## 401 Should make the manager of the organizational unit a manager of the group they create
@@ -54,21 +46,9 @@ Feature: Test API Group manager endpoints
       """
     Then  I expect status code is 200
     And   I store 'adminToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=user1&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'userToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=norole&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'noRoleToken' as '{{response.body.access_token}}' in context
     And   I store 'user1Id' as '00000000-0000-4000-8000-00000000a002' in context
     And   I store 'user2Id' as '00000000-0000-4000-8000-00000000a003' in context
-    And   I store 'noRoleId' as '00000000-0000-4000-8000-00000000a013' in context
+    And   I store 'adminId' as '00000000-0000-4000-8000-00000000a001' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     And   I set http header 'Content-Type' with 'application/json'
 
@@ -92,7 +72,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -103,12 +82,11 @@ Feature: Test API Group manager endpoints
     And  I expect '{{response.body.id}}' is not empty
     And  I expect '{{response.body.groupId}}' is '{{ctx.groupId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.user1Id}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.user1Id}}'
+    And  I expect '{{response.body.createdBy}}' is '{{ctx.adminId}}'
+    And  I expect '{{response.body.updatedBy}}' is '{{ctx.adminId}}'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -124,7 +102,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -142,12 +119,10 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.group.manager.already_exists'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 103 - Should return 404 when adding a manager to an unknown group
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/00000000-0000-0000-0000-000000000000/managers' with method 'POST' with body:
       """
       {
@@ -169,7 +144,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -179,7 +153,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -195,7 +168,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {}
@@ -203,35 +175,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.validation'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
-    Then I expect status code is 204
-
-  Scenario: 106 - Should let an account without any role add a manager to a group
-    When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
-      """
-      {
-        "code": "grp-manager-106",
-        "name": "Group manager 106",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'groupId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-    And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.noRoleId}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.noRoleId}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -262,7 +205,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -280,12 +222,11 @@ Feature: Test API Group manager endpoints
     And  I expect '{{response.body.content[0].lastname}}' is 'user2_ln'
     And  I expect '{{response.body.content[0].firstname}}' is 'user2_fn'
     And  I expect '{{response.body.content[0].email}}' is 'user2@example.com'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'user1_fn user1_ln'
-    And  I expect '{{response.body.content[0].updatedBy}}' is 'user1_fn user1_ln'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -301,7 +242,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -327,7 +267,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.content.length}}' is '2'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -343,7 +282,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -369,7 +307,6 @@ Feature: Test API Group manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].lastname}}' is 'user1_ln'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -395,7 +332,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupBId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupBId}}/managers' with method 'POST' with body:
       """
       {
@@ -412,48 +348,15 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupAId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupBId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 205 - Should return 404 when listing the managers of an unknown group
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/00000000-0000-0000-0000-000000000000/managers' with method 'GET'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.group.not_found'
-
-  Scenario: 206 - Should let an account without any role list the managers of a group
-    When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
-      """
-      {
-        "code": "grp-manager-206",
-        "name": "Group manager 206",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'groupId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '1'
-    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
-    Then I expect status code is 204
 
   ##################################################################################
   ################## Remove (DELETE /groups/{id}/managers/{accountId}) #############
@@ -471,7 +374,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -487,7 +389,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -503,11 +404,10 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
@@ -519,7 +419,7 @@ Feature: Test API Group manager endpoints
       """
     Then I expect status code is 201
 
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user1Id}}' with method 'DELETE'
+    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.adminId}}' with method 'DELETE'
     Then I expect status code is 204
 
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
@@ -527,7 +427,6 @@ Feature: Test API Group manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -543,17 +442,14 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.group.manager.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 304 - Should return 404 when removing a manager from an unknown group
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/00000000-0000-0000-0000-000000000000/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.group.not_found'
@@ -591,7 +487,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -608,18 +503,15 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
 
     # Deleting the account removes it from the managers of the group.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
     # Deleting the group removes all its managers.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -645,7 +537,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'groupId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -665,7 +556,7 @@ Feature: Test API Group manager endpoints
     And  I expect '{{ctx.dbResults[0].operation}}' is 'INSERT'
     And  I expect '{{ctx.dbResults[0].group_code}}' is 'grp-manager-306'
     And  I expect '{{ctx.dbResults[0].account}}' is 'user2'
-    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'user1'
+    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
@@ -678,7 +569,6 @@ Feature: Test API Group manager endpoints
       """
     Then I expect 1 database results
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -715,7 +605,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
       """
       {
@@ -734,7 +623,6 @@ Feature: Test API Group manager endpoints
     And  I store 'user2ManagerId' as '{{response.body.id}}' in context
 
     # Deleting the account writes the DELETE audit row of its manager record.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -762,39 +650,6 @@ Feature: Test API Group manager endpoints
     And  I expect '{{ctx.dbResults[0].grp_id}}' is '{{ctx.groupId}}'
     And  I expect '{{ctx.dbResults[0].act_id}}' is '{{ctx.user2Id}}'
 
-  Scenario: 308 - Should let an account without any role remove a manager of a group
-    When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
-      """
-      {
-        "code": "grp-manager-308",
-        "name": "Group manager 308",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'groupId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
-    Then I expect status code is 204
-
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '0'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
-    Then I expect status code is 204
-
   ##############################################################################
   ################## Creator (POST /groups by an organizational unit manager) ##
   ##############################################################################
@@ -814,12 +669,11 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
       """
       {
@@ -835,10 +689,9 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '1'
-    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user1Id}}'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'user1_fn user1_ln'
+    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.adminId}}'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
@@ -870,12 +723,11 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.parentOuId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
       """
       {
@@ -891,9 +743,8 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/managers' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '1'
-    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user1Id}}'
+    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.adminId}}'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.childOuId}}' with method 'DELETE'
@@ -902,7 +753,7 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 204
 
   Scenario: 403 - Should not make the creator a manager when they manage neither the organizational unit nor its parents
-    # user1 manages the child unit only, and user2 manages the parent unit: neither makes user1 a manager of a
+    # admin manages the child unit only, and user2 manages the parent unit: neither makes admin a manager of a
     # group of the parent unit, nor of a group without organizational unit.
     When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
       """
@@ -929,7 +780,7 @@ Feature: Test API Group manager endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.childOuId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
@@ -941,7 +792,6 @@ Feature: Test API Group manager endpoints
       """
     Then I expect status code is 201
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
       """
       {
@@ -971,7 +821,6 @@ Feature: Test API Group manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupWithoutOuId}}' with method 'DELETE'

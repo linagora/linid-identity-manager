@@ -67,6 +67,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **loading of the root organizational unit** to happen at startup instead of on first use: the API now
   refuses to start when the root organizational unit is missing, instead of answering `500 Internal Server Error` when
   an organizational unit is updated or deleted.
+- Changed the **access to the accounts** to be restricted by Row-Level Security on `accounts`, `account_status`,
+  `user_preferences` and `account_payloads`: the SUPER_ADMIN and the accounts administrators manage the accounts, the
+  accounts administrators only those holding no administrator role; the accounts and organizational units auditors and
+  the organizational units administrators read every account; the groups administrators and auditors read the accounts
+  attached to a group; a manager reads the accounts of the organizational units or groups they manage, and an
+  organizational unit manager updates them and changes their status; any other user reads only their own account and
+  manages only their own preferences; `account_payloads` is only read and written by `sync-api`. The account of
+  `sync-api` in the LinId database (`LINID_DATABASE_USER`) now needs the `BYPASSRLS` attribute. In the development and
+  E2E environments, `admin` now holds every global role.
 
 ### Removed
 

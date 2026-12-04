@@ -1,13 +1,10 @@
 Feature: Test API Application manager endpoints
 
-  # Note: Background logs in three users and stores the root organizational unit ID in context (used to create accounts).
-  # - admin creates and deletes the fixtures (applications, accounts);
-  # - user1, an account without any global role (it only holds the MANAGER and MEMBER functional roles), calls every
-  #   managers endpoint under test: these endpoints do not restrict access, every authenticated user can call them;
-  # - norole, an account without any role, global or functional, calls each endpoint in 106, 206 and 308.
-  # The default Authorization header is the admin one; scenarios switch to user1 or norole before each call under test.
-  # Seeded accounts: user1 (00000000-0000-4000-8000-00000000a002), user2 (00000000-0000-4000-8000-00000000a003) and
-  # norole (00000000-0000-4000-8000-00000000a013).
+  # Note: Background logs in admin, which holds every global role, and stores the root organizational unit ID in
+  # context (used to create accounts): admin creates and deletes the fixtures (applications, accounts) and calls
+  # every managers endpoint under test.
+  # Seeded accounts: admin (00000000-0000-4000-8000-00000000a001), user1 (00000000-0000-4000-8000-00000000a002) and
+  # user2 (00000000-0000-4000-8000-00000000a003).
   # Deleting an application or an account cascades to its managers.
 
   ################## Add (POST /applications/{id}/managers) ##################
@@ -16,7 +13,6 @@ Feature: Test API Application manager endpoints
   ## 103 Should return 404 when adding a manager to an unknown application
   ## 104 Should return 404 when adding an unknown account as a manager of an application
   ## 105 Should return 400 with a bad request payload (missing accountId when adding a manager to an application)
-  ## 106 Should let an account without any role add a manager to an application
   ## 107 Should keep the foreign key names that the service maps to a 404
 
   ################## Find (GET /applications/{id}/managers) ##################
@@ -25,7 +21,6 @@ Feature: Test API Application manager endpoints
   ## 203 Should filter the managers of the application
   ## 204 Should not return the managers of another application
   ## 205 Should return 404 when listing the managers of an unknown application
-  ## 206 Should let an account without any role list the managers of an application
 
   ################## Remove (DELETE /applications/{id}/managers/{accountId}) ##################
   ## 301 Should remove the last manager of an application
@@ -35,7 +30,6 @@ Feature: Test API Application manager endpoints
   ## 305 Should remove the managers when the account or the application is deleted
   ## 306 Should audit the addition and the removal of an application manager
   ## 307 Should audit the managers removed with a deleted account or application
-  ## 308 Should let an account without any role remove a manager of an application
 
   ################## System application (code LINID) ##################
   ## 401 Should add a manager to and remove a manager from the LINID application
@@ -49,21 +43,9 @@ Feature: Test API Application manager endpoints
       """
     Then  I expect status code is 200
     And   I store 'adminToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=user1&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'userToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=norole&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'noRoleToken' as '{{response.body.access_token}}' in context
     And   I store 'user1Id' as '00000000-0000-4000-8000-00000000a002' in context
     And   I store 'user2Id' as '00000000-0000-4000-8000-00000000a003' in context
-    And   I store 'noRoleId' as '00000000-0000-4000-8000-00000000a013' in context
+    And   I store 'adminId' as '00000000-0000-4000-8000-00000000a001' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     And   I set http header 'Content-Type' with 'application/json'
 
@@ -88,7 +70,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -99,12 +80,11 @@ Feature: Test API Application manager endpoints
     And  I expect '{{response.body.id}}' is not empty
     And  I expect '{{response.body.applicationId}}' is '{{ctx.appId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.user1Id}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.user1Id}}'
+    And  I expect '{{response.body.createdBy}}' is '{{ctx.adminId}}'
+    And  I expect '{{response.body.updatedBy}}' is '{{ctx.adminId}}'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -121,7 +101,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -139,12 +118,10 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.application_manager.already_exists'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 103 - Should return 404 when adding a manager to an unknown application
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/00000000-0000-0000-0000-000000000000/managers' with method 'POST' with body:
       """
       {
@@ -167,7 +144,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -177,7 +153,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -194,7 +169,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {}
@@ -202,36 +176,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.validation'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
-    Then I expect status code is 204
-
-  Scenario: 106 - Should let an account without any role add a manager to an application
-    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
-      """
-      {
-        "code": "app-manager-106",
-        "name": "Application Manager 106",
-        "type": "OIDC",
-        "claimsTemplate": "{}"
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'appId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-    And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.noRoleId}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.noRoleId}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -263,7 +207,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -281,12 +224,11 @@ Feature: Test API Application manager endpoints
     And  I expect '{{response.body.content[0].lastname}}' is 'user2_ln'
     And  I expect '{{response.body.content[0].firstname}}' is 'user2_fn'
     And  I expect '{{response.body.content[0].email}}' is 'user2@example.com'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'user1_fn user1_ln'
-    And  I expect '{{response.body.content[0].updatedBy}}' is 'user1_fn user1_ln'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -303,7 +245,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -329,7 +270,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.content.length}}' is '2'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -346,7 +286,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -372,7 +311,6 @@ Feature: Test API Application manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].lastname}}' is 'user1_ln'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -400,7 +338,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appBId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appBId}}/managers' with method 'POST' with body:
       """
       {
@@ -417,49 +354,15 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appAId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appBId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 205 - Should return 404 when listing the managers of an unknown application
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/00000000-0000-0000-0000-000000000000/managers' with method 'GET'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.application.not_found'
-
-  Scenario: 206 - Should let an account without any role list the managers of an application
-    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
-      """
-      {
-        "code": "app-manager-206",
-        "name": "Application Manager 206",
-        "type": "OIDC",
-        "claimsTemplate": "{}"
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'appId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '1'
-    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
-    Then I expect status code is 204
 
   ##################################################################################
   ################## Remove (DELETE /applications/{id}/managers/{accountId}) #######
@@ -478,7 +381,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -494,7 +396,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -511,11 +412,10 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
@@ -527,7 +427,7 @@ Feature: Test API Application manager endpoints
       """
     Then I expect status code is 201
 
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user1Id}}' with method 'DELETE'
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.adminId}}' with method 'DELETE'
     Then I expect status code is 204
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'GET'
@@ -535,7 +435,6 @@ Feature: Test API Application manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -552,17 +451,14 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.application_manager.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 304 - Should return 404 when removing a manager from an unknown application
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/00000000-0000-0000-0000-000000000000/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.application.not_found'
@@ -601,7 +497,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -618,18 +513,15 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
 
     # Deleting the account removes it from the managers of the application.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
     # Deleting the application removes all its managers.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -656,7 +548,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'appId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -676,7 +567,7 @@ Feature: Test API Application manager endpoints
     And  I expect '{{ctx.dbResults[0].operation}}' is 'INSERT'
     And  I expect '{{ctx.dbResults[0].app_code}}' is 'app-manager-306'
     And  I expect '{{ctx.dbResults[0].account}}' is 'user2'
-    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'user1'
+    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
@@ -689,7 +580,6 @@ Feature: Test API Application manager endpoints
       """
     Then I expect 1 database results
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -727,7 +617,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -744,10 +633,17 @@ Feature: Test API Application manager endpoints
       """
     Then I expect status code is 201
     And  I store 'user2ManagerId' as '{{response.body.id}}' in context
+    When I execute sql request "UPDATE application_managers SET updated_by = $1 WHERE app_id = $2 RETURNING apm_id" with values:
+      """
+      [
+        "{{ctx.user1Id}}",
+        "{{ctx.appId}}"
+      ]
+      """
+    Then I expect 2 database results
 
     # Deleting the account writes the DELETE audit row of its manager record, credited to admin, who deletes it, not to
     # user1, who last updated it.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -779,40 +675,6 @@ Feature: Test API Application manager endpoints
     And  I expect '{{ctx.dbResults[0].updated_by}}' is '{{ctx.user1Id}}'
     And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
-  Scenario: 308 - Should let an account without any role remove a manager of an application
-    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
-      """
-      {
-        "code": "app-manager-308",
-        "name": "Application Manager 308",
-        "type": "OIDC",
-        "claimsTemplate": "{}"
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'appId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
-    Then I expect status code is 204
-
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '0'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
-    Then I expect status code is 204
-
   ######################################################################
   ################## System application (LINID) #######################
   ######################################################################
@@ -824,7 +686,6 @@ Feature: Test API Application manager endpoints
     Then I expect status code is 200
     And  I store 'linidId' as '{{response.body.content[0].id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.linidId}}/managers' with method 'POST' with body:
       """
       {

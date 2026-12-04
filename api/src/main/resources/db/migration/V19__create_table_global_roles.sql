@@ -45,3 +45,38 @@ COMMENT ON CONSTRAINT ck_global_roles_role ON global_roles IS 'Restricts the rol
 
 COMMENT ON TRIGGER tg_global_roles_set_update_date ON global_roles IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_global_roles_audit ON global_roles IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on global_roles to record the change, with the related account, in the audit table.';
+
+CREATE OR REPLACE FUNCTION has_global_role(VARIADIC expected TEXT[])
+    RETURNS BOOLEAN
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT EXISTS (SELECT 1
+               FROM global_roles
+               WHERE act_id = current_account_id()
+                 AND role = ANY (expected))
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION has_global_role(TEXT[]) IS 'Returns true when the account calling the API holds one of the given global roles, false when it holds none of them or when no context is set. Used by the row-level security policies.';
+
+-- Not for auditors: they read, they do not administer.
+CREATE OR REPLACE FUNCTION holds_administrator_role(target UUID)
+    RETURNS BOOLEAN
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT EXISTS (SELECT 1
+               FROM accounts
+               WHERE act_id = target
+                 AND external_id = NULLIF(current_setting('linid.super_admin_sub', true), ''))
+    OR EXISTS (SELECT 1
+               FROM global_roles
+               WHERE act_id = target
+                 AND (role = 'ADMINISTRATORS_MANAGER' OR role LIKE '%\_ADMIN'))
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION holds_administrator_role(UUID) IS 'Returns true when the given account is the SUPER_ADMIN declared by the linid.super_admin_sub variable, or holds ADMINISTRATORS_MANAGER or a *_ADMIN global role; false for the auditors and the other accounts. Used by the row-level security policies.';

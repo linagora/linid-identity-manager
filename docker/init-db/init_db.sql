@@ -27,7 +27,10 @@ CREATE ROLE sync_api_user WITH LOGIN PASSWORD 'password';
 -- Account of sync-api in the linid database, limited to the tables it reads
 -- and writes: its grants are given by scripts/init_sync_api_linid_user.sql,
 -- once the linid tables are created by the API migrations.
-CREATE ROLE sync_api_linid_user WITH LOGIN PASSWORD 'password';
+-- BYPASSRLS: sync-api computes the rights of every account, whatever the
+-- row-level security policies of the linid tables. Set here and not by the
+-- migrations, which do not know the name of this account.
+CREATE ROLE sync_api_linid_user WITH LOGIN BYPASSRLS PASSWORD 'password';
 
 -- ============================================================================
 -- Database ownership

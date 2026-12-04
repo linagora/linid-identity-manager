@@ -1,7 +1,6 @@
 Feature: Test API Global role endpoints
 
-  # Note: Background authenticates as user1, an account without any global role:
-  #       these endpoints do not restrict access, every authenticated user can call them.
+  # Note: Background authenticates as admin, which holds every global role.
   # Each scenario creates its own account, and deletes it at the end;
   # deleting an account cascades to its global roles.
 
@@ -32,7 +31,7 @@ Feature: Test API Global role endpoints
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
       """
-      grant_type=password&username=user1&password=password&scope=openid email profile roles
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
       """
     Then  I expect status code is 200
     And   I store 'accessToken' as '{{response.body.access_token}}' in context
@@ -67,13 +66,13 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ACCOUNTS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ACCOUNTS_AUDITOR' with method 'POST'
     Then I expect status code is 201
     And  I expect '{{response.body.id}}' is not empty
     And  I expect '{{response.body.accountId}}' is '{{ctx.accountId}}'
-    And  I expect '{{response.body.role}}' is 'ACCOUNTS_ADMIN'
-    And  I expect '{{response.body.createdBy}}' is '00000000-0000-4000-8000-00000000a002'
-    And  I expect '{{response.body.updatedBy}}' is '00000000-0000-4000-8000-00000000a002'
+    And  I expect '{{response.body.role}}' is 'ACCOUNTS_AUDITOR'
+    And  I expect '{{response.body.createdBy}}' is '00000000-0000-4000-8000-00000000a001'
+    And  I expect '{{response.body.updatedBy}}' is '00000000-0000-4000-8000-00000000a001'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
     And  I store 'globalRoleId' as '{{response.body.id}}' in context
@@ -82,9 +81,9 @@ Feature: Test API Global role endpoints
     When  I execute sql request "SELECT operation, payload->'row'->>'role' AS role, payload->'account'->>'email' AS email, payload->'changed_by'->>'email' AS changed_by FROM audit WHERE table_name = 'global_roles' AND record_id = '{{ctx.globalRoleId}}'"
     Then  I expect 1 database results
     And   I expect '{{ctx.dbResults[0].operation}}' is 'INSERT'
-    And   I expect '{{ctx.dbResults[0].role}}' is 'ACCOUNTS_ADMIN'
+    And   I expect '{{ctx.dbResults[0].role}}' is 'ACCOUNTS_AUDITOR'
     And   I expect '{{ctx.dbResults[0].email}}' is 'john-gro-101@example.com'
-    And   I expect '{{ctx.dbResults[0].changed_by}}' is 'user1@example.com'
+    And   I expect '{{ctx.dbResults[0].changed_by}}' is 'admin@example.com'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -109,7 +108,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_AUDITOR' with method 'POST'
     Then I expect status code is 201
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_AUDITOR' with method 'POST'
@@ -142,10 +141,10 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_AUDITOR' with method 'POST'
     Then I expect status code is 201
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_AUDITOR' with method 'POST'
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.global_role.already_assigned'
 
@@ -191,7 +190,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/APPLICATIONS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/APPLICATIONS_AUDITOR' with method 'POST'
     Then I expect status code is 201
     And  I store 'globalRoleId' as '{{response.body.id}}' in context
 
@@ -203,9 +202,9 @@ Feature: Test API Global role endpoints
     And  I expect '{{response.body.content[0].firstname}}' is 'Alice'
     And  I expect '{{response.body.content[0].lastname}}' is 'Martin'
     And  I expect '{{response.body.content[0].email}}' is 'alice-gro-201@example.com'
-    And  I expect '{{response.body.content[0].role}}' is 'APPLICATIONS_ADMIN'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'user1_fn user1_ln'
-    And  I expect '{{response.body.content[0].updatedBy}}' is 'user1_fn user1_ln'
+    And  I expect '{{response.body.content[0].role}}' is 'APPLICATIONS_AUDITOR'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
 
@@ -232,7 +231,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ORGANIZATIONAL_UNITS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_AUDITOR' with method 'POST'
     Then I expect status code is 201
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ORGANIZATIONAL_UNITS_AUDITOR' with method 'POST'
@@ -285,7 +284,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'otherAccountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ACCOUNTS_AUDITOR' with method 'POST'
     Then I expect status code is 201
     And  I store 'globalRoleId' as '{{response.body.id}}' in context
 
@@ -297,7 +296,7 @@ Feature: Test API Global role endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].id}}' is '{{ctx.globalRoleId}}'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.accountId}}'
-    And  I expect '{{response.body.content[0].role}}' is 'ROLES_ADMIN'
+    And  I expect '{{response.body.content[0].role}}' is 'ACCOUNTS_AUDITOR'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -330,7 +329,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/ROLES_AUDITOR' with method 'POST'
     Then I expect status code is 201
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_AUDITOR' with method 'POST'
@@ -448,7 +447,7 @@ Feature: Test API Global role endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/APPLICATIONS_ADMIN' with method 'POST'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/APPLICATIONS_AUDITOR' with method 'POST'
     Then I expect status code is 201
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'

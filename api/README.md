@@ -243,3 +243,40 @@ set to `public, pg_temp`, so that a temporary table named `audit` cannot receive
 `audit_trigger_role`, its owner, can execute it, so that no database account can attach it to its own table to write
 forged audit records. The account running the migrations must be a superuser, to give `BYPASSRLS` to
 `audit_trigger_role` and to create the audit triggers.
+
+### Row-Level Security
+
+PostgreSQL Row-Level Security (RLS) restricts the rows each caller reads and writes. `DATABASE_USER` must neither own
+the tables nor have the `BYPASSRLS` attribute, otherwise every policy is ignored; the account of `sync-api` in the
+database (`LINID_DATABASE_USER`) has `BYPASSRLS`, since it computes the rights of every account.
+
+The policies read the RLS context of the transaction (`current_account_id()`, `is_super_admin()` and the
+`linid.super_admin_sub` variable), and these `SECURITY DEFINER` helper functions, which read the rows the caller may
+not see:
+
+- `has_global_role(VARIADIC TEXT[])`: whether the caller holds one of the given global roles
+- `holds_administrator_role(UUID)`: whether an account is protected, i.e. is the declared SUPER_ADMIN or holds
+  `ADMINISTRATORS_MANAGER` or a `*_ADMIN` global role; auditors are not protected
+- `managed_organizational_units()`: the organizational units managed by the caller, with their descendants
+- `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
+  descendants
+
+`V41__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
+does not allow is denied, and a table with RLS returns no row when no context is set:
+
+| Caller                                                                           | Read                                    | Create | Update                                                | Delete        |
+| -------------------------------------------------------------------------------- | --------------------------------------- | ------ | ----------------------------------------------------- | ------------- |
+| SUPER_ADMIN                                                                      | All                                     | All    | All                                                   | All           |
+| `ACCOUNTS_ADMIN`                                                                 | All                                     | All    | Not protected                                         | Not protected |
+| `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                                     | -      | -                                                     | -             |
+| Manager of an organizational unit                                                | Attached to a managed unit              | -      | Attached to a managed unit, not protected             | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group                     | -      | -                                                     | -             |
+| Manager of a group                                                               | Attached to a managed group             | -      | -                                                     | -             |
+| Any user                                                                         | Own account                             | -      | -                                                     | -             |
+
+- `accounts` follows this table. One attachment to a managed organizational unit is enough, whatever the other
+  attachments of the account, and detaching the account takes the right away.
+- `account_status` is read like the account. It is created and updated (suspension, deactivation, reactivation) like
+  the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
+- `user_preferences`: the SUPER_ADMIN reads and writes every preference, any other user only their own.
+- `account_payloads` has no policy: only `sync-api` reads and writes it.

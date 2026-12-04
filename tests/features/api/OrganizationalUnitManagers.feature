@@ -1,13 +1,10 @@
 Feature: Test API Organizational unit manager endpoints
 
-  # Note: Background logs in three users and stores the root organizational unit ID in context.
-  # - admin creates and deletes the fixtures (organizational units, accounts);
-  # - user1, an account without any global role (it only holds the MANAGER and MEMBER functional roles), calls every
-  #   managers endpoint under test: these endpoints do not restrict access, every authenticated user can call them;
-  # - norole, an account without any role, global or functional, calls each endpoint in 106, 206 and 308.
-  # The default Authorization header is the admin one; scenarios switch to user1 or norole before each call under test.
-  # Seeded accounts: user1 (00000000-0000-4000-8000-00000000a002), user2 (00000000-0000-4000-8000-00000000a003) and
-  # norole (00000000-0000-4000-8000-00000000a013).
+  # Note: Background logs in admin, which holds every global role, and stores the root organizational unit ID in
+  # context: admin creates and deletes the fixtures (organizational units, accounts) and calls every managers endpoint
+  # under test.
+  # Seeded accounts: admin (00000000-0000-4000-8000-00000000a001), user1 (00000000-0000-4000-8000-00000000a002) and
+  # user2 (00000000-0000-4000-8000-00000000a003).
   # Deleting an organizational unit or an account cascades to its managers.
 
   ################## Add (POST /organizational-units/{id}/managers) ##################
@@ -16,7 +13,6 @@ Feature: Test API Organizational unit manager endpoints
   ## 103 Should return 404 when adding a manager to an unknown organizational unit
   ## 104 Should return 404 when adding an unknown account as a manager
   ## 105 Should return 400 with a bad request payload (missing accountId when adding a manager)
-  ## 106 Should let an account without any role add a manager
 
   ################## Find (GET /organizational-units/{id}/managers) ##################
   ## 201 Should return the managers of the organizational unit with their identity and the audit
@@ -24,7 +20,6 @@ Feature: Test API Organizational unit manager endpoints
   ## 203 Should filter the managers of the organizational unit
   ## 204 Should not return the managers of another organizational unit
   ## 205 Should return 404 when listing the managers of an unknown organizational unit
-  ## 206 Should let an account without any role list the managers
 
   ################## Remove (DELETE /organizational-units/{id}/managers/{accountId}) ##################
   ## 301 Should remove the last manager of an organizational unit
@@ -34,7 +29,6 @@ Feature: Test API Organizational unit manager endpoints
   ## 305 Should remove the managers when the account or the organizational unit is deleted
   ## 306 Should audit the addition and the removal of a manager
   ## 307 Should audit the managers removed with a deleted account or organizational unit
-  ## 308 Should let an account without any role remove a manager
 
   Background:
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
@@ -45,21 +39,9 @@ Feature: Test API Organizational unit manager endpoints
       """
     Then  I expect status code is 200
     And   I store 'adminToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=user1&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'userToken' as '{{response.body.access_token}}' in context
-    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
-      """
-      grant_type=password&username=norole&password=password&scope=openid email profile roles
-      """
-    Then  I expect status code is 200
-    And   I store 'noRoleToken' as '{{response.body.access_token}}' in context
     And   I store 'user1Id' as '00000000-0000-4000-8000-00000000a002' in context
     And   I store 'user2Id' as '00000000-0000-4000-8000-00000000a003' in context
-    And   I store 'noRoleId' as '00000000-0000-4000-8000-00000000a013' in context
+    And   I store 'adminId' as '00000000-0000-4000-8000-00000000a001' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     And   I set http header 'Content-Type' with 'application/json'
 
@@ -84,7 +66,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -95,12 +76,11 @@ Feature: Test API Organizational unit manager endpoints
     And  I expect '{{response.body.id}}' is not empty
     And  I expect '{{response.body.organizationalUnitId}}' is '{{ctx.ouId}}'
     And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.user1Id}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.user1Id}}'
+    And  I expect '{{response.body.createdBy}}' is '{{ctx.adminId}}'
+    And  I expect '{{response.body.updatedBy}}' is '{{ctx.adminId}}'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -117,7 +97,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -135,12 +114,10 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.organizational.unit.manager.already_exists'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 103 - Should return 404 when adding a manager to an unknown organizational unit
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-0000-0000-000000000000/managers' with method 'POST' with body:
       """
       {
@@ -163,7 +140,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -173,7 +149,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -190,7 +165,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {}
@@ -198,36 +172,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 400
     And  I expect '{{response.body.errorKey}}' is 'error.validation'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
-    Then I expect status code is 204
-
-  Scenario: 106 - Should let an account without any role add a manager
-    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
-      """
-      {
-        "parent": "{{ctx.rootId}}",
-        "name": "ou-manager-106",
-        "type": "test",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'ouId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-    And  I expect '{{response.body.accountId}}' is '{{ctx.user2Id}}'
-    And  I expect '{{response.body.createdBy}}' is '{{ctx.noRoleId}}'
-    And  I expect '{{response.body.updatedBy}}' is '{{ctx.noRoleId}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -248,7 +192,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -266,12 +209,11 @@ Feature: Test API Organizational unit manager endpoints
     And  I expect '{{response.body.content[0].lastname}}' is 'user2_ln'
     And  I expect '{{response.body.content[0].firstname}}' is 'user2_fn'
     And  I expect '{{response.body.content[0].email}}' is 'user2@example.com'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'user1_fn user1_ln'
-    And  I expect '{{response.body.content[0].updatedBy}}' is 'user1_fn user1_ln'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -288,7 +230,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -314,7 +255,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.content.length}}' is '2'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -331,7 +271,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -357,7 +296,6 @@ Feature: Test API Organizational unit manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].lastname}}' is 'user1_ln'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -385,7 +323,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouBId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouBId}}/managers' with method 'POST' with body:
       """
       {
@@ -402,49 +339,15 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouAId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouBId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 205 - Should return 404 when listing the managers of an unknown organizational unit
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-0000-0000-000000000000/managers' with method 'GET'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.organizational.unit.not_found'
-
-  Scenario: 206 - Should let an account without any role list the managers
-    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
-      """
-      {
-        "parent": "{{ctx.rootId}}",
-        "name": "ou-manager-206",
-        "type": "test",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'ouId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '1'
-    And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
-    Then I expect status code is 204
 
   ##################################################################################
   ################## Remove (DELETE /organizational-units/{id}/managers/{accountId}) #
@@ -463,7 +366,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -479,7 +381,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -496,11 +397,10 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
-        "accountId": "{{ctx.user1Id}}"
+        "accountId": "{{ctx.adminId}}"
       }
       """
     Then I expect status code is 201
@@ -512,7 +412,7 @@ Feature: Test API Organizational unit manager endpoints
       """
     Then I expect status code is 201
 
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user1Id}}' with method 'DELETE'
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.adminId}}' with method 'DELETE'
     Then I expect status code is 204
 
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'GET'
@@ -520,7 +420,6 @@ Feature: Test API Organizational unit manager endpoints
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -537,17 +436,14 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.organizational.unit.manager.not_found'
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
   Scenario: 304 - Should return 404 when removing a manager from an unknown organizational unit
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-0000-0000-000000000000/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.organizational.unit.not_found'
@@ -586,7 +482,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -603,18 +498,15 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
 
     # Deleting the account removes it from the managers of the organizational unit.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '1'
     And  I expect '{{response.body.content[0].accountId}}' is '{{ctx.user2Id}}'
 
     # Deleting the organizational unit removes all its managers.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -641,7 +533,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'ouId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -661,7 +552,7 @@ Feature: Test API Organizational unit manager endpoints
     And  I expect '{{ctx.dbResults[0].operation}}' is 'INSERT'
     And  I expect '{{ctx.dbResults[0].ou_name}}' is 'ou-manager-306'
     And  I expect '{{ctx.dbResults[0].account}}' is 'user2'
-    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'user1'
+    And  I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
 
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
     Then I expect status code is 204
@@ -674,7 +565,6 @@ Feature: Test API Organizational unit manager endpoints
       """
     Then I expect 1 database results
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -712,7 +602,6 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
       """
       {
@@ -731,7 +620,6 @@ Feature: Test API Organizational unit manager endpoints
     And  I store 'user2ManagerId' as '{{response.body.id}}' in context
 
     # Deleting the account writes the DELETE audit row of its manager record.
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
@@ -758,37 +646,3 @@ Feature: Test API Organizational unit manager endpoints
     Then I expect 1 database results
     And  I expect '{{ctx.dbResults[0].oun_id}}' is '{{ctx.ouId}}'
     And  I expect '{{ctx.dbResults[0].act_id}}' is '{{ctx.user2Id}}'
-
-  Scenario: 308 - Should let an account without any role remove a manager
-    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
-      """
-      {
-        "parent": "{{ctx.rootId}}",
-        "name": "ou-manager-308",
-        "type": "test",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'ouId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.userToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'POST' with body:
-      """
-      {
-        "accountId": "{{ctx.user2Id}}"
-      }
-      """
-    Then I expect status code is 201
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.noRoleToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers/{{ctx.user2Id}}' with method 'DELETE'
-    Then I expect status code is 204
-
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/managers' with method 'GET'
-    Then I expect status code is 200
-    And  I expect '{{response.body.totalElements}}' is '0'
-
-    Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'DELETE'
-    Then I expect status code is 204

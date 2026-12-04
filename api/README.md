@@ -234,7 +234,9 @@ The `payload` of each audit record holds:
   column of the row, or in `created_by` when it is empty; `null` in the system context (OPA deployment scheduler) and
   for a `DELETE` without context, since the row only holds its last editor
 - one entry per trigger argument `<key>=<column>`: the row referenced by the foreign key on `<column>`, without the
-  columns listed after it with a `-` prefix, for instance `'application=app_id -script -configuration'`
+  columns listed after it with a `-` prefix, for instance `'application=app_id -script -configuration'`; `null` when
+  `<column>` is empty, for instance the `group` and `application` entries of a manager of an organizational unit in
+  the `managers` table
 
 The audited table needs a single-column UUID primary key, stored in `record_id`. `f_audit()` runs as
 `audit_trigger_role`, which reads the related rows: every audited table grants it `SELECT`, and its `BYPASSRLS`

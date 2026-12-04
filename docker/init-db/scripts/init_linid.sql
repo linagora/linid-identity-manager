@@ -1033,13 +1033,13 @@ ON CONFLICT (act_id, role) DO NOTHING;
 -- rls-group-manager manages IT Department, which holds the groups Developers,
 -- Support and Backend Developers.
 INSERT
-INTO organizational_unit_managers (oun_id, act_id, created_by, updated_by)
+INTO managers (oun_id, act_id, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000c00c',
         '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
-ON CONFLICT (oun_id, act_id) DO NOTHING;
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
 
 INSERT
-INTO group_managers (grp_id, act_id, created_by, updated_by)
+INTO managers (grp_id, act_id, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-000000009002', '00000000-0000-4000-8000-00000000c00d',
         '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
-ON CONFLICT (grp_id, act_id) DO NOTHING;
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;

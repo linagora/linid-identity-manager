@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request using the same connection, for the authenticated account, or a full-access context for the operations not
   bound to a user (resolution of the account at authentication, read of the root organizational unit, OPA deployment
   scheduler). The `current_account_id()` and `is_super_admin()` SQL functions read the first two.
+- Added the **permissions of the current user**: the `account_permissions_view` SQL view, one row per permission of an
+  account (its global roles, and the organizational units, groups and applications it manages, including the child
+  units of a managed unit, the child groups of a managed group and the groups of the managed units with their child
+  groups, each once), and the endpoint `GET /me/permissions`, which returns the `superAdmin` flag, read from
+  `LINID_SUPER_ADMIN_SUB`, and the `globalRoles`, `organizationalUnitIds`, `groupIds` and `applicationIds` of the
+  caller only, without pagination. It is open to every authenticated user, and a user without any role gets empty
+  lists.
 
 ### Changed
 

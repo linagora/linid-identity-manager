@@ -28,25 +28,29 @@ package io.github.linagora.linid.im.api.controller;
 
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountMapper;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerDTO;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitManagerRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDistinctView;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitManager;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
@@ -57,6 +61,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -76,6 +81,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: OrganizationalUnitController")
@@ -94,7 +101,10 @@ class OrganizationalUnitControllerTest {
     private OrganizationalUnitAccountMapper accountMapper;
 
     @Mock
-    private OrganizationalUnitManagerMapper managerMapper;
+    private ManagerService managerService;
+
+    @Mock
+    private ManagerMapper managerMapper;
 
     @Mock
     private PagedResponseStatusResolver pagedResponseStatusResolver;
@@ -195,50 +205,56 @@ class OrganizationalUnitControllerTest {
     }
 
     @Test
-    @DisplayName("Should find the managers of an organizational unit, filtered on this organizational unit")
+    @DisplayName("Should find the managers of an organizational unit through the manager service")
     void testFindAllManagers() {
         var organizationalUnitId = UUID.randomUUID();
-        var filters = new OrganizationalUnitManagerViewQueryFilterDto();
-        when(service.findAllManagers(any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
-        when(pagedResponseStatusResolver.resolve(any())).thenReturn(ResponseEntity.ok(new PageImpl<>(List.of())));
+        var view = new ManagerView();
+        var dto = ManagerViewDTO.builder().id(UUID.randomUUID()).build();
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        ResponseEntity<Page<ManagerViewDTO>> expected = ResponseEntity.ok(new PageImpl<>(List.of(dto)));
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId, filters, pageable))
+            .thenReturn(new PageImpl<>(List.of(view)));
+        when(managerMapper.toDTO(view)).thenReturn(dto);
+        when(pagedResponseStatusResolver.<ManagerViewDTO>resolve(any())).thenReturn(expected);
 
-        var response = controller.findAllManagers(userPrincipal, organizationalUnitId, filters, Pageable.unpaged());
+        var response = controller.findAllManagers(userPrincipal, organizationalUnitId, filters, pageable);
 
-        assertNotNull(response);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(List.of(organizationalUnitId.toString()), filters.getOrganizationalUnitId());
-        verify(service).existsById(userPrincipal, organizationalUnitId);
+        assertSame(expected, response);
+        verify(managerMapper).toDTO(view);
     }
 
     @Test
     @DisplayName("Should propagate the 404 raised when the organizational unit of the managers does not exist")
     void testFindAllManagers_shouldPropagateUnknownOrganizationalUnit() {
         var organizationalUnitId = UUID.randomUUID();
-        var filters = new OrganizationalUnitManagerViewQueryFilterDto();
-        doThrow(new ApiException(404, I18nMessage.of("error.organizational.unit.not_found")))
-            .when(service).existsById(userPrincipal, organizationalUnitId);
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId, filters, pageable))
+            .thenThrow(new ApiException(404, I18nMessage.of("error.organizational.unit.not_found")));
 
-        var exception = assertThrows(ApiException.class, () -> controller.findAllManagers(
-            userPrincipal, organizationalUnitId, filters, Pageable.unpaged()));
+        var exception = assertThrows(ApiException.class,
+            () -> controller.findAllManagers(userPrincipal, organizationalUnitId, filters, pageable));
 
         assertEquals(404, exception.getStatusCode());
-        verify(service, never()).findAllManagers(any(), any(), any());
+        verify(pagedResponseStatusResolver, never()).resolve(any());
     }
 
     @Test
     @DisplayName("Should add a manager to an organizational unit")
     void testAddManager() {
-        var manager = new OrganizationalUnitManager();
-        var dto = new OrganizationalUnitManagerDTO();
-        when(service.addManager(any(), any(), any())).thenReturn(manager);
-        when(managerMapper.toDTO(manager)).thenReturn(dto);
+        var organizationalUnitId = UUID.randomUUID();
+        var managerRecord = new ManagerRecord(UUID.randomUUID());
+        var entity = new Manager();
+        var dto = ManagerDTO.builder().id(UUID.randomUUID()).build();
+        when(managerService.add(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId, managerRecord))
+            .thenReturn(entity);
+        when(managerMapper.toDTO(entity)).thenReturn(dto);
 
-        var response = controller.addManager(userPrincipal, UUID.randomUUID(),
-            new OrganizationalUnitManagerRecord(UUID.randomUUID()));
+        var response = controller.addManager(userPrincipal, organizationalUnitId, managerRecord);
 
-        assertNotNull(response);
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertEquals(dto, response.getBody());
+        assertSame(dto, response.getBody());
     }
 
     @Test
@@ -246,13 +262,12 @@ class OrganizationalUnitControllerTest {
     void testRemoveManager() {
         var organizationalUnitId = UUID.randomUUID();
         var accountId = UUID.randomUUID();
-        doNothing().when(service).removeManager(any(), any(), any());
 
         var response = controller.removeManager(userPrincipal, organizationalUnitId, accountId);
 
-        assertNotNull(response);
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-        verify(service).removeManager(userPrincipal, organizationalUnitId, accountId);
+        assertNull(response.getBody());
+        verify(managerService).remove(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId, accountId);
     }
 
     @Test

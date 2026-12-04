@@ -262,7 +262,7 @@ not see:
 - `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
   descendants
 
-`V41__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
+`V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
 
 | Caller                                                                           | Read                                    | Create | Update                                                | Delete        |

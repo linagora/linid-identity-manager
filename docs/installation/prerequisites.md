@@ -28,7 +28,9 @@ LinId backend uses two accounts in its database:
 * A **superuser account** (`DATABASE_ADMIN_USER`), which runs the migrations: they give the `BYPASSRLS` attribute to
   `audit_trigger_role` and create the audit triggers, which a database owner without the superuser attribute cannot do
   (`permission denied to alter role`)
-* A **runtime account** (`DATABASE_USER`) with **read/write privileges**
+* A **runtime account** (`DATABASE_USER`) with **read/write privileges**, which must neither own the tables nor have
+  the `BYPASSRLS` attribute, so that the Row-Level Security policies apply to it (see
+  [Row-Level Security](../../api/README.md#row-level-security))
 
 `sync-api` has its own `sync_api` database, with two accounts:
 
@@ -107,7 +109,9 @@ LinId backend calls `sync-api` with mutual TLS, which requires:
 `sync-api` connects to the LinId database with its own account (`LINID_DATABASE_USER`), which must not create nor alter
 any table:
 
-* Created like `sync_api_linid_user` in [`init_db.sql`](../../docker/init-db/init_db.sql)
+* Created like `sync_api_linid_user` in [`init_db.sql`](../../docker/init-db/init_db.sql), with the `BYPASSRLS`
+  attribute: `sync-api` computes the rights of every account, whatever the Row-Level Security policies. The LinId
+  migrations do not know the name of this account, so this attribute is set by the deployment
 * Granted with [`init_sync_api_linid_user.sql`](../../docker/init-db/scripts/init_sync_api_linid_user.sql), once LinId
   backend has created its tables
 * With the `SELECT` grant on each source of the account payloads (`sync-data.job.sources`)

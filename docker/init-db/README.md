@@ -118,7 +118,8 @@ sync_api_linid_user
 ```
 
 `sync_api_linid_user` is the account of `sync-api` in the `linid` database, granted by
-`scripts/init_sync_api_linid_user.sql`.
+`scripts/init_sync_api_linid_user.sql`. It has the `BYPASSRLS` attribute, so that `sync-api` reads every row whatever
+the Row-Level Security policies of the `linid` tables: the API migrations do not know the name of this account.
 
 Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
 `sync_api_user` cannot create tables in it.
@@ -233,6 +234,39 @@ It also creates the technical account of `sync-api`, recorded as the author of i
 The `account_status` table is also populated for the regular test users.
 
 The `admin` account intentionally does not receive an initial status entry. This allows specific application behavior, such as testing a missing account-status resource.
+
+`admin`, the account of most E2E scenarios, holds every global role, so that the Row-Level Security policies let it
+call every endpoint. It is not the SUPER_ADMIN, so its calls go through the policies, and its `*_ADMIN` roles make it
+a protected account, which only the SUPER_ADMIN updates.
+
+### Row-level security test accounts
+
+For the Row-Level Security scenarios, the script creates one account per global role and two managers, with a status
+and fixed UUIDs, attached to no organizational unit and to no group:
+
+| Account                      | UUID                                   | Global role                                          |
+| ---------------------------- | -------------------------------------- | ---------------------------------------------------- |
+| `rls-accounts-admin`         | `00000000-0000-4000-8000-00000000c001` | `ACCOUNTS_ADMIN`                                     |
+| `rls-accounts-auditor`       | `00000000-0000-4000-8000-00000000c002` | `ACCOUNTS_AUDITOR`                                   |
+| `rls-ou-admin`               | `00000000-0000-4000-8000-00000000c003` | `ORGANIZATIONAL_UNITS_ADMIN`                         |
+| `rls-ou-auditor`             | `00000000-0000-4000-8000-00000000c004` | `ORGANIZATIONAL_UNITS_AUDITOR`                       |
+| `rls-groups-admin`           | `00000000-0000-4000-8000-00000000c005` | `GROUPS_ADMIN`                                       |
+| `rls-groups-auditor`         | `00000000-0000-4000-8000-00000000c006` | `GROUPS_AUDITOR`                                     |
+| `rls-roles-admin`            | `00000000-0000-4000-8000-00000000c007` | `ROLES_ADMIN`                                        |
+| `rls-roles-auditor`          | `00000000-0000-4000-8000-00000000c008` | `ROLES_AUDITOR`                                      |
+| `rls-applications-admin`     | `00000000-0000-4000-8000-00000000c009` | `APPLICATIONS_ADMIN`                                 |
+| `rls-applications-auditor`   | `00000000-0000-4000-8000-00000000c00a` | `APPLICATIONS_AUDITOR`                               |
+| `rls-administrators-manager` | `00000000-0000-4000-8000-00000000c00b` | `ADMINISTRATORS_MANAGER`                             |
+| `rls-ou-manager`             | `00000000-0000-4000-8000-00000000c00c` | None, manager of the organizational unit `Company B` |
+| `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
+
+All of them but the roles and applications ones, and `rls-administrators-manager`, have a LemonLDAP::NG account (see
+[`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the scenarios of `RowLevelSecurityAccounts.feature`
+call the API.
+
+`superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
+`LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
+role.
 
 ### Lifecycle/dialog test accounts
 
@@ -402,6 +436,15 @@ admin
 user1
 user2
 norole
+rls-accounts-admin
+rls-accounts-auditor
+rls-ou-admin
+rls-ou-auditor
+rls-ou-manager
+rls-groups-admin
+rls-groups-auditor
+rls-group-manager
+superadmin
 noaccount
 impostor
 ```

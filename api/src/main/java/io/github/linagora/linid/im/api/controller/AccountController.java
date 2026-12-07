@@ -265,6 +265,7 @@ public class AccountController {
     @Operation(summary = "Update an account's editable attributes")
     @ApiResponse(responseCode = "200", description = "Account successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -286,6 +287,7 @@ public class AccountController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an account by ID")
     @ApiResponse(responseCode = "204", description = "Account successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -332,6 +334,7 @@ public class AccountController {
     @Operation(summary = "Suspend the account (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Account successfully suspended")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> suspend(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -355,6 +358,7 @@ public class AccountController {
     @Operation(summary = "Deactivate the account (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Account successfully deactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> deactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -378,6 +382,7 @@ public class AccountController {
     @Operation(summary = "Reactivate the account (lifts its suspension)")
     @ApiResponse(responseCode = "200", description = "Account successfully reactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> reactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -401,6 +406,7 @@ public class AccountController {
     @Operation(summary = "Activate the account when business rules are met")
     @ApiResponse(responseCode = "200", description = "Account successfully activated")
     @ApiResponse(responseCode = "400", description = "Activation rules violated", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account or account status not found", content = @Content)
     public ResponseEntity<AccountViewDTO> activate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -425,6 +431,7 @@ public class AccountController {
     @Operation(summary = "Schedule the validity period start of the account")
     @ApiResponse(responseCode = "200", description = "Validity successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> scheduleActivation(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

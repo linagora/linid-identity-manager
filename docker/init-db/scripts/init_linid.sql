@@ -945,3 +945,18 @@ $rego$;
           AND applications.script IS NULL;
     END
 $$;
+
+-- Global roles of admin, the account of most e2e scenarios: it holds every
+-- global role, so that row-level security lets it call every endpoint.
+INSERT
+INTO global_roles (act_id, role, created_by, updated_by)
+SELECT '00000000-0000-4000-8000-00000000a001', role,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM unnest(ARRAY ['ADMINISTRATORS_MANAGER',
+                   'ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR',
+                   'ORGANIZATIONAL_UNITS_ADMIN', 'ORGANIZATIONAL_UNITS_AUDITOR',
+                   'GROUPS_ADMIN', 'GROUPS_AUDITOR',
+                   'ROLES_ADMIN', 'ROLES_AUDITOR',
+                   'APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR']) AS role
+ON CONFLICT (act_id, role) DO NOTHING;

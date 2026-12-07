@@ -68,6 +68,20 @@ FROM inserted_accounts
 -- Exclude admin account from status initialization to allow testing of 404 when no status account row exists yet
 WHERE external_id != 'admin';
 
+-- Global roles of admin: it holds every global role, so that row-level security lets it use every page. It is not the
+-- SUPER_ADMIN, so its calls go through the policies.
+INSERT INTO global_roles (act_id, role, created_by, updated_by)
+SELECT a.act_id, role, a.act_id, a.act_id
+FROM accounts a
+         CROSS JOIN unnest(ARRAY ['ADMINISTRATORS_MANAGER',
+                                  'ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR',
+                                  'ORGANIZATIONAL_UNITS_ADMIN', 'ORGANIZATIONAL_UNITS_AUDITOR',
+                                  'GROUPS_ADMIN', 'GROUPS_AUDITOR',
+                                  'ROLES_ADMIN', 'ROLES_AUDITOR',
+                                  'APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR']) AS role
+WHERE a.external_id = 'admin'
+ON CONFLICT (act_id, role) DO NOTHING;
+
 
 -- =============================================================
 -- ORGANIZATIONAL UNIT TREE

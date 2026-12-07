@@ -97,14 +97,14 @@ With this certificate, `Try it out` really starts the recomputations.
 
 ### linid-api database
 
-| Variable                       | Description                                             | Default |
-| ------------------------------ | ------------------------------------------------------- | ------- |
-| `LINID_DATABASE_HOST`          | PostgreSQL host of the linid-api database               | —       |
-| `LINID_DATABASE_PORT`          | PostgreSQL port of the linid-api database               | —       |
-| `LINID_DATABASE_NAME`          | Name of the linid-api database                          | —       |
-| `LINID_DATABASE_USER`          | User of `sync-api` in the linid-api database            | —       |
-| `LINID_DATABASE_PASSWORD`      | Password of this user                                   | —       |
-| `LINID_DATABASE_MAX_POOL_SIZE` | Maximum number of connections to the linid-api database | `5`     |
+| Variable                       | Description                                                                                                                                                                                                                                                                                                         | Default |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `LINID_DATABASE_HOST`          | PostgreSQL host of the linid-api database                                                                                                                                                                                                                                                                           | —       |
+| `LINID_DATABASE_PORT`          | PostgreSQL port of the linid-api database                                                                                                                                                                                                                                                                           | —       |
+| `LINID_DATABASE_NAME`          | Name of the linid-api database                                                                                                                                                                                                                                                                                      | —       |
+| `LINID_DATABASE_USER`          | User of `sync-api` in the linid-api database, with the `BYPASSRLS` attribute and the grants of [`init_sync_api_linid_user.sql`](../docker/init-db/scripts/init_sync_api_linid_user.sql) (see [sync-api access to the LinId database](../docs/installation/prerequisites.md#-sync-api-access-to-the-linid-database)) | —       |
+| `LINID_DATABASE_PASSWORD`      | Password of this user                                                                                                                                                                                                                                                                                               | —       |
+| `LINID_DATABASE_MAX_POOL_SIZE` | Maximum number of connections to the linid-api database                                                                                                                                                                                                                                                             | `5`     |
 
 ### SSL
 

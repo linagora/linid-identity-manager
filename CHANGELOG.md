@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.3] - 2026-12-07
+
+### Fixed
+
+#### Backend
+
+- The first Flyway migration (`V1__init.sql`) **no longer fails when the `audit_trigger_role` role already exists**,
+  for instance when it is created beforehand by the database administrator: it creates the role only when it is
+  missing, as the migration of the accounts audit already did. It also grants `CREATE` on the `public` schema to this
+  role, required to make it the owner of the audit functions on PostgreSQL 15 and later.
+- Since the checksum of `V1__init.sql` changes, a database already migrated by a previous version must be repaired
+  with `flyway repair` before starting this version.
+
+#### Documentation
+
+- Listed the **PostgreSQL roles needed by the LinId database** (`DATABASE_ADMIN_USER`, `DATABASE_USER` and
+  `audit_trigger_role`) in the prerequisites, with the two ways of creating `audit_trigger_role`: by the Flyway
+  migrations or beforehand.
+- Stated that `DATABASE_ADMIN_USER` of LinId backend **must be a PostgreSQL superuser**.
+
 ## [0.12.2] - 2026-12-02
 
 ### Fixed
@@ -794,3 +814,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.12.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.0
 [0.12.1]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.1
 [0.12.2]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.2
+[0.12.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.3

@@ -67,6 +67,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **loading of the root organizational unit** to happen at startup instead of on first use: the API now
   refuses to start when the root organizational unit is missing, instead of answering `500 Internal Server Error` when
   an organizational unit is updated or deleted.
+- Changed the **access to the accounts** to be restricted by Row-Level Security on `accounts`, `account_status` and
+  `account_payloads`: the SUPER_ADMIN and the accounts administrators manage the accounts, the accounts administrators
+  only those holding no administrator role; the accounts and organizational units auditors and the organizational units
+  administrators read every account; the groups administrators and auditors read the accounts attached to a group; a
+  manager reads the accounts of the organizational units or groups they manage, and an organizational unit manager
+  updates them and changes their status; any other user reads only their own account; `account_payloads` is only read
+  and written by `sync-api`. `DATABASE_USER` must neither own the tables nor have the `BYPASSRLS` attribute, so that
+  the policies apply to it, while the account of `sync-api` in the LinId database (`LINID_DATABASE_USER`) now needs
+  the `BYPASSRLS` attribute. In the development, demo and E2E environments, `admin` now holds every global role, and
+  the E2E environment declares the account `superadmin` as the SUPER_ADMIN.
+- Changed the **answer to an update or a deletion that matches no row**, because a Row-Level Security policy forbids
+  it to the caller or a concurrent request changed or deleted the row: the API now answers `403 Forbidden`, with the
+  key `error.access.denied`, instead of `500 Internal Server Error`.
 
 ### Removed
 
@@ -97,6 +110,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stale paths in `organizational_unit_closures`: each statement inserting or deleting relations, or deleting
   organizational units, now first takes a transaction-level advisory lock, so that these changes run one at a time,
   without deadlocking.
+- Fixed the **update of an account with an email already used** by an account that the caller cannot read, or taken by
+  a concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.account.email_already_used`, instead of `500 Internal Server Error`.
 
 ## [0.12.3] - 2026-12-07
 

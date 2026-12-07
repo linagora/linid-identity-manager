@@ -24,6 +24,36 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 * Database user with **create/read/write privileges**
 * Database accessible from the LinId backend
 
+The LinId database needs the following PostgreSQL roles:
+
+| Role                  | Login | Used by                              | Purpose                                                                                           |
+| --------------------- | ----- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `DATABASE_ADMIN_USER` | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
+| `DATABASE_USER`       | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
+| `audit_trigger_role`  | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
+
+`audit_trigger_role` can be created in one of two ways:
+
+* **By the Flyway migrations** (default): the first migration creates it when it does not exist. `DATABASE_ADMIN_USER`
+  must then be a superuser, or have `CREATEROLE` with `createrole_self_grant` set to `set, inherit`, so it can give the
+  audit functions to this role:
+
+  ```sql
+  ALTER ROLE <DATABASE_ADMIN_USER> CREATEROLE;
+  ALTER ROLE <DATABASE_ADMIN_USER> SET createrole_self_grant = 'set, inherit';
+  ```
+* **Beforehand, by the database administrator**: the migrations detect the existing role and do not create it.
+  `DATABASE_ADMIN_USER` must then be a member of this role:
+
+  ```sql
+  CREATE ROLE audit_trigger_role NOLOGIN;
+  GRANT audit_trigger_role TO <DATABASE_ADMIN_USER>;
+  ```
+
+In both cases, the migrations grant `CREATE` on the `public` schema to `audit_trigger_role`, required to make it the
+owner of the audit functions: `DATABASE_ADMIN_USER` must own the database (and so its `public` schema), or be a
+superuser. `sync-api` needs no such role.
+
 `sync-api` has its own `sync_api` database, with two accounts:
 
 * An **administrator account** (`DATABASE_ADMIN_USER`), owner of the database, which runs the migrations of `sync-api`

@@ -341,11 +341,7 @@ Feature: Test Organizational Unit details panel display
 
     When I click on '[data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
-    # The account list is virtualized: a first scroll renders the end of the loaded slice and
-    # extends it, a second one reaches the newly rendered last options (one scroll is not enough)
     When I click on '[data-cy="field_accountId"]'
-    And  I scroll to 'bottom' into '.q-menu'
-    And  I scroll to 'bottom' into '.q-menu'
     And  I click on '.q-menu .q-item:contains("Durand Alice")'
     And  I click on '[data-cy="field_roleId"]'
     And  I click on '.q-menu .q-item:contains("Role OUA UI")'

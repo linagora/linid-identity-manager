@@ -1,0 +1,794 @@
+Feature: Test the row-level security of the accounts through the API
+
+  # Note: each endpoint is called by the accounts holding each row of the rights table, on an account they may change
+  # and on one they may not.
+  # - superadmin is the SUPER_ADMIN, declared by LINID_SUPER_ADMIN_SUB; the rls-* accounts hold only one global role;
+  #   rls-ou-manager manages Company B, rls-group-manager manages IT Department; norole holds no role.
+  # - An account the caller cannot read answers 404; an update or a deletion that the caller cannot make matches no
+  #   row and answers 403.
+  # - Protected accounts hold an administrator role: only the SUPER_ADMIN changes them.
+  # admin creates the accounts that the scenarios change, in Company B unless the examples name another organizational
+  # unit, attaches those of scenarios 202 to 207 to IT Department, and superadmin deletes them. Division B1 is a child
+  # of Company B. user5 is attached to Division B1 and to Team Beta; user3 to Division A1, Developers and All Staff;
+  # user4 to Support, under IT Department; user2 and user8 to no group. user9 and user10 are activated.
+
+  ################## Read ##################
+  ## 101 Should return <total> account when <caller> searches an account by email
+  ## 102 Should return <status> when <caller> reads <account>
+  ## 103 Should return <status> when <caller> lists the organizational units of an account
+  ## 104 Should return <status> when <caller> lists the groups of an account
+  ## 105 Should return <status> when <caller> recomputes the rights of an account
+
+  ################## Write ##################
+  ## 201 Should let <caller> create an account
+  ## 202 Should return <status> when <caller> updates an account of <unit>
+  ## 203 Should return <status> when <caller> deletes an account
+  ## 204 Should return <status> when <caller> suspends an account of <unit>
+  ## 205 Should return <status> when <caller> deactivates an account of <unit>
+  ## 206 Should return <status> when <caller> reactivates an account of <unit>
+  ## 207 Should return <status> when <caller> schedules the activation of an account of <unit>
+  ## 208 Should return <status> when <caller> activates <account>
+
+  ################## Protected accounts ##################
+  ## 301 Should return <status> when <caller> updates a protected account
+  ## 302 Should return <status> when <caller> suspends a protected account
+  ## 303 Should return <status> when <caller> deactivates a protected account
+  ## 304 Should return <status> when <caller> deletes a protected account
+
+  ################## Organizational unit manager ##################
+  ## 401 Should take the right of rls-ou-manager away once the account is detached from Company B
+
+  Background:
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'admin' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=superadmin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'superadmin' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-accounts-admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-accounts-admin' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-accounts-auditor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-accounts-auditor' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-ou-admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-ou-admin' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-ou-auditor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-ou-auditor' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-ou-manager&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-ou-manager' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-groups-admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-groups-admin' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-groups-auditor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-groups-auditor' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-group-manager&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'rls-group-manager' as '{{response.body.access_token}}' in context
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=norole&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'norole' as '{{response.body.access_token}}' in context
+    And   I store 'companyBId' as '00000000-0000-4000-8000-00000000000b' in context
+    And   I store 'user8Id' as '00000000-0000-4000-8000-00000000a009' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.admin}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+  ######################################################################
+  ################## Read ##############################################
+  ######################################################################
+
+  Scenario Outline: 101 - Should return <total> account when <caller> searches an account by email
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts?email=user8@example.com' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.totalElements}}' is '<total>'
+
+    Examples:
+      | caller               | total |
+      | superadmin           | 1     |
+      | rls-accounts-auditor | 1     |
+      | norole               | 0     |
+
+  Scenario Outline: 102 - Should return <status> when <caller> reads <account>
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/<id>' with method 'GET'
+    Then  I expect status code is <status>
+
+    Examples:
+      | caller               | account | id                                   | status |
+      | superadmin           | user8   | 00000000-0000-4000-8000-00000000a009 | 200    |
+      | rls-accounts-admin   | user8   | 00000000-0000-4000-8000-00000000a009 | 200    |
+      | rls-accounts-auditor | user8   | 00000000-0000-4000-8000-00000000a009 | 200    |
+      | rls-ou-admin         | user8   | 00000000-0000-4000-8000-00000000a009 | 200    |
+      | rls-ou-auditor       | user8   | 00000000-0000-4000-8000-00000000a009 | 200    |
+      | rls-ou-manager       | user5   | 00000000-0000-4000-8000-00000000a006 | 200    |
+      | rls-ou-manager       | user3   | 00000000-0000-4000-8000-00000000a004 | 404    |
+      | rls-groups-admin     | user3   | 00000000-0000-4000-8000-00000000a004 | 200    |
+      | rls-groups-admin     | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |
+      | rls-groups-auditor   | user3   | 00000000-0000-4000-8000-00000000a004 | 200    |
+      | rls-groups-auditor   | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |
+      | rls-group-manager    | user4   | 00000000-0000-4000-8000-00000000a005 | 200    |
+      | rls-group-manager    | user2   | 00000000-0000-4000-8000-00000000a003 | 404    |
+      | norole               | norole  | 00000000-0000-4000-8000-00000000a013 | 200    |
+      | norole               | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |
+
+  Scenario Outline: 103 - Should return <status> when <caller> lists the organizational units of an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.user8Id}}/organizational-units' with method 'GET'
+    Then  I expect status code is <status>
+
+    Examples:
+      | caller               | status |
+      | superadmin           | 200    |
+      | rls-accounts-auditor | 200    |
+      | norole               | 404    |
+
+  Scenario Outline: 104 - Should return <status> when <caller> lists the groups of an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.user8Id}}/groups' with method 'GET'
+    Then  I expect status code is <status>
+
+    Examples:
+      | caller               | status |
+      | superadmin           | 200    |
+      | rls-accounts-auditor | 200    |
+      | norole               | 404    |
+
+  Scenario Outline: 105 - Should return <status> when <caller> recomputes the rights of an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.user8Id}}/recompute-rights' with method 'POST'
+    Then  I expect status code is <status>
+
+    Examples:
+      | caller               | status |
+      | superadmin           | 202    |
+      | rls-accounts-auditor | 202    |
+      | norole               | 404    |
+  ######################################################################
+  ################## Write #############################################
+  ######################################################################
+
+  Scenario Outline: 201 - Should let <caller> create an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-201-<caller>",
+        "lastname": "Rls",
+        "firstname": "Create",
+        "email": "rls-201-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'accountId' as '{{response.body.id}}' in context
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller             |
+      | superadmin         |
+      | rls-accounts-admin |
+
+  Scenario Outline: 202 - Should return <status> when <caller> updates an account of <unit>
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-202-<caller>",
+        "lastname": "Rls",
+        "firstname": "Update",
+        "email": "rls-202-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "<unitId>",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:
+      """
+      {
+        "lastname": "Rls",
+        "firstname": "Updated",
+        "email": "rls-202-<caller>-updated@example.com"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | unit        | unitId                               | status |
+      | superadmin           | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-accounts-admin   | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Division B1 | 00000000-0000-4000-8000-00000000000e | 200    |
+      | rls-ou-manager       | Company A   | 00000000-0000-4000-8000-00000000000a | 404    |
+      | rls-accounts-auditor | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-admin         | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-auditor       | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-admin     | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-auditor   | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-group-manager    | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | norole               | Company B   | 00000000-0000-4000-8000-00000000000b | 404    |
+
+  Scenario Outline: 203 - Should return <status> when <caller> deletes an account
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-203-<caller>",
+        "lastname": "Rls",
+        "firstname": "Delete",
+        "email": "rls-203-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is <cleanup>
+
+    Examples:
+      | caller               | status | cleanup |
+      | superadmin           | 204    | 404     |
+      | rls-accounts-admin   | 204    | 404     |
+      | rls-ou-manager       | 403    | 204     |
+      | rls-accounts-auditor | 403    | 204     |
+      | rls-ou-admin         | 403    | 204     |
+      | rls-ou-auditor       | 403    | 204     |
+      | rls-groups-admin     | 403    | 204     |
+      | rls-groups-auditor   | 403    | 204     |
+      | rls-group-manager    | 403    | 204     |
+      | norole               | 404    | 204     |
+
+  Scenario Outline: 204 - Should return <status> when <caller> suspends an account of <unit>
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-204-<caller>",
+        "lastname": "Rls",
+        "firstname": "Suspend",
+        "email": "rls-204-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "<unitId>",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+      """
+      {
+        "suspensionPeriod": {
+          "start": "2090-01-01T00:00:00Z",
+          "end": null
+        },
+        "reason": "Suspension Reason A",
+        "subreason": "Suspension Sub-reason A.1"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | unit        | unitId                               | status |
+      | superadmin           | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-accounts-admin   | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Division B1 | 00000000-0000-4000-8000-00000000000e | 200    |
+      | rls-ou-manager       | Company A   | 00000000-0000-4000-8000-00000000000a | 404    |
+      | rls-accounts-auditor | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-admin         | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-auditor       | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-admin     | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-auditor   | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-group-manager    | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | norole               | Company B   | 00000000-0000-4000-8000-00000000000b | 404    |
+
+  Scenario Outline: 205 - Should return <status> when <caller> deactivates an account of <unit>
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-205-<caller>",
+        "lastname": "Rls",
+        "firstname": "Deactivate",
+        "email": "rls-205-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "<unitId>",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+      """
+      {
+        "deactivationAt": "2099-01-01T00:00:00Z",
+        "reason": "Deactivation Reason A",
+        "subreason": "Deactivation Sub-reason A.1"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | unit        | unitId                               | status |
+      | superadmin           | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-accounts-admin   | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Division B1 | 00000000-0000-4000-8000-00000000000e | 200    |
+      | rls-ou-manager       | Company A   | 00000000-0000-4000-8000-00000000000a | 404    |
+      | rls-accounts-auditor | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-admin         | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-auditor       | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-admin     | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-auditor   | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-group-manager    | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | norole               | Company B   | 00000000-0000-4000-8000-00000000000b | 404    |
+
+  Scenario Outline: 206 - Should return <status> when <caller> reactivates an account of <unit>
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-206-<caller>",
+        "lastname": "Rls",
+        "firstname": "Reactivate",
+        "email": "rls-206-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "<unitId>",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+      """
+      {
+        "suspensionPeriod": {
+          "start": "2090-01-01T00:00:00Z",
+          "end": null
+        },
+        "reason": "Suspension Reason A",
+        "subreason": "Suspension Sub-reason A.1"
+      }
+      """
+    Then I expect status code is 200
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/reactivate' with method 'PUT' with body:
+      """
+      {
+        "comment": "Investigation closed"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | unit        | unitId                               | status |
+      | superadmin           | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-accounts-admin   | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Division B1 | 00000000-0000-4000-8000-00000000000e | 200    |
+      | rls-ou-manager       | Company A   | 00000000-0000-4000-8000-00000000000a | 404    |
+      | rls-accounts-auditor | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-admin         | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-auditor       | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-admin     | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-auditor   | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-group-manager    | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | norole               | Company B   | 00000000-0000-4000-8000-00000000000b | 404    |
+
+  Scenario Outline: 207 - Should return <status> when <caller> schedules the activation of an account of <unit>
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-207-<caller>",
+        "lastname": "Rls",
+        "firstname": "Schedule",
+        "email": "rls-207-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "<unitId>",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/00000000-0000-4000-8000-000000009002/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.accountId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/schedule-activation' with method 'PUT' with body:
+      """
+      {
+        "validityStart": "2090-01-01T00:00:00Z"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | unit        | unitId                               | status |
+      | superadmin           | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-accounts-admin   | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Company B   | 00000000-0000-4000-8000-00000000000b | 200    |
+      | rls-ou-manager       | Division B1 | 00000000-0000-4000-8000-00000000000e | 200    |
+      | rls-ou-manager       | Company A   | 00000000-0000-4000-8000-00000000000a | 404    |
+      | rls-accounts-auditor | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-admin         | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-ou-auditor       | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-admin     | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-groups-auditor   | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | rls-group-manager    | Company B   | 00000000-0000-4000-8000-00000000000b | 403    |
+      | norole               | Company B   | 00000000-0000-4000-8000-00000000000b | 404    |
+
+  Scenario Outline: 208 - Should return <status> when <caller> activates <account>
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/<id>/status/activate' with method 'PUT' with body:
+      """
+      {
+        "activationAt": "2025-06-01T00:00:00Z"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Examples:
+      | caller               | account | id                                   | status |
+      | superadmin           | user9   | 00000000-0000-4000-8000-00000000a010 | 200    |
+      | rls-accounts-admin   | user10  | 00000000-0000-4000-8000-00000000a011 | 200    |
+      | rls-accounts-auditor | user6   | 00000000-0000-4000-8000-00000000a007 | 403    |
+      | norole               | user6   | 00000000-0000-4000-8000-00000000a007 | 404    |
+  ######################################################################
+  ################## Protected accounts ################################
+  ######################################################################
+
+  Scenario Outline: 301 - Should return <status> when <caller> updates a protected account
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-301-<caller>",
+        "lastname": "Rls",
+        "firstname": "Protected",
+        "email": "rls-301-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:
+      """
+      {
+        "lastname": "Rls",
+        "firstname": "Updated",
+        "email": "rls-301-<caller>-updated@example.com"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller             | status |
+      | superadmin         | 200    |
+      | rls-accounts-admin | 403    |
+      | rls-ou-manager     | 403    |
+
+  Scenario Outline: 302 - Should return <status> when <caller> suspends a protected account
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-302-<caller>",
+        "lastname": "Rls",
+        "firstname": "Protected",
+        "email": "rls-302-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+      """
+      {
+        "suspensionPeriod": {
+          "start": "2090-01-01T00:00:00Z",
+          "end": null
+        },
+        "reason": "Suspension Reason A",
+        "subreason": "Suspension Sub-reason A.1"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller             | status |
+      | superadmin         | 200    |
+      | rls-accounts-admin | 403    |
+      | rls-ou-manager     | 403    |
+
+  Scenario Outline: 303 - Should return <status> when <caller> deactivates a protected account
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-303-<caller>",
+        "lastname": "Rls",
+        "firstname": "Protected",
+        "email": "rls-303-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+      """
+      {
+        "deactivationAt": "2099-01-01T00:00:00Z",
+        "reason": "Deactivation Reason A",
+        "subreason": "Deactivation Sub-reason A.1"
+      }
+      """
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller             | status |
+      | superadmin         | 200    |
+      | rls-accounts-admin | 403    |
+      | rls-ou-manager     | 403    |
+
+  Scenario Outline: 304 - Should return <status> when <caller> deletes a protected account
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-304-<caller>",
+        "lastname": "Rls",
+        "firstname": "Protected",
+        "email": "rls-304-<caller>@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/global-roles/GROUPS_ADMIN' with method 'POST'
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is <status>
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is <cleanup>
+
+    Examples:
+      | caller             | status | cleanup |
+      | superadmin         | 204    | 404     |
+      | rls-accounts-admin | 403    | 204     |
+  ######################################################################
+  ################## Organizational unit manager #######################
+  ######################################################################
+
+  Scenario: 401 - Should take the right of rls-ou-manager away once the account is detached from Company B
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-401",
+        "lastname": "Rls",
+        "firstname": "Detach",
+        "email": "rls-401@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'accountId' as '{{response.body.id}}' in context
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["rls-ou-manager"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'GET'
+    Then  I expect status code is 200
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["admin"] }}'
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.companyBId}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["rls-ou-manager"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'GET'
+    Then  I expect status code is 404
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204

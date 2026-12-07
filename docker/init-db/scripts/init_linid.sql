@@ -65,6 +65,73 @@ VALUES ('00000000-0000-4000-8000-00000000a013',
         '00000000-0000-4000-8000-00000000a001')
 ON CONFLICT (act_id) DO NOTHING;
 
+-- Account declared SUPER_ADMIN by LINID_SUPER_ADMIN_SUB in the E2E environment.
+INSERT
+INTO accounts (act_id, external_id, email, lastname, firstname, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a014', 'superadmin', 'superadmin@example.com', 'superadmin_ln',
+        'superadmin_fn', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT
+INTO account_status (act_id, validity_period, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a014',
+        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
+        '00000000-0000-4000-8000-00000000a001',
+        '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (act_id) DO NOTHING;
+
+-- Accounts of the row-level security scenarios: one per global role, holding
+-- only this role.
+INSERT
+INTO accounts (act_id, external_id, email, lastname, firstname, created_by, updated_by)
+SELECT seed.act_id::UUID, seed.external_id, seed.external_id || '@example.com', seed.external_id, 'RLS',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'rls-accounts-admin'),
+             ('00000000-0000-4000-8000-00000000c002', 'rls-accounts-auditor'),
+             ('00000000-0000-4000-8000-00000000c003', 'rls-ou-admin'),
+             ('00000000-0000-4000-8000-00000000c004', 'rls-ou-auditor'),
+             ('00000000-0000-4000-8000-00000000c005', 'rls-groups-admin'),
+             ('00000000-0000-4000-8000-00000000c006', 'rls-groups-auditor'),
+             ('00000000-0000-4000-8000-00000000c007', 'rls-roles-admin'),
+             ('00000000-0000-4000-8000-00000000c008', 'rls-roles-auditor'),
+             ('00000000-0000-4000-8000-00000000c009', 'rls-applications-admin'),
+             ('00000000-0000-4000-8000-00000000c00a', 'rls-applications-auditor'),
+             ('00000000-0000-4000-8000-00000000c00b', 'rls-administrators-manager'),
+             ('00000000-0000-4000-8000-00000000c00c', 'rls-ou-manager'),
+             ('00000000-0000-4000-8000-00000000c00d', 'rls-group-manager'))
+         AS seed (act_id, external_id)
+ON CONFLICT (email) DO NOTHING;
+
+INSERT
+INTO account_status (act_id, validity_period, created_by, updated_by)
+SELECT a.act_id,
+       tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM accounts a
+WHERE a.external_id LIKE 'rls-%'
+ON CONFLICT (act_id) DO NOTHING;
+
+INSERT
+INTO global_roles (act_id, role, created_by, updated_by)
+SELECT seed.act_id::UUID, seed.role,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'ACCOUNTS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c002', 'ACCOUNTS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c003', 'ORGANIZATIONAL_UNITS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c004', 'ORGANIZATIONAL_UNITS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c005', 'GROUPS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c006', 'GROUPS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c007', 'ROLES_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c008', 'ROLES_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c009', 'APPLICATIONS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c00a', 'APPLICATIONS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c00b', 'ADMINISTRATORS_MANAGER'))
+         AS seed (act_id, role)
+ON CONFLICT (act_id, role) DO NOTHING;
+
 -- Default functional role held by the accounts created by the e2e scenarios.
 -- The UUID is deterministic so the scenarios can reference it directly.
 INSERT
@@ -960,3 +1027,19 @@ FROM unnest(ARRAY ['ADMINISTRATORS_MANAGER',
                    'ROLES_ADMIN', 'ROLES_AUDITOR',
                    'APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR']) AS role
 ON CONFLICT (act_id, role) DO NOTHING;
+
+-- Managers of the row-level security scenarios: rls-ou-manager manages Company
+-- B, which holds Division B1 and, through it, Dept B1-1 and Team Delta.
+-- rls-group-manager manages IT Department, which holds the groups Developers,
+-- Support and Backend Developers.
+INSERT
+INTO organizational_unit_managers (oun_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000c00c',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (oun_id, act_id) DO NOTHING;
+
+INSERT
+INTO group_managers (grp_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-000000009002', '00000000-0000-4000-8000-00000000c00d',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (grp_id, act_id) DO NOTHING;

@@ -28,6 +28,14 @@ The demo environment uses the following configuration files:
 
 ### LinId API — `api.env`
 
+> 🚨 **Important: `DATABASE_ADMIN_USER` needs elevated PostgreSQL privileges.**
+> It runs the Flyway migrations of LinId backend, which create the `audit_trigger_role` role when it does not exist,
+> give it the audit functions and grant it `CREATE` on the `public` schema: without the required privileges, they
+> fail at startup. It must be a superuser, or own the database and either have `CREATEROLE` with
+> `createrole_self_grant` set to `set, inherit`, or be a member of an `audit_trigger_role` created beforehand. See the
+> [database prerequisites](../../installation/prerequisites.md#1%EF%B8%8F%E2%83%A3-database) for the PostgreSQL roles
+> and the privileges they need.
+
 ```text
 ################################################################################
 #                             LINID-IM-API CONFIGURATION                       #

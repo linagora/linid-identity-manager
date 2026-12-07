@@ -28,6 +28,8 @@ package io.github.linagora.linid.im.api.controller.handler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ch.qos.logback.classic.Level;
@@ -49,9 +51,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.hibernate.HibernateException;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -182,5 +186,47 @@ class GlobalExceptionHandlerTest {
     assertEquals("Too large", body.get("error"));
     assertEquals("error.upload.too_large", body.get("errorKey"));
     assertEquals(413, body.get("status"));
+  }
+
+  @Test
+  @DisplayName("Should return 403 when a write matches no row")
+  void testHandleObjectOptimisticLockingFailureException_shouldReturn403() {
+    Mockito.when(i18nService.translate(Mockito.any())).thenReturn("Forbidden");
+
+    ResponseEntity<Map<String, Object>> response =
+        handler.handleObjectOptimisticLockingFailureException();
+
+    assertNotNull(response);
+    assertEquals(403, response.getStatusCode().value());
+    Map<String, Object> body = response.getBody();
+    assertNotNull(body);
+    assertEquals("Forbidden", body.get("error"));
+    assertEquals("error.access.denied", body.get("errorKey"));
+    assertEquals(403, body.get("status"));
+  }
+
+  @Test
+  @DisplayName("Should return 403 when an update matches no row")
+  void testHandleJpaSystemException_shouldReturn403WhenUpdateMatchesNoRow() {
+    Mockito.when(i18nService.translate(Mockito.any())).thenReturn("Forbidden");
+    var exception = new JpaSystemException(new HibernateException(
+        "The database returned no natively generated values : io.github.linagora.linid.im.api.persistence.model.Account"));
+
+    ResponseEntity<Map<String, Object>> response = handler.handleJpaSystemException(exception);
+
+    assertEquals(403, response.getStatusCode().value());
+    Map<String, Object> body = response.getBody();
+    assertNotNull(body);
+    assertEquals("error.access.denied", body.get("errorKey"));
+  }
+
+  @Test
+  @DisplayName("Should throw again any other JPA system exception")
+  void testHandleJpaSystemException_shouldThrowAgainOtherErrors() {
+    var exception = new JpaSystemException(new HibernateException("could not execute statement"));
+
+    var thrown = assertThrows(JpaSystemException.class, () -> handler.handleJpaSystemException(exception));
+
+    assertSame(exception, thrown);
   }
 }

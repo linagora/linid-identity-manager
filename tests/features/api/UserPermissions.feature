@@ -484,9 +484,10 @@ Feature: Test API current user permissions endpoint
     And   I store 'auditorId' as '00000000-0000-4000-8000-00000000c002' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.auditorToken}}'
     And   I set http header 'Content-Type' with 'application/json'
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.user1Id}}/global-roles' with method 'GET'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.auditorId}}/global-roles' with method 'GET'
     Then I expect status code is 200
-    And  I expect '{{response.body.content[0].role}}' is 'GROUPS_AUDITOR'
+    And  I expect '{{response.body.content.length}}' is '1'
+    And  I expect '{{response.body.content[0].role}}' is 'ACCOUNTS_AUDITOR'
     When I request '{{env.E2E_API_URL}}/me/permissions' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.accountId}}' is '{{ctx.auditorId}}'

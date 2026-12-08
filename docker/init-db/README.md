@@ -263,8 +263,8 @@ status and fixed UUIDs, attached to no organizational unit and to no group:
 | `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
 | `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
 
-All of them but `rls-administrators-manager` have a LemonLDAP::NG account (see
-[`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the `RowLevelSecurity*.feature` scenarios call the API.
+All of them have a LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the
+`RowLevelSecurity*.feature` scenarios call the API.
 
 `superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
 `LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
@@ -451,6 +451,7 @@ rls-roles-admin
 rls-roles-auditor
 rls-applications-admin
 rls-applications-auditor
+rls-administrators-manager
 superadmin
 noaccount
 impostor

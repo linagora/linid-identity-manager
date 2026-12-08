@@ -401,6 +401,18 @@ caller can read: the API answers `400 Bad Request`, with the key `error.role.in_
   update before publishing its policy on OPA or calling `sync-api`, and answers `403 Forbidden` to a caller who can
   only read it.
 
+`V44__create_policies_global_roles.sql` enables RLS on `global_roles`, with one policy per command:
+
+| Caller                   | Read      | Grant, revoke | Update |
+| ------------------------ | --------- | ------------- | ------ |
+| SUPER_ADMIN              | All       | All           | All    |
+| `ADMINISTRATORS_MANAGER` | All       | All           | -      |
+| Any user                 | Own roles | -             | -      |
+
+`has_global_role()` and `holds_administrator_role()` are `SECURITY DEFINER`: the other policies keep reading every
+global role, whatever the caller can read. An administrators manager grants and revokes the roles of the accounts that
+the accounts policies let them read.
+
 A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
 row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the
 database for lack of privilege: the API answers `403 Forbidden` too, with the same key.

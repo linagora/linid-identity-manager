@@ -6,8 +6,8 @@ Feature: Test the row-level security of the global roles through the API
   #   user1 is an account without any global role.
   # - An account the caller cannot read answers 404, as a global role the caller cannot read; a revocation that the
   #   caller cannot make matches no row and answers 403, as a grant that the database rejects.
-  # - The administrators managers read every global role, but only the accounts that the other policies let them read:
-  #   they grant and revoke the roles of their own account.
+  # - The administrators managers read every global role, and grant and revoke the roles of any account: they may
+  #   search accounts, though the other policies let them read only their own.
   # superadmin grants the roles that the scenarios revoke, and revokes the roles that the scenarios grant.
 
   ################## Read ##################
@@ -109,6 +109,7 @@ Feature: Test the row-level security of the global roles through the API
       | superadmin                 | user1   | user1Id                 | ROLES_AUDITOR  |
       | rls-administrators-manager | itself  | administratorsManagerId | ROLES_AUDITOR  |
       | rls-administrators-manager | itself  | administratorsManagerId | ACCOUNTS_ADMIN |
+      | rls-administrators-manager | user1   | user1Id                 | ROLES_AUDITOR  |
 
   Scenario Outline: 202 - Should return <status> when <caller> grants <role> to <account>
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
@@ -122,7 +123,6 @@ Feature: Test the row-level security of the global roles through the API
 
     Examples:
       | caller                     | account | accountId         | role                   | status |
-      | rls-administrators-manager | user1   | user1Id           | ROLES_AUDITOR          | 404    |
       | rls-accounts-admin         | user1   | user1Id           | ROLES_AUDITOR          | 403    |
       | rls-accounts-admin         | itself  | accountsAdminId   | ADMINISTRATORS_MANAGER | 403    |
       | rls-accounts-auditor       | itself  | accountsAuditorId | ACCOUNTS_ADMIN         | 403    |
@@ -144,7 +144,7 @@ Feature: Test the row-level security of the global roles through the API
       | caller                     | account | accountId               | status | cleanup |
       | superadmin                 | user1   | user1Id                 | 204    | 404     |
       | rls-administrators-manager | itself  | administratorsManagerId | 204    | 404     |
-      | rls-administrators-manager | user1   | user1Id                 | 404    | 204     |
+      | rls-administrators-manager | user1   | user1Id                 | 204    | 404     |
       | rls-accounts-admin         | user1   | user1Id                 | 404    | 204     |
       | rls-accounts-auditor       | itself  | accountsAuditorId       | 403    | 204     |
       | user1                      | itself  | user1Id                 | 403    | 204     |

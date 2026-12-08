@@ -131,7 +131,7 @@ Feature: Test the row-level security of the organizational units through the API
     And   I store 'rolesAuditorId' as '00000000-0000-4000-8000-00000000c008' in context
     And   I store 'ouManagerId' as '00000000-0000-4000-8000-00000000c00c' in context
     And   I store 'memberRoleId' as '00000000-0000-4000-8000-00000000f001' in context
-    And   I store 'operatorRoleId' as '00000000-0000-4000-8000-00000000b003' in context
+    And   I store 'managerRoleId' as '00000000-0000-4000-8000-00000000b002' in context
     And   I store 'administratorRoleId' as '00000000-0000-4000-8000-00000000b001' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.admin}}'
     And   I set http header 'Content-Type' with 'application/json'
@@ -933,7 +933,7 @@ Feature: Test the row-level security of the organizational units through the API
     When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/accounts/{{ctx.user1Id}}' with method 'PUT' with body:
       """
       {
-        "roleId": "{{ctx.operatorRoleId}}",
+        "roleId": "{{ctx.managerRoleId}}",
         "extraParameters": {}
       }
       """

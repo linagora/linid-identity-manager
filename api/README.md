@@ -363,6 +363,18 @@ command:
   managers of the group and by the manager themselves. A manager can remove themselves, and the last manager of a group
   can be removed.
 
+`V42__create_policies_roles.sql` enables RLS on `roles`, with one policy per command:
+
+| Caller                                                                                                           | Read                     | Create, update, delete |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------- |
+| SUPER_ADMIN, `ROLES_ADMIN`                                                                                       | All                      | All                    |
+| `ROLES_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR`, manager of an organizational unit | All                      | -                      |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR`                                                                             | Roles held by an account | -                      |
+| Any user                                                                                                         | Roles they hold          | -                      |
+
+The foreign key of `organizational_unit_accounts` still refuses to delete a role held by an account, whatever the
+caller can read: the API answers `400 Bad Request`, with the key `error.role.in_use`.
+
 A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
 row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the
 database for lack of privilege: the API answers `403 Forbidden` too, with the same key.

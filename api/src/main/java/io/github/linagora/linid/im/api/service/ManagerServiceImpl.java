@@ -48,7 +48,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -187,12 +186,13 @@ public class ManagerServiceImpl implements ManagerService {
         var manager = managerRepository.findByResourceTypeAndResourceIdAndAccountId(resourceType, resourceId, accountId)
             .orElseThrow(() -> managerNotFound(errors, accountId));
 
-        // Flush so that a removal by a concurrent request after the lookup above surfaces here rather than at commit
-        // time: the delete then matches no row, which Hibernate reports as an optimistic lock failure.
-        try {
-            managerRepository.delete(manager);
-            managerRepository.flush();
-        } catch (ObjectOptimisticLockingFailureException e) {
+        // A delete that matches no row is forbidden by the policies when the manager is still there; otherwise a
+        // concurrent request removed it after the lookup above.
+        if (managerRepository.deleteManagerById(manager.getId()) == 0) {
+            if (managerRepository.existsById(manager.getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+            }
+
             throw managerNotFound(errors, accountId);
         }
     }

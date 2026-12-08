@@ -1028,6 +1028,20 @@ FROM unnest(ARRAY ['ADMINISTRATORS_MANAGER',
                    'APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR']) AS role
 ON CONFLICT (act_id, role) DO NOTHING;
 
+-- admin also manages the root organizational unit, and so every organizational
+-- unit: no global role lets it update an organizational unit, change its status
+-- or attach accounts to it.
+INSERT
+INTO managers (oun_id, act_id, created_by, updated_by)
+SELECT oun_id,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM organizational_units
+WHERE name = 'root'
+  AND type = 'root'
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
 -- Managers of the row-level security scenarios: rls-ou-manager manages Company
 -- B, which holds Division B1 and, through it, Dept B1-1 and Team Delta.
 -- rls-group-manager manages IT Department, which holds the groups Developers,

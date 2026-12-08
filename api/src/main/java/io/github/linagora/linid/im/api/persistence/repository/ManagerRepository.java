@@ -31,6 +31,7 @@ import io.github.linagora.linid.im.api.persistence.model.Manager;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -83,4 +84,15 @@ public interface ManagerRepository extends JpaRepository<Manager, UUID> {
         + " WHERE c.descendantId = :organizationalUnitId AND m.accountId = :accountId")
     boolean isManagerOfOrganizationalUnitOrAncestor(@Param("accountId") UUID accountId,
                                                     @Param("organizationalUnitId") UUID organizationalUnitId);
+
+    /**
+     * Deletes the manager record with the given identifier, and tells how many rows were deleted. None is deleted when
+     * the row no longer exists, or when the row-level security policies forbid the caller to delete it.
+     *
+     * @param id the identifier of the manager record
+     * @return the number of deleted rows, 0 or 1
+     */
+    @Modifying
+    @Query("DELETE FROM Manager m WHERE m.id = :id")
+    int deleteManagerById(@Param("id") UUID id);
 }

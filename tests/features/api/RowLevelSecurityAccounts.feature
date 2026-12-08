@@ -22,7 +22,7 @@ Feature: Test the row-level security of the accounts through the API
   ## 105 Should return <status> when <caller> recomputes the rights of <account>
 
   ################## Write ##################
-  ## 201 Should let <caller> create an account
+  ## 201 Should let superadmin create an account
   ## 202 Should return 403 when <caller> creates an account
   ## 203 Should return <status> when <caller> updates an account of <unit>
   ## 204 Should return <status> when <caller> deletes an account
@@ -207,15 +207,15 @@ Feature: Test the row-level security of the accounts through the API
   ################## Write #############################################
   ######################################################################
 
-  Scenario Outline: 201 - Should let <caller> create an account
-    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+  Scenario: 201 - Should let superadmin create an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
-        "externalId": "rls-201-<caller>",
+        "externalId": "rls-201",
         "lastname": "Rls",
         "firstname": "Create",
-        "email": "rls-201-<caller>@example.com",
+        "email": "rls-201@example.com",
         "validityPeriod": {
           "start": "2080-01-01T00:00:00Z",
           "end": null
@@ -227,18 +227,12 @@ Feature: Test the row-level security of the accounts through the API
       """
     Then  I expect status code is 201
     And   I store 'accountId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then  I expect status code is 204
 
-    Examples:
-      | caller             |
-      | superadmin         |
-      | rls-accounts-admin |
-
   Scenario Outline: 202 - Should return 403 when <caller> creates an account
-    # The policy accounts_insert rejects the new row in the database, which creates nothing
+    # The policy accounts_insert, or organizational_unit_accounts_insert for rls-accounts-admin, which does not manage
+    # Company B, rejects the new rows in the database, which creates nothing
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -266,6 +260,7 @@ Feature: Test the row-level security of the accounts through the API
 
     Examples:
       | caller               |
+      | rls-accounts-admin   |
       | rls-ou-manager       |
       | rls-accounts-auditor |
 

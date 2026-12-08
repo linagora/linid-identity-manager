@@ -53,7 +53,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -368,6 +367,7 @@ class ManagerServiceImplTest {
         var manager = Manager.builder().id(UUID.randomUUID()).accountId(accountId).build();
         when(managerRepository.findByResourceTypeAndResourceIdAndAccountId(type, resourceId, accountId))
             .thenReturn(Optional.of(manager));
+        when(managerRepository.deleteManagerById(manager.getId())).thenReturn(1);
 
         service.remove(userPrincipal, type, resourceId, accountId);
 
@@ -375,8 +375,45 @@ class ManagerServiceImplTest {
         var inOrder = inOrder(rlsInterceptor, domainService(type), managerRepository);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         verifyResourceChecked(inOrder::verify, type);
-        inOrder.verify(managerRepository).delete(manager);
-        inOrder.verify(managerRepository).flush();
+        inOrder.verify(managerRepository).deleteManagerById(manager.getId());
+        verify(managerRepository, never()).existsById(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(ManagedResourceTypeEnum.class)
+    @DisplayName("remove should throw the 404 of the resource type when a concurrent request removed the manager")
+    void testRemove_shouldThrowWhenManagerRemovedConcurrently(final ManagedResourceTypeEnum type) {
+        var manager = Manager.builder().id(UUID.randomUUID()).accountId(accountId).build();
+        when(managerRepository.findByResourceTypeAndResourceIdAndAccountId(type, resourceId, accountId))
+            .thenReturn(Optional.of(manager));
+        // The lookup finds the manager, but a concurrent request removes it first: the delete matches no row.
+        when(managerRepository.deleteManagerById(manager.getId())).thenReturn(0);
+        when(managerRepository.existsById(manager.getId())).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class,
+            () -> service.remove(userPrincipal, type, resourceId, accountId));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals(managerNotFoundKey(type), exception.getError().key());
+        assertEquals(Map.of("id", accountId.toString()), exception.getError().context());
+    }
+
+    @ParameterizedTest
+    @EnumSource(ManagedResourceTypeEnum.class)
+    @DisplayName("remove should throw 403 when the policies forbid the caller to remove a manager they can read")
+    void testRemove_shouldThrow403WhenRemovalForbidden(final ManagedResourceTypeEnum type) {
+        var manager = Manager.builder().id(UUID.randomUUID()).accountId(accountId).build();
+        when(managerRepository.findByResourceTypeAndResourceIdAndAccountId(type, resourceId, accountId))
+            .thenReturn(Optional.of(manager));
+        // The delete matches no row while the manager is still there: a policy forbids it.
+        when(managerRepository.deleteManagerById(manager.getId())).thenReturn(0);
+        when(managerRepository.existsById(manager.getId())).thenReturn(true);
+
+        var exception = assertThrows(ApiException.class,
+            () -> service.remove(userPrincipal, type, resourceId, accountId));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
     }
 
     @ParameterizedTest
@@ -390,7 +427,7 @@ class ManagerServiceImplTest {
 
         assertEquals(404, exception.getStatusCode());
         assertEquals(resourceNotFoundKey(type), exception.getError().key());
-        verify(managerRepository, never()).delete(any(Manager.class));
+        verify(managerRepository, never()).deleteManagerById(any());
     }
 
     @ParameterizedTest
@@ -406,26 +443,7 @@ class ManagerServiceImplTest {
         assertEquals(404, exception.getStatusCode());
         assertEquals(managerNotFoundKey(type), exception.getError().key());
         assertEquals(Map.of("id", accountId.toString()), exception.getError().context());
-        verify(managerRepository, never()).delete(any(Manager.class));
-    }
-
-    @ParameterizedTest
-    @EnumSource(ManagedResourceTypeEnum.class)
-    @DisplayName("remove should throw the 404 of the resource type when a concurrent request removed the manager")
-    void testRemove_shouldThrowWhenManagerRemovedConcurrently(final ManagedResourceTypeEnum type) {
-        var manager = Manager.builder().id(UUID.randomUUID()).accountId(accountId).build();
-        when(managerRepository.findByResourceTypeAndResourceIdAndAccountId(type, resourceId, accountId))
-            .thenReturn(Optional.of(manager));
-        // The lookup finds the manager, but a concurrent request removes it first: the delete matches no row.
-        doThrow(new ObjectOptimisticLockingFailureException(Manager.class, manager.getId()))
-            .when(managerRepository).flush();
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.remove(userPrincipal, type, resourceId, accountId));
-
-        assertEquals(404, exception.getStatusCode());
-        assertEquals(managerNotFoundKey(type), exception.getError().key());
-        assertEquals(Map.of("id", accountId.toString()), exception.getError().context());
+        verify(managerRepository, never()).deleteManagerById(any());
     }
 
     /**

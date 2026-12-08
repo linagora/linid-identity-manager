@@ -267,18 +267,20 @@ not see:
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
 
-| Caller                                                                           | Read                                    | Create | Update                                                | Delete        |
-| -------------------------------------------------------------------------------- | --------------------------------------- | ------ | ----------------------------------------------------- | ------------- |
-| SUPER_ADMIN                                                                      | All                                     | All    | All                                                   | All           |
-| `ACCOUNTS_ADMIN`                                                                 | All                                     | All    | Not protected                                         | Not protected |
-| `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                                     | -      | -                                                     | -             |
-| Manager of an organizational unit                                                | Attached to a managed unit              | -      | Attached to a managed unit, not protected             | -             |
-| `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group                     | -      | -                                                     | -             |
-| Manager of a group                                                               | Attached to a managed group             | -      | -                                                     | -             |
-| Any user                                                                         | Own account                             | -      | -                                                     | -             |
+| Caller                                                                           | Read                        | Create            | Update                                    | Delete        |
+| -------------------------------------------------------------------------------- | --------------------------- | ----------------- | ----------------------------------------- | ------------- |
+| SUPER_ADMIN                                                                      | All                         | All               | All                                       | All           |
+| `ACCOUNTS_ADMIN`                                                                 | All                         | In a managed unit | Not protected                             | Not protected |
+| `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                         | -                 | -                                         | -             |
+| Manager of an organizational unit                                                | Attached to a managed unit  | -                 | Attached to a managed unit, not protected | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group         | -                 | -                                         | -             |
+| Manager of a group                                                               | Attached to a managed group | -                 | -                                         | -             |
+| Any user                                                                         | Own account                 | -                 | -                                         | -             |
 
 - `accounts` follows this table. One attachment to a managed organizational unit is enough, whatever the other
   attachments of the account, and detaching the account takes the right away.
+- The API creates an account with its attachment to an organizational unit, which only the SUPER_ADMIN and the managers
+  of the unit attach to it: an accounts administrator therefore creates an account only in a unit they manage.
 - `account_status` is read like the account. It is created and updated (suspension, deactivation, reactivation) like
   the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
 - `account_payloads` has no policy: only `sync-api` reads and writes it.
@@ -286,6 +288,41 @@ does not allow is denied, and a table with RLS returns no row when no context is
   API locks the account for update before calling `sync-api`, and answers `403 Forbidden` to a caller who can only
   read it.
 
-An account the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
-row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in
-the database for lack of privilege: the API answers `403 Forbidden` too, with the same key.
+`V39__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
+command:
+
+| Caller                                                   | Read `organizational_units`                       | Create, delete | Update, change the status | Attach accounts | Name managers |
+| -------------------------------------------------------- | ------------------------------------------------- | -------------- | ------------------------- | --------------- | ------------- |
+| SUPER_ADMIN                                              | All                                               | All            | All                       | All             | All           |
+| `ORGANIZATIONAL_UNITS_ADMIN`                             | All                                               | All            | -                         | -               | All           |
+| `ORGANIZATIONAL_UNITS_AUDITOR`                           | All                                               | -              | -                         | -               | -             |
+| Manager of an organizational unit                        | Managed units                                     | -              | Managed units             | Managed units   | Managed units |
+| `ACCOUNTS_ADMIN`                                         | Units holding accounts                            | -              | -                         | All             | -             |
+| `ACCOUNTS_AUDITOR`                                       | Units holding accounts                            | -              | -                         | -               | -             |
+| `ROLES_ADMIN`, `ROLES_AUDITOR`                           | Units giving a functional role to an account      | -              | -                         | -               | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`, manager of a group     | Units of the groups they can read                 | -              | -                         | -               | -             |
+| Any user                                                 | Units they belong to                              | -              | -                         | -               | -             |
+
+- A managed unit is a unit the caller manages, or one of its descendants.
+- An OU administrator does not update a unit, change its status or attach accounts to it through this global role, but
+  can name themselves manager of the unit, or of one of its ancestors, to get these rights.
+- `organizational_unit_status` is read like the unit. Its initial status is created by the `SECURITY DEFINER` trigger
+  `f_init_organizational_unit_status()`, so that an OU administrator creates a unit with its status.
+- `organizational_unit_relations`, which holds the hierarchy, is read like its child unit and changed only by the
+  SUPER_ADMIN and the OU administrators. The closure functions of the hierarchy are `SECURITY DEFINER`, so that the
+  paths are computed from every relation, whatever the caller can read.
+- `organizational_unit_closures`, which decides the scope of the managers, is read by every user and written only by
+  these closure functions: its single policy is a `SELECT` policy.
+- `organizational_unit_accounts` is read by the OU, accounts and roles administrators and auditors, by the managers of
+  the unit and by the attached account. The roles administrators and auditors read it so that `roles_view.deletable`
+  counts every account holding a role. The SUPER_ADMIN, the accounts administrators and the managers of the unit attach
+  an account to it, so that an accounts administrator creates an account in any unit; only the SUPER_ADMIN and the
+  managers of the unit change or remove the attachment.
+- The managers of a unit, in the `managers` table, are read by the OU administrators and auditors, by the managers of
+  the unit and by the manager themselves. A manager can remove themselves, and the last manager of a unit can be
+  removed. `V40__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
+  rights of the organizational units, groups and applications.
+
+An account or an organizational unit that the caller cannot read answers `404 Not Found`. An update or a deletion that
+a policy forbids matches no row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a
+policy rejects fails in the database for lack of privilege: the API answers `403 Forbidden` too, with the same key.

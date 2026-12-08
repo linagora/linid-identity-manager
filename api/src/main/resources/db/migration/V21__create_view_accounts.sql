@@ -6,6 +6,7 @@ SELECT a.act_id,
        a.firstname,
        oua.oun_id AS organizational_unit_id,
        ou_list.organizational_units,
+       COALESCE(ou_list.organizational_unit_ids, '{}') AS organizational_unit_ids,
        a.extra_parameters,
        s.validity_period,
        s.suspension_period,
@@ -47,6 +48,11 @@ SELECT a.act_id,
            WHEN upper(s.validity_period) IS NOT NULL
                THEN (DATE(upper(s.validity_period)) - CURRENT_DATE)::INTEGER
            END AS days_before_deactivation,
+       CASE
+           WHEN (SELECT updates_every_account())
+               OR a.act_id IN (SELECT managed_accounts())
+               THEN a.act_id IN (SELECT administrator_accounts())
+           END AS has_administrator_role,
        NULLIF(CONCAT_WS(' ', creator.firstname, creator.lastname), '') AS created_by,
        NULLIF(CONCAT_WS(' ', updater.firstname, updater.lastname), '') AS updated_by,
        a.insert_date,
@@ -66,7 +72,8 @@ FROM accounts a
 
     LEFT JOIN (
         SELECT oua.act_id,
-               STRING_AGG(ou.name, ', ' ORDER BY ou.name) AS organizational_units
+               STRING_AGG(ou.name, ', ' ORDER BY ou.name) AS organizational_units,
+               ARRAY_AGG(ou.oun_id ORDER BY ou.name, ou.oun_id) AS organizational_unit_ids
         FROM organizational_unit_accounts oua
                  JOIN organizational_units ou
                       ON ou.oun_id = oua.oun_id
@@ -83,6 +90,7 @@ COMMENT ON COLUMN accounts_view.lastname IS 'Last name of the account holder.';
 COMMENT ON COLUMN accounts_view.firstname IS 'First name of the account holder.';
 COMMENT ON COLUMN accounts_view.organizational_unit_id IS 'Identifier of the organizational unit associated with the account. One row is returned for each organizational unit association.';
 COMMENT ON COLUMN accounts_view.organizational_units IS 'Comma-separated names of all organizational units associated with the account.';
+COMMENT ON COLUMN accounts_view.organizational_unit_ids IS 'Identifiers of all organizational units associated with the account, ordered by organizational unit name. Empty array when the account belongs to no organizational unit.';
 COMMENT ON COLUMN accounts_view.extra_parameters IS 'JSONB column containing custom attributes and metadata defined by the deployment. Intended for customer-specific or integration-specific extensions that are not part of the standard data model.';
 COMMENT ON COLUMN accounts_view.validity_period IS 'Time range during which the account is valid. NULL when no validity period is configured.';
 COMMENT ON COLUMN accounts_view.suspension_period IS 'Time range during which the account is suspended. NULL when no suspension is configured. An open-ended suspension (NULL upper bound) is treated as a permanent suspension.';
@@ -96,6 +104,7 @@ COMMENT ON COLUMN accounts_view.deactivation_comment IS 'Free-text comment provi
 COMMENT ON COLUMN accounts_view.reactivation_comment IS 'Free-text comment providing additional context about the account reactivation.';
 COMMENT ON COLUMN accounts_view.status IS 'Computed lifecycle status of the account. SUSPENDED when the account is currently suspended, ACTIVE when the account is currently valid and not suspended, and INACTIVE otherwise.';
 COMMENT ON COLUMN accounts_view.days_before_deactivation IS 'Number of days remaining before the end of the account validity period. NULL when the validity period has no upper bound.';
+COMMENT ON COLUMN accounts_view.has_administrator_role IS 'True when the account holds an administrator role (SUPER_ADMIN, ADMINISTRATORS_MANAGER or a *_ADMIN global role), whatever the global roles the caller can read, false when it holds none; NULL when the account is out of the update scope of the caller, updates_every_account() or managed_accounts(), as for the auditors, who update no account. Such accounts are protected: only the SUPER_ADMIN can update them. Computed once per query from these functions and administrator_accounts().';
 COMMENT ON COLUMN accounts_view.created_by IS 'Display name of the user, service, or system that created the account.';
 COMMENT ON COLUMN accounts_view.updated_by IS 'Display name of the user, service, or system that last updated the account.';
 COMMENT ON COLUMN accounts_view.insert_date IS 'Date and time when the account record was created. Default is now(). Stored in UTC (TIMESTAMPTZ).';

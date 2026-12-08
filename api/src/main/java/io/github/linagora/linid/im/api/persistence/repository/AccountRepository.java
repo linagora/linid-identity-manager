@@ -27,8 +27,12 @@
 package io.github.linagora.linid.im.api.persistence.repository;
 
 import io.github.linagora.linid.im.api.persistence.model.Account;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -58,4 +62,15 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
      * or {@link Optional#empty()} if no account exists for the given external identifier
      */
     Optional<Account> findAccountByExternalId(String externalId);
+
+    /**
+     * Finds an account and locks it for update. PostgreSQL applies the UPDATE policies of the row-level security to a
+     * row locked for update: the account is not returned when the caller can read it but not change it.
+     *
+     * @param id the identifier of the account
+     * @return the locked account, or empty when it does not exist or the caller cannot change it
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id")
+    Optional<Account> findForUpdateById(@Param("id") UUID id);
 }

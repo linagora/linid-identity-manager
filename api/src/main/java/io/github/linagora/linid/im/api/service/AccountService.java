@@ -123,6 +123,17 @@ public interface AccountService {
     void existsById(UserPrincipal userPrincipal, UUID id);
 
     /**
+     * Checks that the caller can change the account, before an operation that the database cannot refuse itself, such
+     * as a recomputation of its rights by sync-api.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the account UUID
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 404} when the caller cannot
+     *     read the account, and {@code 403} when they cannot change it
+     */
+    void ensureChangeable(UserPrincipal userPrincipal, UUID id);
+
+    /**
      * Updates the editable attributes ({@code lastname}, {@code firstname}, {@code email} and, when
      * provided, {@code extraParameters}) of the account with the given identifier. An email already
      * used by another account is rejected with an HTTP 400 error.

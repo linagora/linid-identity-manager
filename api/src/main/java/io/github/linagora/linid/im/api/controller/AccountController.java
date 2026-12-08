@@ -300,7 +300,8 @@ public class AccountController {
 
     /**
      * Starts the immediate recomputation of the rights of an account, relayed to sync-api, which rebuilds its payload
-     * then computes its rights on the deployed applications whose pair changed, in the background.
+     * then computes its rights on the deployed applications whose pair changed, in the background. Only a caller who
+     * can change the account starts it.
      *
      * @param userPrincipal the authenticated user
      * @param id            the account UUID
@@ -310,6 +311,7 @@ public class AccountController {
     @PostMapping("/{id}/recompute-rights")
     @Operation(summary = "Recompute the rights of an account")
     @ApiResponse(responseCode = "202", description = "Recomputation started, or already running for this account")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     @ApiResponse(responseCode = "502", description = "Error answered by sync-api", content = @Content)
     @ApiResponse(responseCode = "503", description = "sync-api unreachable, or too many recomputations already waiting",
@@ -318,7 +320,7 @@ public class AccountController {
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id) {
         log.info("[{}] Received POST request to recompute the rights of account {}", userPrincipal.getEmail(), id);
-        accountService.existsById(userPrincipal, id);
+        accountService.ensureChangeable(userPrincipal, id);
         return ResponseEntity.accepted().body(syncApiService.recomputeAccountRights(id));
     }
 

@@ -503,6 +503,47 @@ class AccountServiceImplTest {
     }
 
     @Test
+    @DisplayName("ensureChangeable should check that the account exists, then lock it for update")
+    void testEnsureChangeable_shouldLockTheAccountForUpdate() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.of(new Account()));
+
+        assertDoesNotThrow(() -> accountService.ensureChangeable(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        inOrder.verify(accountRepository).findForUpdateById(id);
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 404 without locking when the caller cannot read the account")
+    void testEnsureChangeable_shouldThrow404WhenAccountNotReadable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.account.not_found", exception.getError().key());
+        verify(accountRepository, never()).findForUpdateById(any());
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 403 when the caller can read the account but not change it")
+    void testEnsureChangeable_shouldThrow403WhenAccountNotChangeable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+    }
+
+    @Test
     @DisplayName("Should return account when found by ID")
     void testFindById_shouldReturnAccountWhenFound() {
         UUID id = UUID.randomUUID();

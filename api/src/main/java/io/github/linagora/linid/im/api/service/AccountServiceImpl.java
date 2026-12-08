@@ -310,6 +310,17 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    public void ensureChangeable(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        existsById(userPrincipal, id);
+
+        if (accountRepository.findForUpdateById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+    }
+
+    @Override
     public AccountDistinctView update(final UserPrincipal userPrincipal,
                                       final UUID accountId,
                                       final AccountUpdateRecord record) {

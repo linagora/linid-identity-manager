@@ -67,6 +67,31 @@ REVOKE EXECUTE ON FUNCTION has_global_role(TEXT[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION has_global_role(TEXT[]) TO linid_runtime_role;
 
 -- Not for auditors: they read, they do not administer.
+CREATE OR REPLACE FUNCTION administrator_accounts()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    ROWS 10
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT act_id
+FROM accounts
+WHERE external_id = NULLIF(current_setting('linid.super_admin_sub', true), '')
+UNION
+SELECT act_id
+FROM global_roles
+WHERE role = 'ADMINISTRATORS_MANAGER'
+   OR role LIKE '%\_ADMIN'
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION administrator_accounts() IS 'Returns the ids of the accounts holding an administrator role: the SUPER_ADMIN declared by the linid.super_admin_sub variable, and the holders of ADMINISTRATORS_MANAGER or of a *_ADMIN global role; not the auditors. A query testing many accounts calls it once, as act_id IN (SELECT administrator_accounts()), instead of holds_administrator_role() on each row.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION administrator_accounts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION administrator_accounts() TO linid_runtime_role;
+
 CREATE OR REPLACE FUNCTION holds_administrator_role(target UUID)
     RETURNS BOOLEAN
     STABLE
@@ -75,16 +100,11 @@ CREATE OR REPLACE FUNCTION holds_administrator_role(target UUID)
 AS
 $$
 SELECT EXISTS (SELECT 1
-               FROM accounts
-               WHERE act_id = target
-                 AND external_id = NULLIF(current_setting('linid.super_admin_sub', true), ''))
-    OR EXISTS (SELECT 1
-               FROM global_roles
-               WHERE act_id = target
-                 AND (role = 'ADMINISTRATORS_MANAGER' OR role LIKE '%\_ADMIN'))
+               FROM administrator_accounts() AS administrator(act_id)
+               WHERE administrator.act_id = target)
 $$ LANGUAGE sql;
 
-COMMENT ON FUNCTION holds_administrator_role(UUID) IS 'Returns true when the given account is the SUPER_ADMIN declared by the linid.super_admin_sub variable, or holds ADMINISTRATORS_MANAGER or a *_ADMIN global role; false for the auditors and the other accounts. Used by the row-level security policies.';
+COMMENT ON FUNCTION holds_administrator_role(UUID) IS 'Returns true when the given account is one of administrator_accounts(): the SUPER_ADMIN declared by the linid.super_admin_sub variable, or a holder of ADMINISTRATORS_MANAGER or of a *_ADMIN global role; false for the auditors and the other accounts. Used by the row-level security policies.';
 
 -- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
 -- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.

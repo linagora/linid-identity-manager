@@ -27,7 +27,7 @@ Container_Boundary(api, "LinID API") {
 
   ' --- Controllers --------------------------------------------------------
   Component(avatar_ctrl, "AvatarController", "REST Controller (/avatars)", "Uploads (multipart, size bounded by the Spring multipart limits) and deletes the avatar of an entity (POST/DELETE /avatars/{entity}/{id}).")
-  Component(account_ctrl, "AccountController", "REST Controller (/accounts)", "CRUD & lifecycle (suspend, deactivate, reactivate, activate, schedule-activation) for accounts; lists account OUs (GET /accounts/{id}/organizational-units) and groups (GET /accounts/{id}/groups); recomputes its rights (POST /accounts/{id}/recompute-rights).")
+  Component(account_ctrl, "AccountController", "REST Controller (/accounts)", "CRUD & lifecycle (suspend, deactivate, reactivate, activate, schedule-activation) for accounts; lists account OUs (GET /accounts/{id}/organizational-units) and groups (GET /accounts/{id}/groups); recomputes its rights (POST /accounts/{id}/recompute-rights); searches any account, identity only, for the administrators and managers (GET /accounts/search).")
   Component(application_ctrl, "ApplicationController", "REST Controller (/applications)", "CRUD for applications; triggers OPA policy deployment; exports Rego script; recomputes the rights of its accounts (POST /applications/{id}/recompute-rights); application managers: list/add/remove (GET/POST/DELETE /applications/{id}/managers).")
   Component(app_role_ctrl, "ApplicationRoleController", "REST Controller (/applications/{id}/roles)", "CRUD for application roles.")
   Component(app_rule_ctrl, "ApplicationRuleController", "REST Controller (/applications/{id}/rules)", "CRUD for application rules (Rego fragments); triggers policy regeneration.")
@@ -42,12 +42,12 @@ Container_Boundary(api, "LinID API") {
   Component(sync_ctrl, "SyncController", "REST Controller (/sync)", "Status of the daily synchronization cycle (GET /sync/cycle).")
 
   ' --- Services -----------------------------------------------------------
-  Component(account_svc, "AccountService", "Service", "CRUD & lifecycle management for accounts; externalId lookup; paginated search; findAllGroups (account groups).")
+  Component(account_svc, "AccountService", "Service", "CRUD & lifecycle management for accounts; externalId lookup; paginated search; findAllGroups (account groups); search of any account by name or email for the callers who name accounts; existence check of an account hidden by RLS before it is attached, named manager or its global roles changed or listed.")
   Component(application_svc, "ApplicationService", "Service", "CRUD for applications; regeneratePolicy() compiles active rules into Rego via OpaService.")
   Component(app_role_svc, "ApplicationRoleService", "Service", "CRUD for application roles; system-reserved application role immutability.")
   Component(app_rule_svc, "ApplicationRuleService", "Service", "CRUD for application rules (Rego fragments); checksum computation; unique-code enforcement.")
   Component(group_svc, "GroupService", "Service", "CRUD for groups; parent-group cycle detection; unique-code enforcement; group memberships (attach/detach accounts, list accounts); makes the creator of a group a manager when they manage its OU or a parent OU; checks referenced OU and account existence.")
-  Component(global_role_svc, "GlobalRoleService", "Service", "Assigns, lists and removes global roles; refuses SUPER_ADMIN (declared by configuration) and a role already held by the account; checks account existence.")
+  Component(global_role_svc, "GlobalRoleService", "Service", "Assigns, lists and removes global roles; refuses SUPER_ADMIN (declared by configuration) and a role already held by the account; checks account existence, including an account hidden by RLS from the callers who name accounts.")
   Component(ou_svc, "OrganizationalUnitService", "Service", "CRUD & lifecycle for organizational units; account attach (requires a functional role)/detach/update relation; tells whether an account manages an OU or one of its parents; paginated search; checks role and account existence; loads the root OU once at startup, in a system RLS context, and refuses to start without it.")
   Component(manager_svc, "ManagerService", "Service", "Lists, adds and removes the managers of an organizational unit, a group or an application, stored in the one managers table; checks that the managed resource and the account exist; rejects an account already manager; maps the foreign key of the managed resource or of the account to a 404.")
   Component(role_svc, "RoleService", "Service", "CRUD for functional roles; unique-code enforcement; refuses deletion while the role is held by an account (foreign key ON DELETE RESTRICT).")
@@ -136,12 +136,13 @@ Rel(superset_svc, account_repos, "Reads account data for RLS")
 Rel(superset_svc, ou_repos, "Reads OU data for RLS")
 
 ' --- Relationships: cross-service (references & membership) ----------------
+Rel(account_svc, user_perm_svc, "Reads the permissions of the caller to allow the search of accounts")
 Rel(group_svc, account_svc, "Checks account exists for attach")
 Rel(manager_svc, ou_svc, "Checks the managed OU exists")
 Rel(manager_svc, group_svc, "Checks the managed group exists")
 Rel(manager_svc, application_svc, "Checks the managed application exists")
 Rel(manager_svc, account_svc, "Checks account exists")
-Rel(global_role_svc, account_repos, "Checks account exists")
+Rel(global_role_svc, account_svc, "Checks account exists")
 Rel(group_svc, ou_svc, "Checks OU exists and whether the creator manages it")
 Rel(ou_svc, role_repos, "Checks role exists")
 Rel(ou_svc, account_svc, "Checks account exists")

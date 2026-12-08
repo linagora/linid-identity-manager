@@ -30,7 +30,7 @@ The LinId database needs the following PostgreSQL roles:
 | `DATABASE_ADMIN_USER` | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
 | `DATABASE_USER`       | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
 | `audit_trigger_role`  | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
-| `linid_runtime_role`  | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions of the Row-Level Security policies        |
+| `linid_runtime_role`  | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions that read what Row-Level Security hides   |
 
 `DATABASE_USER` must not be a superuser, own the tables or have the `BYPASSRLS` attribute, since PostgreSQL then
 ignores the Row-Level Security policies (see [Row-Level Security](../../api/README.md#row-level-security)). It must
@@ -42,6 +42,13 @@ policies hide. The migrations create this role when it does not exist, but do no
 CREATE ROLE linid_runtime_role NOLOGIN;
 GRANT linid_runtime_role TO <DATABASE_USER>;
 ```
+
+The `SECURITY DEFINER` functions that read the accounts run with the rights of `DATABASE_ADMIN_USER`, and some of them,
+such as `search_accounts()`, return the identity of every account. So only `DATABASE_USER` and the `LINID_DATABASE_USER`
+of `sync-api` may connect to the database, besides `DATABASE_ADMIN_USER`: revoke `CONNECT` from `PUBLIC`, as
+[`init_db.sql`](../../docker/init-db/init_db.sql) does. The migrations also revoke `EXECUTE` on `search_accounts()`,
+`account_exists()`, `account_identity()` and `can_search_accounts()` from `PUBLIC`, and grant it on the first three to
+`linid_runtime_role` only.
 
 `audit_trigger_role` can be created in one of two ways:
 
@@ -145,6 +152,7 @@ any table:
 * Created like `sync_api_linid_user` in [`init_db.sql`](../../docker/init-db/init_db.sql), with the `BYPASSRLS`
   attribute: `sync-api` computes the rights of every account, whatever the Row-Level Security policies. The LinId
   migrations do not know the name of this account, so this attribute is set by the deployment
+* Granted `CONNECT` on the LinId database, since `PUBLIC` no longer has it
 * Granted with [`init_sync_api_linid_user.sql`](../../docker/init-db/scripts/init_sync_api_linid_user.sql), once LinId
   backend has created its tables
 * With the `SELECT` grant on each source of the account payloads (`sync-data.job.sources`)

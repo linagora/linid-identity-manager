@@ -269,7 +269,13 @@ not see:
 
 `DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: these
 functions and `parents_of_managed_groups()` revoke `EXECUTE` from `PUBLIC` and grant it to this role only, so that no
-other database account reads through them what the policies hide.
+other database account reads through them what the policies hide. So do `search_accounts(TEXT)`,
+`account_exists(UUID)` and `account_identity(UUID)`, which the API calls to read the identity of the accounts that the
+RLS hides, described [below](#accounts-named-by-administrators-and-managers). The first two answer only when
+`can_search_accounts()` is true, i.e. when the caller names other accounts: the SUPER_ADMIN, the administrators manager,
+an accounts, organizational units, groups or applications administrator, or a manager of an organizational unit, a group
+or an application; no database account runs it directly. `account_identity(UUID)` answers only for an account holding a
+global role or managing a resource.
 
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
@@ -414,9 +420,33 @@ caller can read: the API answers `400 Bad Request`, with the key `error.role.in_
 | Any user                 | Own roles | -             | -      |
 
 `has_global_role()` and `holds_administrator_role()` are `SECURITY DEFINER`: the other policies keep reading every
-global role, whatever the caller can read. An administrators manager grants and revokes the roles of the accounts that
-the accounts policies let them read.
+global role, whatever the caller can read. An administrators manager grants and revokes the roles of any account, even
+one that the accounts policies hide from them (see [below](#accounts-named-by-administrators-and-managers)).
 
-A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
-row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the
-database for lack of privilege: the API answers `403 Forbidden` too, with the same key.
+A row that the caller cannot read answers `404 Not Found`, but for the existence checks and the views below. An update
+or a deletion that a policy forbids matches no row: the API answers `403 Forbidden`, with the key `error.access.denied`.
+A creation that a policy rejects fails in the database for lack of privilege: the API answers `403 Forbidden` too, with
+the same key.
+
+#### Accounts named by administrators and managers
+
+RLS filters rows, not columns. So that the callers for whom `can_search_accounts()` is true can find any account to
+attach it or name it manager, without reading the rest of the account:
+
+- `GET /accounts/search?term=...` calls `search_accounts()`, and returns the `id`, `firstname`, `lastname` and `email`
+  of at most 50 accounts, among all of them, whose first name, last name or email contains the term, case ignored and
+  matched literally (`%` and `_` are not wildcards), sorted by last name, first name, then email. The term holds 2 to
+  100 characters once trimmed, otherwise the API answers `400 Bad Request` with the key
+  `error.account.search.term_length`, and no control character, otherwise with the key
+  `error.account.search.term_control_character`. The roles administrators, the auditors and the users without role get
+  `403 Forbidden`, decided from their permissions (those of `GET /me/permissions`) before any search. There is no
+  pagination: the caller refines the term to find the other accounts.
+- Attaching an account to an organizational unit or a group, naming it manager of an organizational unit, a group or
+  an application, and granting, listing or removing its global roles check that the account exists with
+  `account_exists()` when the RLS hides it from the caller. These callers then reach any account; the others still
+  get `404 Not Found` for an account they cannot read.
+- `global_roles_view` and `managers_view` read the first name, last name and email of the account through
+  `account_identity()`, which returns them only for an account that holds a global role or manages an organizational
+  unit, a group or an application. An applications auditor thus lists the managers of an application with their
+  names. The `created_by` and `updated_by` names of these views still follow the RLS: they are empty for an account
+  the caller cannot read.

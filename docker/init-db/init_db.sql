@@ -53,6 +53,13 @@ ALTER DATABASE lemon OWNER TO lemon_user;
 ALTER DATABASE superset OWNER TO superset_user;
 ALTER DATABASE datalake OWNER TO datalake_user;
 
+-- Only the LinID accounts connect to the linid database, a second barrier
+-- besides the migrations, which already revoke EXECUTE from PUBLIC on the
+-- SECURITY DEFINER functions, such as search_accounts(), that read the
+-- identity of the accounts. The administrator, a superuser, still connects.
+REVOKE CONNECT ON DATABASE linid FROM PUBLIC;
+GRANT CONNECT ON DATABASE linid TO linid_user, sync_api_linid_user;
+
 -- ============================================================================
 -- LinID database configuration
 -- ============================================================================

@@ -243,8 +243,8 @@ updates.
 
 ### Row-level security test accounts
 
-For the Row-Level Security scenarios, the script creates one account per global role and two managers, with a status
-and fixed UUIDs, attached to no organizational unit and to no group:
+For the Row-Level Security scenarios, the script creates one account per global role and three managers, with a
+status and fixed UUIDs, attached to no organizational unit and to no group:
 
 | Account                      | UUID                                   | Global role                                          |
 | ---------------------------- | -------------------------------------- | ---------------------------------------------------- |
@@ -261,10 +261,11 @@ and fixed UUIDs, attached to no organizational unit and to no group:
 | `rls-administrators-manager` | `00000000-0000-4000-8000-00000000c00b` | `ADMINISTRATORS_MANAGER`                             |
 | `rls-ou-manager`             | `00000000-0000-4000-8000-00000000c00c` | None, manager of the organizational unit `Company B` |
 | `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
+| `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
 
-All of them but the applications ones and `rls-administrators-manager` have a LemonLDAP::NG account (see
-[`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the scenarios of `RowLevelSecurityAccounts.feature` and
-`RowLevelSecurityOrganizationalUnits.feature` call the API.
+All of them but `rls-applications-admin`, `rls-applications-auditor` and `rls-administrators-manager` have a
+LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the `RowLevelSecurity*.feature`
+scenarios call the API.
 
 `superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
 `LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
@@ -446,6 +447,7 @@ rls-ou-manager
 rls-groups-admin
 rls-groups-auditor
 rls-group-manager
+rls-application-manager
 rls-roles-admin
 rls-roles-auditor
 superadmin

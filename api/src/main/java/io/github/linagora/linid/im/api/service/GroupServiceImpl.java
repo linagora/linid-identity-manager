@@ -145,7 +145,23 @@ public class GroupServiceImpl implements GroupService {
         ensureReferencesExist(userPrincipal, group);
         ensureParentIsValid(null, group.parentId());
 
-        var entity = groupRepository.save(mapper.toEntity(group, userPrincipal));
+        Group entity;
+
+        // The check above only finds the groups that the caller can read, while the unique constraint covers all of
+        // them; a concurrent request can also take the code, or delete a reference, after the checks.
+        try {
+            entity = groupRepository.saveAndFlush(mapper.toEntity(group, userPrincipal));
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw codeAlreadyExists(group.code());
+            }
+
+            if (hasSqlState(e, FOREIGN_KEY_VIOLATION)) {
+                throw referenceNotFound(e, group);
+            }
+
+            throw e;
+        }
 
         var organizationalUnitId = group.organizationalUnitId();
 

@@ -63,7 +63,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -142,12 +141,12 @@ class GroupServiceImplTest {
         var mapped = Group.builder().code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, record);
 
         var captor = ArgumentCaptor.forClass(Group.class);
-        verify(groupRepository).save(captor.capture());
+        verify(groupRepository).saveAndFlush(captor.capture());
 
         // The mapped entity must be the one persisted, unchanged.
         assertSame(mapped, captor.getValue());
@@ -174,7 +173,7 @@ class GroupServiceImplTest {
         var mapped = Group.builder().id(UUID.randomUUID()).code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(withOrganizationalUnit, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitService.isManagedBy(userPrincipal, organizationalUnitId, userPrincipal.getId()))
             .thenReturn(true);
 
@@ -198,7 +197,7 @@ class GroupServiceImplTest {
         var mapped = Group.builder().id(UUID.randomUUID()).code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(withOrganizationalUnit, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitService.isManagedBy(userPrincipal, organizationalUnitId, userPrincipal.getId()))
             .thenReturn(false);
 
@@ -220,7 +219,7 @@ class GroupServiceImplTest {
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(groupRepository.existsById(parentId)).thenReturn(true);
         when(mapper.toEntity(withReferences, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, withReferences);
 
@@ -238,7 +237,40 @@ class GroupServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.group.code.already_exists", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        verify(groupRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("create should throw 400 when the code is used by a group that the caller cannot read")
+    void testCreate_shouldThrow400WhenUniqueConstraintIsViolated() {
+        var mapped = Group.builder().code("developers").build();
+        when(groupRepository.existsByCode("developers")).thenReturn(false);
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new SQLException("duplicate key value violates unique constraint \"groups_code_key\"", "23505")))
+            .when(groupRepository).saveAndFlush(any());
+
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.group.code.already_exists", exception.getError().key());
+        verify(managerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create should rethrow a data integrity violation that is not a unique violation")
+    void testCreate_shouldRethrowViolationThatIsNotUnique() {
+        var mapped = Group.builder().code("developers").build();
+        var violation = new DataIntegrityViolationException("check",
+            new SQLException("new row violates check constraint", "23514"));
+        when(groupRepository.existsByCode("developers")).thenReturn(false);
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
+        doThrow(violation).when(groupRepository).saveAndFlush(any());
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> service.create(userPrincipal, record));
+
+        assertSame(violation, exception);
     }
 
     @Test
@@ -269,7 +301,7 @@ class GroupServiceImplTest {
             () -> service.create(userPrincipal, withOrganizationalUnit));
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.organizational.unit.not_found", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        verify(groupRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -285,7 +317,32 @@ class GroupServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, withApplication));
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.application.not_found", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        verify(groupRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "groups_parent_id_fkey, error.group.not_found",
+        "groups_oun_id_fkey, error.organizational.unit.not_found",
+        "groups_app_id_fkey, error.application.not_found"
+    })
+    @DisplayName("create should throw the 404 of a reference that a concurrent request deleted after the checks")
+    void testCreate_shouldThrowNotFoundWhenDatabaseRejectsReference(final String constraint, final String errorKey) {
+        var parentId = UUID.randomUUID();
+        var withReferences = new GroupRecord("developers", "Developers", parentId, null, null, UUID.randomUUID(),
+            UUID.randomUUID(), Map.of());
+        when(groupRepository.existsByCode("developers")).thenReturn(false);
+        when(groupRepository.existsById(parentId)).thenReturn(true);
+        var sqlException = new SQLException(
+            "insert or update on table \"groups\" violates foreign key constraint \"" + constraint + "\"", "23503");
+        doThrow(new DataIntegrityViolationException("foreign key",
+            new ConstraintViolationException("could not execute statement", sqlException, constraint)))
+            .when(groupRepository).saveAndFlush(any());
+
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, withReferences));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals(errorKey, exception.getError().key());
     }
 
     @Test

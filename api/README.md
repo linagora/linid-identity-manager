@@ -263,6 +263,7 @@ not see:
 - `managed_organizational_units()`: the organizational units managed by the caller, with their descendants
 - `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
   descendants
+- `managed_applications()`: the applications managed by the caller
 
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
@@ -323,6 +324,45 @@ command:
   removed. `V40__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
   rights of the organizational units, groups and applications.
 
-An account or an organizational unit that the caller cannot read answers `404 Not Found`. An update or a deletion that
-a policy forbids matches no row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a
-policy rejects fails in the database for lack of privilege: the API answers `403 Forbidden` too, with the same key.
+`V41__create_policies_groups.sql` enables RLS on the group tables, with one policy per command:
+
+| Caller                               | Read `groups`                              | Create                     | Update, change members and managers | Delete                     |
+| ------------------------------------ | ------------------------------------------ | -------------------------- | ----------------------------------- | -------------------------- |
+| SUPER_ADMIN, `GROUPS_ADMIN`          | All                                        | All                        | All                                 | All                        |
+| `GROUPS_AUDITOR`                     | All                                        | -                          | -                                   | -                          |
+| Manager of an organizational unit    | Groups of managed units, and their parents | In managed units           | Groups of managed units             | Groups of managed units    |
+| Manager of a group                   | Managed groups, and their parents          | Children of managed groups | Managed groups                      | Children of managed groups |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR` | Groups holding accounts                    | -                          | -                                   | -                          |
+| Manager of an application            | Groups linked to managed applications      | -                          | -                                   | -                          |
+| Any user                             | Groups they belong to                      | -                          | -                                   | -                          |
+
+- A managed group is a group the caller manages, or a group of a managed unit, or one of their descendants. A group
+  manager therefore deletes the children of the groups they manage, but not these groups themselves.
+- A groups administrator has every right on every group, and does not need to name themselves manager, unlike the OU
+  and applications administrators. They create or move a group only in an organizational unit they read, that is a
+  unit already holding a group.
+- A manager reads the parent of each group they manage, through the `SECURITY DEFINER` function
+  `parents_of_managed_groups()`, without changing it: the API checks that the caller reads the parent of the group it
+  updates.
+- Only the SUPER_ADMIN, the groups administrators and the OU managers change the organizational unit or the parent of
+  a group. An OU manager moves a group of a unit they manage, or under a group of such a unit, such as a subgroup
+  without unit, to a unit or under a group they manage, without leaving their scope; a group manager updates the
+  groups they manage but does not move them: the trigger `tg_groups_check_move` rejects the other moves, and the API
+  answers `403 Forbidden`. Deleting a parent group or an organizational unit still sets `parent_id` or `oun_id` of its
+  groups to `NULL`.
+- A manager creates a group in a unit they manage, under a group they manage, or both, and the API answers
+  `403 Forbidden` otherwise: a group manager creates subgroups of the groups they manage, without organizational unit
+  unless they also manage it.
+- The closure functions of the group hierarchy are `SECURITY DEFINER`, so that the paths are computed from every group,
+  whatever the caller can read. `group_closures`, which decides the scope of the managers, is read by every user and
+  written only by these functions: its single policy is a `SELECT` policy.
+- A group only references an organizational unit, a parent and an application that its author can read, whatever the
+  policies allow: the API answers `404 Not Found` otherwise.
+- `group_accounts` is read by the groups and accounts administrators and auditors, by the managers of the group and by
+  the member. The managers of a group, in `managers`, are read by the groups administrators and auditors, by the
+  managers of the group and by the manager themselves. A manager can remove themselves, and the last manager of a group
+  can be removed.
+
+A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
+row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the
+database for lack of privilege: the API answers `403 Forbidden` too, with the same key.

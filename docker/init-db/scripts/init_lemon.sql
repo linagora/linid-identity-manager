@@ -19,6 +19,7 @@ INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rl
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-admin', 'password', 'rls-groups-admin name', 'rls-groups-admin@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-auditor', 'password', 'rls-groups-auditor name', 'rls-groups-auditor@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-group-manager', 'password', 'rls-group-manager name', 'rls-group-manager@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-application-manager', 'password', 'rls-application-manager name', 'rls-application-manager@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-roles-admin', 'password', 'rls-roles-admin name', 'rls-roles-admin@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-roles-auditor', 'password', 'rls-roles-auditor name', 'rls-roles-auditor@example.com', 'user');
 -- Declared SUPER_ADMIN by LINID_SUPER_ADMIN_SUB in the E2E environment.

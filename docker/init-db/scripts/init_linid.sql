@@ -99,7 +99,8 @@ FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'rls-accounts-admin'),
              ('00000000-0000-4000-8000-00000000c00a', 'rls-applications-auditor'),
              ('00000000-0000-4000-8000-00000000c00b', 'rls-administrators-manager'),
              ('00000000-0000-4000-8000-00000000c00c', 'rls-ou-manager'),
-             ('00000000-0000-4000-8000-00000000c00d', 'rls-group-manager'))
+             ('00000000-0000-4000-8000-00000000c00d', 'rls-group-manager'),
+             ('00000000-0000-4000-8000-00000000c00e', 'rls-application-manager'))
          AS seed (act_id, external_id)
 ON CONFLICT (email) DO NOTHING;
 
@@ -1045,7 +1046,7 @@ ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
 -- Managers of the row-level security scenarios: rls-ou-manager manages Company
 -- B, which holds Division B1 and, through it, Dept B1-1 and Team Delta.
 -- rls-group-manager manages IT Department, which holds the groups Developers,
--- Support and Backend Developers.
+-- Support and Backend Developers. rls-application-manager manages Intranet.
 INSERT
 INTO managers (oun_id, act_id, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000c00c',
@@ -1055,5 +1056,11 @@ ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
 INSERT
 INTO managers (grp_id, act_id, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-000000009002', '00000000-0000-4000-8000-00000000c00d',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+INSERT
+INTO managers (app_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000c00e',
         '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
 ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;

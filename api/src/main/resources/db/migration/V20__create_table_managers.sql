@@ -157,6 +157,47 @@ COMMENT ON FUNCTION managed_applications() IS 'Returns the ids of the applicatio
 REVOKE EXECUTE ON FUNCTION managed_applications() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION managed_applications() TO linid_runtime_role;
 
+-- The update scope of the accounts, protection apart, is (SELECT updates_every_account()) OR act_id IN (SELECT
+-- managed_accounts()): written with these two functions in the update policies of the accounts and in accounts_view,
+-- which tells whether an account holds an administrator role only within it. Two functions and not one listing the
+-- accounts in scope: the subquery on updates_every_account() lets PostgreSQL skip the list of every account for the
+-- SUPER_ADMIN and the accounts administrators, which would make each of their updates read every account.
+CREATE OR REPLACE FUNCTION updates_every_account()
+    RETURNS BOOLEAN
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+-- VARIADIC ARRAY: see can_search_accounts().
+SELECT is_super_admin()
+    OR has_global_role(VARIADIC ARRAY ['ACCOUNTS_ADMIN'])
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION updates_every_account() IS 'Returns true when every account is in the update scope of the account calling the API, protection apart: the SUPER_ADMIN and the accounts administrators; false otherwise and when no context is set. The update policies of the accounts keep the accounts holding an administrator role for the SUPER_ADMIN.';
+
+CREATE OR REPLACE FUNCTION managed_accounts()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    ROWS 10
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT act_id
+FROM organizational_unit_accounts
+WHERE oun_id IN (SELECT managed_organizational_units())
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION managed_accounts() IS 'Returns the ids of the accounts attached to the organizational units managed by the account calling the API, with their descendants, which are in their update scope, protection apart; not the members of the groups they manage, which they only read. None when no context is set. An account attached to several of these organizational units is returned once per attachment.';
+
+-- By default, PUBLIC can execute a function: any database account could read through these SECURITY DEFINER functions
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs them.
+REVOKE EXECUTE ON FUNCTION updates_every_account() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION managed_accounts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION updates_every_account() TO linid_runtime_role;
+GRANT EXECUTE ON FUNCTION managed_accounts() TO linid_runtime_role;
+
 -- Row-level security filters rows, not columns: the functions below let the callers who name accounts find any of
 -- them, and let the global roles and managers views show the identity of an account the caller cannot read, without
 -- exposing the rest of the account.

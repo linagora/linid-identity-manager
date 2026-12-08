@@ -30,6 +30,7 @@ import io.github.linagora.linid.im.api.model.common.PeriodDTO;
 import io.github.linagora.linid.im.api.persistence.model.AccountStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -84,6 +85,13 @@ public class AccountViewDTO {
         description = "Names of the organizational units to which the account belongs, "
                 + "represented as a comma-separated list")
     private String organizationalUnits;
+
+    /**
+     * Identifiers of the organizational units to which the account belongs, ordered by organizational unit name.
+     */
+    @Schema(description = "Identifiers of the organizational units to which the account belongs, ordered by "
+            + "organizational unit name; empty when the account belongs to no organizational unit")
+    private List<UUID> organizationalUnitIds;
 
     /**
      * Time range during which the account is considered valid.
@@ -157,6 +165,13 @@ public class AccountViewDTO {
     @Schema(description = "Days before the validity period upper bound; can be negative; null when unbounded",
         example = "30")
     private Integer daysBeforeDeactivation;
+
+    /**
+     * Whether the account holds an administrator role: such an account can only be updated by the SUPER_ADMIN.
+     */
+    @Schema(description = "True when the account is the SUPER_ADMIN or holds ADMINISTRATORS_MANAGER or a *_ADMIN "
+            + "global role; such an account can only be updated by the SUPER_ADMIN", example = "false")
+    private boolean hasAdministratorRole;
 
     /**
      * Identifier of the creator of this record.

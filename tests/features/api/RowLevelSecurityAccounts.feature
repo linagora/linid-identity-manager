@@ -20,6 +20,7 @@ Feature: Test the row-level security of the accounts through the API
   ## 103 Should return <status> when <caller> lists the organizational units of an account
   ## 104 Should return <status> when <caller> lists the groups of an account
   ## 105 Should return <status> when <caller> recomputes the rights of <account>
+  ## 106 Should tell <caller> whether <account> holds an administrator role only when they may update it
 
   ################## Write ##################
   ## 201 Should let <caller> create an account <placement>
@@ -44,6 +45,7 @@ Feature: Test the row-level security of the accounts through the API
 
   ################## Organizational unit manager ##################
   ## 401 Should take the right of rls-ou-manager away once the account is detached from Company B
+  ## 402 Should tell rls-ou-manager whether an account holds an administrator role only on the accounts of Company B
 
   Background:
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
@@ -203,6 +205,31 @@ Feature: Test the row-level security of the accounts through the API
       | rls-group-manager    | user3            | 00000000-0000-4000-8000-00000000a004 | 403    |
       | norole               | norole           | 00000000-0000-4000-8000-00000000a013 | 403    |
       | norole               | user8            | 00000000-0000-4000-8000-00000000a009 | 404    |
+
+  Scenario Outline: 106 - Should tell <caller> whether <account> holds an administrator role only when they may update it
+    # The flag is empty, null, for the callers out of the update scope of the account, such as the auditors
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/<id>' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.hasAdministratorRole}}' is '<flag>'
+    When  I request '{{env.E2E_API_URL}}/accounts?id=<id>' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.content[0].id}}' is '<id>'
+    And   I expect '{{response.body.content[0].hasAdministratorRole}}' is '<flag>'
+
+    Examples:
+      | caller               | account            | id                                   | flag  |
+      | superadmin           | rls-accounts-admin | 00000000-0000-4000-8000-00000000c001 | true  |
+      | rls-accounts-admin   | rls-ou-admin       | 00000000-0000-4000-8000-00000000c003 | true  |
+      | rls-accounts-admin   | user8              | 00000000-0000-4000-8000-00000000a009 | false |
+      | rls-accounts-auditor | rls-ou-admin       | 00000000-0000-4000-8000-00000000c003 |       |
+      | rls-accounts-auditor | user8              | 00000000-0000-4000-8000-00000000a009 |       |
+      | rls-ou-admin         | rls-accounts-admin | 00000000-0000-4000-8000-00000000c001 |       |
+      | rls-ou-auditor       | rls-accounts-admin | 00000000-0000-4000-8000-00000000c001 |       |
+      | rls-groups-admin     | user3              | 00000000-0000-4000-8000-00000000a004 |       |
+      | rls-ou-manager       | user5              | 00000000-0000-4000-8000-00000000a006 | false |
+      | norole               | norole             | 00000000-0000-4000-8000-00000000a013 |       |
+
   ######################################################################
   ################## Write #############################################
   ######################################################################
@@ -958,4 +985,54 @@ Feature: Test the row-level security of the accounts through the API
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+  Scenario: 402 - Should tell rls-ou-manager whether an account holds an administrator role only on the accounts of Company B
+    # superadmin, protected, attached to Company B: in the update scope of rls-ou-manager. user3, out of Company B but
+    # member of a group of Company B: read by rls-ou-manager, out of their update scope.
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.companyBId}}/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "{{ctx.superadminId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
+      """
+      {
+        "code": "rls-402",
+        "name": "RLS 402",
+        "organizationalUnitId": "{{ctx.companyBId}}",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'groupId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}/accounts' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000a004",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["rls-ou-manager"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.superadminId}}' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.hasAdministratorRole}}' is 'true'
+    When  I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a004' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.hasAdministratorRole}}' is ''
+    When  I request '{{env.E2E_API_URL}}/accounts?id=00000000-0000-4000-8000-00000000a004' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.content[0].id}}' is '00000000-0000-4000-8000-00000000a004'
+    And   I expect '{{response.body.content[0].hasAdministratorRole}}' is ''
+
+    Given I set http header 'Authorization' with 'Bearer {{ctx.admin}}'
+    When  I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
+    Then  I expect status code is 204
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.companyBId}}/accounts/{{ctx.superadminId}}' with method 'DELETE'
     Then  I expect status code is 204

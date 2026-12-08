@@ -30,6 +30,7 @@ Feature: Test API Account endpoints
   ################## Find By Id (GET /accounts/{id}) ######
   ## 401 Should return 200 for existing account
   ## 402 Should return 404 for unknown account id
+  ## 403 Should flag the accounts holding an administrator role
 
   ################## Delete (DELETE /accounts/{id}) #######
   ## 501 Should return 204 when deleting existing account
@@ -530,6 +531,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].organizationalUnits}}' is 'Company A'
+    And  I expect '{{response.body.content[0].organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.content[0].organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.content[0].hasAdministratorRole}}' is 'false'
     And  I expect '{{response.body.content[0].extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
@@ -571,6 +575,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.createdBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.organizationalUnits}}' is 'Company A'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
     And  I expect '{{response.body.extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
@@ -583,6 +590,21 @@ Feature: Test API Account endpoints
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
     And  I expect '{{response.body.status}}' is '404'
+
+  Scenario: 403 - Should flag the accounts holding an administrator role
+    # admin holds every global role, superadmin is the SUPER_ADMIN, an auditor holds no administrator role
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'true'
+
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a014' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'true'
+
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000c002' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '0'
 
   ####################################################
   ################## Delete (DELETE /accounts/{id}) ###
@@ -663,6 +685,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.suspensionReason}}' is 'Suspension Reason A'
     And  I expect '{{response.body.suspensionSubreason}}' is 'Suspension Sub-reason A.1'
     And  I expect '{{response.body.suspensionComment}}' is 'Pending review'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -870,6 +895,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.deactivationReason}}' is 'Deactivation Reason A'
     And  I expect '{{response.body.deactivationSubreason}}' is 'Deactivation Sub-reason A.1'
     And  I expect '{{response.body.deactivationComment}}' is 'End of contract'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1001,6 +1029,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.reactivationComment}}' is 'Investigation closed, account cleared'
     And  I expect '{{response.body.status}}' is 'INACTIVE'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1149,6 +1180,9 @@ Feature: Test API Account endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.validityPeriod.start}}' is not empty
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1209,6 +1243,8 @@ Feature: Test API Account endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.activationAt}}' is not empty
     And  I expect '{{response.body.status}}' is 'ACTIVE'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
   Scenario: 702 - Should return 404 when no account status row exists yet
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001/status/activate' with method 'PUT' with body:
@@ -1341,6 +1377,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.email}}' is 'updated801@example.com'
     And  I expect '{{response.body.updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.extraParameters | dump}}' is '{"updated":true}'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     # A payload without extraParameters must preserve the stored value
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:

@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SQL view, and the endpoints to list (`GET /organizational-units/{id}/managers`), add
   (`POST /organizational-units/{id}/managers`) and remove (`DELETE /organizational-units/{id}/managers/{accountId}`) a
   manager. A manager does not need to be attached to the organizational unit, can remove themselves, and the last
-  manager can be removed. Deleting an organizational unit or an account removes its managers. These endpoints are open
-  to every authenticated user.
+  manager can be removed. Deleting an organizational unit or an account removes its managers. The Row-Level Security
+  of the organizational units restricts these endpoints.
 - Added the **managers of an application**: the `application_managers` table with its audit trigger and SQL view, and
   the endpoints to list (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
   (`DELETE /applications/{id}/managers/{accountId}`) a manager. A manager can remove themselves, and the last manager
@@ -80,6 +80,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **answer to an update or a deletion that matches no row**, because a Row-Level Security policy forbids
   it to the caller or a concurrent request changed or deleted the row: the API now answers `403 Forbidden`, with the
   key `error.access.denied`, instead of `500 Internal Server Error`.
+- Changed the **access to the organizational units** to be restricted by Row-Level Security on
+  `organizational_units`, `organizational_unit_status`, `organizational_unit_relations`,
+  `organizational_unit_accounts` and `organizational_unit_managers`: the SUPER_ADMIN manages every organizational
+  unit; the OU administrators create and delete them, change their hierarchy and name their managers, but neither
+  update them, change their status nor attach accounts to them; an OU manager updates the organizational units they
+  manage, with their descendants, changes their status, attaches accounts to them and names their managers; the OU
+  auditors read every organizational unit, the accounts administrators and auditors those holding accounts, the roles
+  administrators and auditors those giving a functional role to an account, the groups administrators and auditors
+  and the group managers those of the groups they can read, and any other user those they belong to. Since only the
+  SUPER_ADMIN and the managers of an organizational unit attach an account to it, an accounts administrator now
+  creates an account only in an organizational unit they manage. In the development, demo and E2E environments,
+  `admin` now also manages the root organizational unit.
 
 ### Removed
 
@@ -113,6 +125,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the **update of an account with an email already used** by an account that the caller cannot read, or taken by
   a concurrent request after the check: the API now answers `400 Bad Request`, with the key
   `error.account.email_already_used`, instead of `500 Internal Server Error`.
+- Fixed the **update of an organizational unit with a name and a type already used** by an organizational unit that
+  the caller cannot read, or taken by a concurrent request after the check: the API now answers `400 Bad Request`,
+  with the key `error.organizational.unit.already_exists`, instead of `500 Internal Server Error`.
 
 ## [0.12.3] - 2026-12-07
 

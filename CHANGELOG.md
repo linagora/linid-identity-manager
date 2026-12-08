@@ -67,6 +67,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **loading of the root organizational unit** to happen at startup instead of on first use: the API now
   refuses to start when the root organizational unit is missing, instead of answering `500 Internal Server Error` when
   an organizational unit is updated or deleted.
+- Changed the **access to the accounts** to be restricted by Row-Level Security on `accounts`, `account_status` and
+  `account_payloads`, according to the global roles of the caller and the organizational units and groups they
+  manage, as described in `api/README.md`. In the development, demo and E2E environments, `admin` now holds every
+  global role, and the E2E environment declares `superadmin` as the SUPER_ADMIN.
+- Changed the **answer to an update or a deletion that matches no row**, because a Row-Level Security policy forbids
+  it to the caller or a concurrent request changed or deleted the row: the API now answers `403 Forbidden`, with the
+  key `error.access.denied`, instead of `500 Internal Server Error`. A creation that a Row-Level Security policy
+  rejects, such as an account created by a caller who may not create accounts, now gets the same answer.
+- Changed the **recomputation of the rights of an account** to require the right to update the account: a caller who
+  cannot read the account now gets `404 Not Found`, the others `403 Forbidden`.
 
 ### Removed
 
@@ -97,6 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stale paths in `organizational_unit_closures`: each statement inserting or deleting relations, or deleting
   organizational units, now first takes a transaction-level advisory lock, so that these changes run one at a time,
   without deadlocking.
+- Fixed the **update of an account with an email already used** by an account that the caller cannot read, or taken by
+  a concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.account.email_already_used`, instead of `500 Internal Server Error`.
 
 ## [0.12.3] - 2026-12-07
 

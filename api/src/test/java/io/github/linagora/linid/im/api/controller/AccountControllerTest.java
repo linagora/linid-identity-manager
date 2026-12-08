@@ -414,7 +414,8 @@ class AccountControllerTest {
     }
 
     @Test
-    @DisplayName("recomputeRights should check that the account exists, then answer 202 with the answer of sync-api")
+    @DisplayName("recomputeRights should check that the caller can change the account, then answer 202 with the answer of "
+        + "sync-api")
     void testRecomputeRights_shouldReturn202WithTheAnswerOfSyncApi() {
         UUID id = UUID.randomUUID();
         var answer = new RecomputeRightsDTO(true);
@@ -425,7 +426,7 @@ class AccountControllerTest {
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(answer, response.getBody());
         var order = inOrder(accountService, syncApiService);
-        order.verify(accountService).existsById(userPrincipal, id);
+        order.verify(accountService).ensureChangeable(userPrincipal, id);
         order.verify(syncApiService).recomputeAccountRights(id);
     }
 
@@ -434,11 +435,25 @@ class AccountControllerTest {
     void testRecomputeRights_shouldPropagateUnknownAccount() {
         UUID id = UUID.randomUUID();
         doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
-            .when(accountService).existsById(userPrincipal, id);
+            .when(accountService).ensureChangeable(userPrincipal, id);
 
         var exception = assertThrows(ApiException.class, () -> accountController.recomputeRights(userPrincipal, id));
 
         assertEquals(404, exception.getStatusCode());
+        verify(syncApiService, never()).recomputeAccountRights(any());
+    }
+
+    @Test
+    @DisplayName("recomputeRights should propagate the 403 of an account the caller cannot change without calling "
+        + "sync-api")
+    void testRecomputeRights_shouldPropagateAccountNotChangeable() {
+        UUID id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(accountService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> accountController.recomputeRights(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
         verify(syncApiService, never()).recomputeAccountRights(any());
     }
 

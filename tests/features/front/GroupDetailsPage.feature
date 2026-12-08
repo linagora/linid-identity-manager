@@ -211,10 +211,7 @@ Feature: Test Group details page
 
     When I click on '[data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
-    # The account list is virtualized: the seeded accounts all fit in the first page of 50, so a
-    # single scroll renders the last options of the menu, the newly created account among them.
     When I click on '[data-cy="field_accountId"]'
-    And  I scroll to 'bottom' into '.q-menu'
     And  I click on '.q-menu .q-item:contains("Lefevre Chloe")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists

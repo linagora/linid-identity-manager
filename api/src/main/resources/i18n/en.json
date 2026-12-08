@@ -1,6 +1,7 @@
 {
   "error.router.unknown.route": "Unknown route: {route}",
   "error.entity.unknown": "Unknown entity: {entity}",
+  "error.access.denied": "You are not allowed to perform this action.",
   "error.attribute.unknown": "Unknown attribute '{attribute}' for entity '{entity}'",
   "error.entity.attributes": "Validation errors occurred for entity: {entity}",
   "error.provider.unknown": "Unknown provider '{provider}' for entity '{entity}'",

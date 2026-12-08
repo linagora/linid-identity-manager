@@ -75,6 +75,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.ArgumentMatchers;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -84,6 +86,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 
 import java.lang.reflect.Field;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -500,6 +503,47 @@ class AccountServiceImplTest {
     }
 
     @Test
+    @DisplayName("ensureChangeable should check that the account exists, then lock it for update")
+    void testEnsureChangeable_shouldLockTheAccountForUpdate() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.of(new Account()));
+
+        assertDoesNotThrow(() -> accountService.ensureChangeable(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        inOrder.verify(accountRepository).findForUpdateById(id);
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 404 without locking when the caller cannot read the account")
+    void testEnsureChangeable_shouldThrow404WhenAccountNotReadable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.account.not_found", exception.getError().key());
+        verify(accountRepository, never()).findForUpdateById(any());
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 403 when the caller can read the account but not change it")
+    void testEnsureChangeable_shouldThrow403WhenAccountNotChangeable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+    }
+
+    @Test
     @DisplayName("Should return account when found by ID")
     void testFindById_shouldReturnAccountWhenFound() {
         UUID id = UUID.randomUUID();
@@ -574,6 +618,52 @@ class AccountServiceImplTest {
 
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.account.email_already_used", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("update should throw 400 when the email is used by an account that the caller cannot read")
+    void testUpdate_shouldThrow400WhenEmailUniqueConstraintIsViolated() {
+        UUID id = UUID.randomUUID();
+        var existing = new Account();
+        existing.setId(id);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
+        var sqlException = new SQLException(
+            "duplicate key value violates unique constraint \"accounts_email_key\"", "23505");
+
+        when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(accountRepository.findAccountByEmail("jane@example.com")).thenReturn(Optional.empty());
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new ConstraintViolationException("could not execute statement", sqlException, "accounts_email_key")))
+            .when(accountRepository).saveAndFlush(existing);
+
+        ApiException exception = assertThrows(ApiException.class,
+            () -> accountService.update(userPrincipal, id, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.email_already_used", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("update should rethrow a data integrity violation that is not a unique violation")
+    void testUpdate_shouldRethrowViolationThatIsNotUnique() {
+        UUID id = UUID.randomUUID();
+        var existing = new Account();
+        existing.setId(id);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
+        var sqlException = new SQLException(
+            "insert or update on table \"accounts\" violates foreign key constraint \"accounts_updated_by_fkey\"",
+            "23503");
+        var violation = new DataIntegrityViolationException("foreign key",
+            new ConstraintViolationException("could not execute statement", sqlException, "accounts_updated_by_fkey"));
+
+        when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(accountRepository.findAccountByEmail("jane@example.com")).thenReturn(Optional.empty());
+        doThrow(violation).when(accountRepository).saveAndFlush(existing);
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> accountService.update(userPrincipal, id, record));
+
+        assertSame(violation, exception);
     }
 
     @Test

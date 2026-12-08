@@ -73,12 +73,16 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
 
 /**
  * Implementation of {@link AccountService}.
@@ -306,6 +310,17 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    public void ensureChangeable(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        existsById(userPrincipal, id);
+
+        if (accountRepository.findForUpdateById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+    }
+
+    @Override
     public AccountDistinctView update(final UserPrincipal userPrincipal,
                                       final UUID accountId,
                                       final AccountUpdateRecord record) {
@@ -320,16 +335,37 @@ public class AccountServiceImpl implements AccountService {
         accountRepository.findAccountByEmail(record.email())
             .filter(other -> !other.getId().equals(accountId))
             .ifPresent(other -> {
-                throw new ApiException(
-                    HttpStatus.BAD_REQUEST.value(),
-                    I18nMessage.of("error.account.email_already_used", Map.of("email", record.email()))
-                );
+                throw emailAlreadyUsed(record.email());
             });
 
         accountMapper.applyUpdate(account, record, userPrincipal.getId());
-        accountRepository.saveAndFlush(account);
+
+        // The check above only finds the accounts that the caller can read, while the unique constraint covers all of
+        // them; a concurrent request can also take the email after the check.
+        try {
+            accountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw emailAlreadyUsed(record.email());
+            }
+
+            throw e;
+        }
 
         return findById(userPrincipal, accountId);
+    }
+
+    /**
+     * Builds the error of an email already used by another account.
+     *
+     * @param email the email already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException emailAlreadyUsed(final String email) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of("error.account.email_already_used", Map.of("email", email))
+        );
     }
 
     @Override

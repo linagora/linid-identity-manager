@@ -11,6 +11,16 @@ INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('us
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('user2', 'password', 'user2 name', 'user2@example.com', 'user');
 -- Has a LinID account without any role, global or functional.
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('norole', 'password', 'norole name', 'norole@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-accounts-admin', 'password', 'rls-accounts-admin name', 'rls-accounts-admin@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-accounts-auditor', 'password', 'rls-accounts-auditor name', 'rls-accounts-auditor@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-ou-admin', 'password', 'rls-ou-admin name', 'rls-ou-admin@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-ou-auditor', 'password', 'rls-ou-auditor name', 'rls-ou-auditor@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-ou-manager', 'password', 'rls-ou-manager name', 'rls-ou-manager@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-admin', 'password', 'rls-groups-admin name', 'rls-groups-admin@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-auditor', 'password', 'rls-groups-auditor name', 'rls-groups-auditor@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-group-manager', 'password', 'rls-group-manager name', 'rls-group-manager@example.com', 'user');
+-- Declared SUPER_ADMIN by LINID_SUPER_ADMIN_SUB in the E2E environment.
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('superadmin', 'password', 'superadmin name', 'superadmin@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('noaccount', 'password', 'noaccount name', 'noaccount@example.com', 'user');
 -- Carries the email of admin on purpose: no LinID account has its subject, so the API must reject its tokens.
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('impostor', 'password', 'impostor name', 'admin@example.com', 'user');

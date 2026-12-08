@@ -105,12 +105,18 @@ COMMENT ON COLUMN organizational_unit_closures.ancestor_id IS 'Ancestor node ID 
 COMMENT ON COLUMN organizational_unit_closures.descendant_id IS 'Descendant node ID in the hierarchy.';
 COMMENT ON COLUMN organizational_unit_closures.depth IS 'Distance between ancestor and descendant (0 = self, 1 = direct relation).';
 
+-- The closure functions run with the rights of their owner (SECURITY DEFINER): the row-level security of the caller
+-- must hide no relation from them, otherwise the paths would be wrong.
+
 -- =========================================================
 -- 1. SELF CLOSURE (depth = 0)
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_self_closures()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     INSERT INTO organizational_unit_closures (ancestor_id, descendant_id, depth)
@@ -131,7 +137,10 @@ EXECUTE FUNCTION organizational_unit_self_closures();
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_insert()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- trg_ou_relation_hierarchy_lock holds the lock of the organizational unit hierarchy: each statement below reads
@@ -179,7 +188,10 @@ EXECUTE FUNCTION organizational_unit_closures_insert();
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_rebuild(organizational_unit_ids UUID[])
-    RETURNS VOID AS
+    RETURNS VOID
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     DELETE FROM organizational_unit_closures
@@ -215,7 +227,10 @@ COMMENT ON FUNCTION organizational_unit_closures_rebuild(UUID[]) IS 'Recomputes 
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_delete()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- Under the same lock as organizational_unit_closures_insert(), also taken by trg_ou_hierarchy_lock when the

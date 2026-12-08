@@ -280,6 +280,33 @@ does not allow is denied, and a table with RLS returns no row when no context is
   the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
 - `account_payloads` has no policy: only `sync-api` reads and writes it.
 
-An account the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
-row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in
-the database: the API answers `500 Internal Server Error`.
+`V42__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
+command:
+
+| Caller                                                   | Read `organizational_units`                       | Create, delete | Update, change the status | Attach accounts | Name managers |
+| -------------------------------------------------------- | ------------------------------------------------- | -------------- | ------------------------- | --------------- | ------------- |
+| SUPER_ADMIN                                              | All                                               | All            | All                       | All             | All           |
+| `ORGANIZATIONAL_UNITS_ADMIN`                             | All                                               | All            | -                         | -               | All           |
+| `ORGANIZATIONAL_UNITS_AUDITOR`                           | All                                               | -              | -                         | -               | -             |
+| Manager of an organizational unit                        | Managed units                                     | -              | Managed units             | Managed units   | Managed units |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR`                     | Units holding accounts                            | -              | -                         | -               | -             |
+| `ROLES_ADMIN`, `ROLES_AUDITOR`                           | Units giving a functional role to an account      | -              | -                         | -               | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`, manager of a group     | Units of the groups they can read                 | -              | -                         | -               | -             |
+| Any user                                                 | Units they belong to                              | -              | -                         | -               | -             |
+
+- A managed unit is a unit the caller manages, or one of its descendants.
+- `organizational_unit_status` is read like the unit. Its initial status is created by the `SECURITY DEFINER` trigger
+  `f_init_organizational_unit_status()`, so that an OU administrator creates a unit with its status.
+- `organizational_unit_relations`, which holds the hierarchy, is read like its child unit and changed only by the
+  SUPER_ADMIN and the OU administrators. The closure functions of the hierarchy are `SECURITY DEFINER`, so that the
+  paths are computed from every relation, whatever the caller can read.
+- `organizational_unit_accounts` is read by the OU, accounts and roles administrators and auditors, by the managers of
+  the unit and by the attached account. The roles administrators and auditors read it so that `roles_view.deletable`
+  counts every account holding a role. Since only the SUPER_ADMIN and the managers of the unit attach an account to
+  it, an accounts administrator creates an account only in a unit they manage.
+- `organizational_unit_managers` is read by the OU administrators and auditors, by the managers of the unit and by the
+  manager themselves. A manager can remove themselves, and the last manager of a unit can be removed.
+
+An account or an organizational unit that the caller cannot read answers `404 Not Found`. An update or a deletion that
+a policy forbids matches no row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a
+policy rejects fails in the database: the API answers `500 Internal Server Error`.

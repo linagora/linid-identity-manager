@@ -20,7 +20,7 @@ Feature: Test the row-level security of the accounts through the API
   ## 105 Should return <status> when <caller> recomputes the rights of an account
 
   ################## Write ##################
-  ## 201 Should let <caller> create an account
+  ## 201 Should let superadmin create an account
   ## 202 Should return <status> when <caller> updates an account of <unit>
   ## 203 Should return <status> when <caller> deletes an account
   ## 204 Should return <status> when <caller> suspends an account of <unit>
@@ -28,6 +28,7 @@ Feature: Test the row-level security of the accounts through the API
   ## 206 Should return <status> when <caller> reactivates an account of <unit>
   ## 207 Should return <status> when <caller> schedules the activation of an account of <unit>
   ## 208 Should return <status> when <caller> activates <account>
+  ## 209 Should return 500 when rls-accounts-admin creates an account in an organizational unit it does not manage
 
   ################## Protected accounts ##################
   ## 301 Should return <status> when <caller> updates a protected account
@@ -187,15 +188,15 @@ Feature: Test the row-level security of the accounts through the API
   ################## Write #############################################
   ######################################################################
 
-  Scenario Outline: 201 - Should let <caller> create an account
-    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+  Scenario: 201 - Should let superadmin create an account
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
-        "externalId": "rls-201-<caller>",
+        "externalId": "rls-201",
         "lastname": "Rls",
         "firstname": "Create",
-        "email": "rls-201-<caller>@example.com",
+        "email": "rls-201@example.com",
         "validityPeriod": {
           "start": "2080-01-01T00:00:00Z",
           "end": null
@@ -207,15 +208,8 @@ Feature: Test the row-level security of the accounts through the API
       """
     Then  I expect status code is 201
     And   I store 'accountId' as '{{response.body.id}}' in context
-
-    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then  I expect status code is 204
-
-    Examples:
-      | caller             |
-      | superadmin         |
-      | rls-accounts-admin |
 
   Scenario Outline: 202 - Should return <status> when <caller> updates an account of <unit>
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -583,6 +577,31 @@ Feature: Test the row-level security of the accounts through the API
       | rls-accounts-admin   | user10  | 00000000-0000-4000-8000-00000000a011 | 200    |
       | rls-accounts-auditor | user6   | 00000000-0000-4000-8000-00000000a007 | 403    |
       | norole               | user6   | 00000000-0000-4000-8000-00000000a007 | 404    |
+
+  Scenario: 209 - Should return 500 when rls-accounts-admin creates an account in an organizational unit it does not manage
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["rls-accounts-admin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "rls-209",
+        "lastname": "Rls",
+        "firstname": "Create",
+        "email": "rls-209@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": null
+        },
+        "organizationalUnit": "{{ctx.companyBId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then  I expect status code is 500
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts?email=rls-209@example.com' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.totalElements}}' is '0'
   ######################################################################
   ################## Protected accounts ################################
   ######################################################################

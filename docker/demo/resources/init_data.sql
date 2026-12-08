@@ -82,6 +82,17 @@ FROM accounts a
 WHERE a.external_id = 'admin'
 ON CONFLICT (act_id, role) DO NOTHING;
 
+-- admin also manages the root organizational unit, and so every organizational unit: no global role lets it update an
+-- organizational unit, change its status or attach accounts to it.
+INSERT INTO organizational_unit_managers (oun_id, act_id, created_by, updated_by)
+SELECT ou.oun_id, a.act_id, a.act_id, a.act_id
+FROM organizational_units ou
+         CROSS JOIN accounts a
+WHERE ou.name = 'root'
+  AND ou.type = 'root'
+  AND a.external_id = 'admin'
+ON CONFLICT (oun_id, act_id) DO NOTHING;
+
 
 -- =============================================================
 -- ORGANIZATIONAL UNIT TREE

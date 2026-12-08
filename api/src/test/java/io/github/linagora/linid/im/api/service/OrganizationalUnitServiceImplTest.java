@@ -89,7 +89,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 
@@ -920,31 +919,6 @@ class OrganizationalUnitServiceImplTest {
         order.verify(rlsInterceptor, times(2)).securize(userPrincipal);
         order.verify(organizationalUnitRepository).existsById(organizationalUnitId);
         order.verify(organizationalUnitManagerRepository).delete(entity);
-        order.verify(organizationalUnitManagerRepository).flush();
-    }
-
-    @Test
-    @DisplayName("should throw a 404 when a concurrent request removed the same manager first")
-    void testRemoveManager_shouldThrowNotFoundWhenManagerRemovedConcurrently() {
-        var organizationalUnitId = UUID.randomUUID();
-        var accountId = UUID.randomUUID();
-        var entity = OrganizationalUnitManager.builder()
-            .id(UUID.randomUUID())
-            .organizationalUnitId(organizationalUnitId)
-            .accountId(accountId)
-            .build();
-
-        when(organizationalUnitRepository.existsById(organizationalUnitId)).thenReturn(true);
-        when(organizationalUnitManagerRepository.findByOrganizationalUnitIdAndAccountId(organizationalUnitId,
-            accountId)).thenReturn(Optional.of(entity));
-        // The lookup finds the manager, but a concurrent request removes it first: the delete matches no row.
-        doThrow(new ObjectOptimisticLockingFailureException(OrganizationalUnitManager.class, entity.getId()))
-            .when(organizationalUnitManagerRepository).flush();
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.removeManager(userPrincipal, organizationalUnitId, accountId));
-        assertEquals(404, exception.getStatusCode());
-        assertEquals("error.organizational.unit.manager.not_found", exception.getError().key());
     }
 
     @Test
@@ -1137,6 +1111,49 @@ class OrganizationalUnitServiceImplTest {
     }
 
     @Test
+    @DisplayName("should throw 400 when the name and type are used by an organizational unit that the caller cannot read")
+    void testUpdate_shouldThrow400WhenUniqueConstraintIsViolated() {
+        var root = OrganizationalUnit.builder().id(UUID.randomUUID()).name("root").type("root").build();
+        var uuid = UUID.randomUUID();
+        var entity = OrganizationalUnit.builder().id(uuid).name("old").type("old").build();
+        var sqlException = new SQLException(
+            "duplicate key value violates unique constraint \"uk_organizational_units_type_name\"", "23505");
+
+        loadRoot(root);
+        when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new ConstraintViolationException("could not execute statement", sqlException,
+                "uk_organizational_units_type_name")))
+            .when(organizationalUnitRepository).saveAndFlush(entity);
+
+        var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of());
+        var exception = assertThrows(ApiException.class, () -> service.update(userPrincipal, uuid, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.organizational.unit.already_exists", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("should rethrow a data integrity violation that is not a unique violation")
+    void testUpdate_shouldRethrowViolationThatIsNotUnique() {
+        var root = OrganizationalUnit.builder().id(UUID.randomUUID()).name("root").type("root").build();
+        var uuid = UUID.randomUUID();
+        var entity = OrganizationalUnit.builder().id(uuid).name("old").type("old").build();
+        var violation = new DataIntegrityViolationException("check",
+            new SQLException("new row violates check constraint", "23514"));
+
+        loadRoot(root);
+        when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
+        doThrow(violation).when(organizationalUnitRepository).saveAndFlush(entity);
+
+        var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of());
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> service.update(userPrincipal, uuid, record));
+
+        assertSame(violation, exception);
+    }
+
+    @Test
     @DisplayName("should update and save organizational unit")
     void testUpdate_shouldUpdateAndSaveEntity() {
         var rootId = UUID.randomUUID();
@@ -1160,7 +1177,7 @@ class OrganizationalUnitServiceImplTest {
 
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
         loadRoot(root);
-        when(organizationalUnitRepository.save(any())).thenReturn(updated);
+        when(organizationalUnitRepository.saveAndFlush(any())).thenReturn(updated);
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of());
 
@@ -1168,7 +1185,7 @@ class OrganizationalUnitServiceImplTest {
 
         assertEquals(updated, result);
 
-        verify(organizationalUnitRepository, times(1)).save(entity);
+        verify(organizationalUnitRepository, times(1)).saveAndFlush(entity);
 
         var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
@@ -1337,7 +1354,7 @@ class OrganizationalUnitServiceImplTest {
             .build();
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
         loadRoot(root);
-        when(organizationalUnitRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(organizationalUnitRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", null);
 
@@ -1403,7 +1420,7 @@ class OrganizationalUnitServiceImplTest {
             .build();
         when(organizationalUnitRepository.findById(uuid)).thenReturn(Optional.of(entity));
         loadRoot(root);
-        when(organizationalUnitRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(organizationalUnitRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var record = new OrganizationalUnitRecord(UUID.randomUUID(), "new", "new", Map.of("team", "platform"));
 

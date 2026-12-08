@@ -72,7 +72,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -487,14 +486,7 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
             .findByOrganizationalUnitIdAndAccountId(organizationalUnitId, accountId)
             .orElseThrow(() -> managerNotFound(accountId));
 
-        // Flush so that a removal by a concurrent request after the lookup above surfaces here rather than at commit
-        // time: the delete then matches no row, which Hibernate reports as an optimistic lock failure.
-        try {
-            organizationalUnitManagerRepository.delete(manager);
-            organizationalUnitManagerRepository.flush();
-        } catch (ObjectOptimisticLockingFailureException e) {
-            throw managerNotFound(accountId);
-        }
+        organizationalUnitManagerRepository.delete(manager);
     }
 
     /**
@@ -611,13 +603,7 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         ));
 
         if (!organizationalUnitRepository.findAll(specifications).isEmpty()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of(
-                    "error.organizational.unit.already_exists",
-                    Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
-                )
-            );
+            throw alreadyExists(organizationalUnit);
         }
 
         var entity = findById(userPrincipal, id);
@@ -629,7 +615,33 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
             entity.setExtraParameters(organizationalUnit.extraParameters());
         }
 
-        return organizationalUnitRepository.save(entity);
+        // The check above only finds the organizational units that the caller can read, while the unique constraint
+        // covers all of them; a concurrent request can also take the name and type after the check.
+        try {
+            return organizationalUnitRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw alreadyExists(organizationalUnit);
+            }
+
+            throw e;
+        }
+    }
+
+    /**
+     * Builds the error of a name and type already used by another organizational unit.
+     *
+     * @param organizationalUnit the organizational unit whose name and type are already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException alreadyExists(final OrganizationalUnitRecord organizationalUnit) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of(
+                "error.organizational.unit.already_exists",
+                Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
+            )
+        );
     }
 
     @Override

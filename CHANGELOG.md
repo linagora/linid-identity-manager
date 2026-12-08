@@ -20,23 +20,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warning naming it at each startup while the variable is set.
 - Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
   (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
-  `DELETE /accounts/{accountId}/global-roles/{role}`), open to every authenticated user.
+  `DELETE /accounts/{accountId}/global-roles/{role}`). The Row-Level Security of the global roles restricts these
+  endpoints.
 - Added the **managers of an organizational unit**, stored in the `managers` table, and the endpoints to list
   (`GET /organizational-units/{id}/managers`), add (`POST /organizational-units/{id}/managers`) and remove
   (`DELETE /organizational-units/{id}/managers/{accountId}`) a manager. A manager does not need to be attached to the
   organizational unit, can remove themselves, and the last manager can be removed. Deleting an organizational unit or an
-  account removes its managers. These endpoints are open to every authenticated user.
+  account removes its managers. The Row-Level Security of the organizational units restricts these endpoints.
 - Added the **managers of an application**, stored in the `managers` table, and the endpoints to list
   (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
   (`DELETE /applications/{id}/managers/{accountId}`) a manager. A manager can remove themselves, and the last manager
-  can be removed. Deleting an application or an account removes its managers. These endpoints are open to every
-  authenticated user.
+  can be removed. Deleting an application or an account removes its managers. The Row-Level Security of the
+  applications restricts these endpoints.
 - Added the **managers of a group**, stored in the `managers` table, and the endpoints to list
   (`GET /groups/{id}/managers`), add (`POST /groups/{id}/managers`) and remove
   (`DELETE /groups/{id}/managers/{accountId}`) a manager. A manager does not need to be a member of the group, can
   remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A manager
   of an organizational unit, or of one of its parent units, who creates a group in this unit (`POST /groups`) becomes a
-  manager of the new group. These endpoints are open to every authenticated user.
+  manager of the new group. The Row-Level Security of the groups restricts these endpoints.
 - Added the **`managers` table**, shared by the managers of the organizational units, groups and applications: each row
   references exactly one managed resource through its own foreign key (`oun_id`, `grp_id` or `app_id`), and the
   database generates `resource_type` and `resource_id` from it. Its changes are audited in the `audit` table, and the
@@ -88,17 +89,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rejects, such as an account created by a caller who may not create accounts, now gets the same answer.
 - Changed the **recomputation of the rights of an account** to require the right to update the account: a caller who
   cannot read the account now gets `404 Not Found`, the others `403 Forbidden`.
+- Changed the **access to the organizational units** to be restricted by Row-Level Security on `organizational_units`,
+  `organizational_unit_status`, `organizational_unit_relations`, `organizational_unit_accounts`,
+  `organizational_unit_closures` and the `managers` of the organizational units, according to the global roles of the
+  caller and the organizational units and groups they manage, as described in `api/README.md`. In the development,
+  demo and E2E environments, `admin` now also manages the root organizational unit.
+- Changed the **access to the groups** to be restricted by Row-Level Security on `groups`, `group_accounts`,
+  `group_closures` and the `managers` of the groups, according to the global roles of the caller and the organizational
+  units and groups they manage, as described in `api/README.md`. A manager also reads the parent of each group they
+  manage, without changing it, so that they can update a group whose parent they do not manage. Only the OU managers
+  move a group, inside their scope: a group manager updates the groups they manage without moving them.
+- Changed the **access to the functional roles** to be restricted by Row-Level Security on `roles`, according to the
+  global roles of the caller and the organizational units they manage, as described in `api/README.md`.
+- Changed the **access to the applications** to be restricted by Row-Level Security on `applications`,
+  `application_rules`, `application_roles`, the `managers` of the applications and `computed_rights`, according to the
+  global roles of the caller and the applications they manage, as described in `api/README.md`. Only the SUPER_ADMIN and
+  the managers of an application now manage its rules and its application roles. In the development and E2E
+  environments, `admin` now also manages the seeded applications. Deploying an application and recomputing its rights
+  now require the right to update it.
+- Changed the **access to the global roles** to be restricted by Row-Level Security on `global_roles`: only the
+  SUPER_ADMIN and the administrators managers grant and revoke them, and any other user reads only their own.
+- Changed the **creation of an account** (`POST /accounts`): the `organizationalUnit` and `roleId` fields are now
+  optional. The account is attached to the organizational unit, with the functional role, only when an organizational
+  unit is given; a functional role without organizational unit answers `400 Bad Request`, with the key
+  `error.account.creation.role_without_organizational_unit`.
 
 ### Removed
 
 #### Backend
 
 - Removed the `Administrator` application role of the `LINID` application, replaced by the global roles.
+- Removed the **application of a group**: the `app_id` column of `groups`, the `applicationId` and `applicationName`
+  fields of the groups and of the groups of an account in the API, and the reading of the groups linked to their
+  applications by the managers of these applications.
+
+#### Frontend
+
+- Removed the application of a group from the group pages: the selector of the creation and edit forms, the column of
+  the groups list and the card of the details page.
+- Removed the organizational unit and functional role selectors from the account creation page: the account is
+  attached to an organizational unit afterwards.
 
 ### Fixed
 
 #### Security
 
+- Restricted the **`SECURITY DEFINER` functions of the Row-Level Security policies** (`has_global_role()`,
+  `holds_administrator_role()`, `managed_organizational_units()`, `managed_groups()`, `parents_of_managed_groups()`,
+  `managed_applications()` and `applications_with_accounts()`) to the new `linid_runtime_role` role, created by the
+  migrations when it does not exist, so that no other database account reads through them what the policies hide. The
+  API database account (`DATABASE_USER`) must be granted this role; the development, demo and E2E environments grant it
+  to `linid_user`. The existing migrations were changed: existing development and E2E databases must be recreated.
 - Resolved the authenticated account from the **`sub` claim** of the access token, matched against
   `accounts.external_id`, instead of the `email` claim, which could be changed to impersonate another account. The
   `sub` claim issued by the OIDC provider must equal the `external_id` of the account, otherwise its requests get
@@ -121,6 +162,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the **update of an account with an email already used** by an account that the caller cannot read, or taken by
   a concurrent request after the check: the API now answers `400 Bad Request`, with the key
   `error.account.email_already_used`, instead of `500 Internal Server Error`.
+- Fixed the **creation and update of an organizational unit with a name and a type already used** by an
+  organizational unit that the caller cannot read, or taken by a concurrent request after the check: the API now
+  answers `400 Bad Request`, with the key `error.organizational.unit.already_exists`, instead of
+  `500 Internal Server Error`.
+- Fixed the **creation of a group with a code already used** by a group that the caller cannot read, or taken by a
+  concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.group.code.already_exists`, instead of `500 Internal Server Error`.
+- Fixed the **creation and update of an application with a code already used** by an application that the caller
+  cannot read, or taken by a concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.application.code.already_exists`, instead of `500 Internal Server Error`.
 
 ## [0.12.3] - 2026-12-07
 

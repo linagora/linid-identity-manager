@@ -237,9 +237,9 @@ The `admin` account intentionally does not receive an initial status entry. This
 
 `admin`, the account of most E2E scenarios, holds every global role, so that the Row-Level Security policies let it
 call every endpoint. It also manages the root organizational unit, and so every organizational unit, since no global
-role lets it update an organizational unit, change its status or attach accounts to it. It is not the SUPER_ADMIN, so
-its calls go through the policies, and its `*_ADMIN` roles make it a protected account, which only the SUPER_ADMIN
-updates.
+role lets it update an organizational unit, change its status or attach accounts to it, and the seeded applications,
+since no global role lets it manage the rules and the roles of an application. It is not the SUPER_ADMIN, so its calls
+go through the policies, and its `*_ADMIN` roles make it a protected account, which only the SUPER_ADMIN updates.
 
 ### Row-level security test accounts
 
@@ -263,9 +263,8 @@ status and fixed UUIDs, attached to no organizational unit and to no group:
 | `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
 | `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
 
-All of them but `rls-applications-admin`, `rls-applications-auditor` and `rls-administrators-manager` have a
-LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the `RowLevelSecurity*.feature`
-scenarios call the API.
+All of them but `rls-administrators-manager` have a LemonLDAP::NG account (see
+[`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the `RowLevelSecurity*.feature` scenarios call the API.
 
 `superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
 `LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
@@ -450,6 +449,8 @@ rls-group-manager
 rls-application-manager
 rls-roles-admin
 rls-roles-auditor
+rls-applications-admin
+rls-applications-auditor
 superadmin
 noaccount
 impostor

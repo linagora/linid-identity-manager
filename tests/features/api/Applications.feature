@@ -465,6 +465,13 @@ Feature: Test API Application endpoints
       """
     Then I expect status code is 201
     And  I store 'app601Id' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app601Id}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000a001"
+      }
+      """
+    Then I expect status code is 201
 
     # Create a rule
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.app601Id}}/rules' with method 'POST' with body:
@@ -499,6 +506,13 @@ Feature: Test API Application endpoints
       """
     Then I expect status code is 201
     And  I store 'app602Id' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app602Id}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000a001"
+      }
+      """
+    Then I expect status code is 201
 
     # Create a rule
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.app602Id}}/rules' with method 'POST' with body:
@@ -546,6 +560,13 @@ Feature: Test API Application endpoints
       """
     Then I expect status code is 201
     And  I store 'app701Id' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app701Id}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000a001"
+      }
+      """
+    Then I expect status code is 201
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.app701Id}}/rules' with method 'POST' with body:
       """

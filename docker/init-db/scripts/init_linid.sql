@@ -1064,3 +1064,17 @@ INTO managers (app_id, act_id, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000c00e',
         '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
 ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+-- admin also manages the seeded applications: no global role lets it manage the
+-- rules and the roles of an application.
+INSERT
+INTO managers (app_id, act_id, created_by, updated_by)
+SELECT app.app_id,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM applications app
+WHERE app.app_id IN ('00000000-0000-4000-8000-00000000e001',
+                     '00000000-0000-4000-8000-00000000e002',
+                     '00000000-0000-4000-8000-00000000e003')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;

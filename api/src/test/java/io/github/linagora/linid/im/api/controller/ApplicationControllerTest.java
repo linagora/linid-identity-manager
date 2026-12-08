@@ -53,6 +53,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -198,7 +200,9 @@ class ApplicationControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(opaApplicationDeployerService).deploy(userPrincipal, id, false);
+        var order = inOrder(applicationService, opaApplicationDeployerService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(opaApplicationDeployerService).deploy(userPrincipal, id, false);
     }
 
     @Test
@@ -213,12 +217,29 @@ class ApplicationControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(opaApplicationDeployerService).deploy(userPrincipal, id, true);
+        var order = inOrder(applicationService, opaApplicationDeployerService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(opaApplicationDeployerService).deploy(userPrincipal, id, true);
+    }
+
+    @ParameterizedTest(name = "force={0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("deploy should propagate the 403 of an application the caller cannot change without deploying it, "
+        + "even when it is already deployed")
+    void testDeploy_shouldPropagateApplicationNotChangeable(final boolean force) {
+        var id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> controller.deploy(userPrincipal, id, force));
+
+        assertEquals(403, exception.getStatusCode());
+        verifyNoInteractions(opaApplicationDeployerService);
     }
 
     @Test
-    @DisplayName("recomputeRights should check that the application is deployed, then answer 202 with the answer of "
-        + "sync-api")
+    @DisplayName("recomputeRights should check that the caller can change the application and that it is deployed, then "
+        + "answer 202 with the answer of sync-api")
     void testRecomputeRights_shouldReturn202WithTheAnswerOfSyncApi() {
         var id = UUID.randomUUID();
         var answer = new RecomputeRightsDTO(true);
@@ -230,18 +251,37 @@ class ApplicationControllerTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(answer, response.getBody());
+        var order = inOrder(applicationService, syncApiService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(applicationService).findViewById(userPrincipal, id);
+        order.verify(syncApiService).recomputeApplicationRights(id);
     }
 
     @Test
     @DisplayName("recomputeRights should propagate the 404 of an unknown application without calling sync-api")
     void testRecomputeRights_shouldPropagateUnknownApplication() {
         var id = UUID.randomUUID();
-        when(applicationService.findViewById(userPrincipal, id))
-            .thenThrow(new ApiException(404, I18nMessage.of("error.application.not_found")));
+        doThrow(new ApiException(404, I18nMessage.of("error.application.not_found")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
 
         var exception = assertThrows(ApiException.class, () -> controller.recomputeRights(userPrincipal, id));
 
         assertEquals(404, exception.getStatusCode());
+        verifyNoInteractions(syncApiService);
+    }
+
+    @Test
+    @DisplayName("recomputeRights should propagate the 403 of an application the caller cannot change without calling "
+        + "sync-api")
+    void testRecomputeRights_shouldPropagateApplicationNotChangeable() {
+        var id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> controller.recomputeRights(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        verify(applicationService, never()).findViewById(any(), any());
         verifyNoInteractions(syncApiService);
     }
 

@@ -15,9 +15,11 @@ CREATE POLICY managers_select ON managers
         OR (grp_id IS NOT NULL
             AND ((SELECT has_global_role('GROUPS_ADMIN', 'GROUPS_AUDITOR'))
                 OR grp_id IN (SELECT managed_groups())))
-        OR app_id IS NOT NULL);
+        OR (app_id IS NOT NULL
+            AND ((SELECT has_global_role('APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR'))
+                OR app_id IN (SELECT managed_applications()))));
 
-COMMENT ON POLICY managers_select ON managers IS 'The SUPER_ADMIN reads every manager and any user their own rows; the OU administrators and auditors read the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators and auditors read the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants. The managers of the applications are not restricted.';
+COMMENT ON POLICY managers_select ON managers IS 'The SUPER_ADMIN reads every manager and any user their own rows; the OU administrators and auditors read the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators and auditors read the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants; the applications administrators and auditors read the managers of every application, a manager those of the applications they manage.';
 
 CREATE POLICY managers_insert ON managers
     FOR INSERT
@@ -28,18 +30,20 @@ CREATE POLICY managers_insert ON managers
         OR (grp_id IS NOT NULL
             AND ((SELECT has_global_role('GROUPS_ADMIN'))
                 OR grp_id IN (SELECT managed_groups())))
-        OR app_id IS NOT NULL);
+        OR (app_id IS NOT NULL
+            AND ((SELECT has_global_role('APPLICATIONS_ADMIN'))
+                OR app_id IN (SELECT managed_applications()))));
 
-COMMENT ON POLICY managers_insert ON managers IS 'The SUPER_ADMIN names every manager; the OU administrators name the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators name the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants. The managers of the applications are not restricted.';
+COMMENT ON POLICY managers_insert ON managers IS 'The SUPER_ADMIN names every manager; the OU administrators name the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators name the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants; the applications administrators name the managers of every application, a manager those of the applications they manage.';
 
 CREATE POLICY managers_update ON managers
     FOR UPDATE
     USING ((SELECT is_super_admin())
         OR (oun_id IS NOT NULL AND (SELECT has_global_role('ORGANIZATIONAL_UNITS_ADMIN')))
         OR (grp_id IS NOT NULL AND (SELECT has_global_role('GROUPS_ADMIN')))
-        OR app_id IS NOT NULL);
+        OR (app_id IS NOT NULL AND (SELECT has_global_role('APPLICATIONS_ADMIN'))));
 
-COMMENT ON POLICY managers_update ON managers IS 'Only the SUPER_ADMIN, the OU administrators for the organizational units and the groups administrators for the groups change a manager. The managers of the applications are not restricted.';
+COMMENT ON POLICY managers_update ON managers IS 'Only the SUPER_ADMIN, the OU administrators for the organizational units, the groups administrators for the groups and the applications administrators for the applications change a manager.';
 
 CREATE POLICY managers_delete ON managers
     FOR DELETE
@@ -50,6 +54,8 @@ CREATE POLICY managers_delete ON managers
         OR (grp_id IS NOT NULL
             AND ((SELECT has_global_role('GROUPS_ADMIN'))
                 OR grp_id IN (SELECT managed_groups())))
-        OR app_id IS NOT NULL);
+        OR (app_id IS NOT NULL
+            AND ((SELECT has_global_role('APPLICATIONS_ADMIN'))
+                OR app_id IN (SELECT managed_applications()))));
 
-COMMENT ON POLICY managers_delete ON managers IS 'The SUPER_ADMIN removes every manager; the OU administrators remove the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators remove the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants; themselves and the last manager included. The managers of the applications are not restricted.';
+COMMENT ON POLICY managers_delete ON managers IS 'The SUPER_ADMIN removes every manager; the OU administrators remove the managers of every organizational unit, an OU manager those of the organizational units they manage, with their descendants; the groups administrators remove the managers of every group, a manager those of the groups they manage, directly or through an organizational unit, with their descendants; the applications administrators remove the managers of every application, a manager those of the applications they manage; themselves and the last manager included.';

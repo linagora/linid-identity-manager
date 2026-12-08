@@ -39,7 +39,7 @@ Feature: Test API Application Rule endpoints
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
       """
-      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      grant_type=password&username=superadmin&password=password&scope=openid email profile roles
       """
     Then  I expect status code is 200
     And   I store 'accessToken' as '{{response.body.access_token}}' in context
@@ -288,7 +288,7 @@ Feature: Test API Application Rule endpoints
     And  I expect '{{response.body.content[1].priority}}' is '2'
     And  I expect '{{response.body.content[2].code}}' is 'RULE_3'
     And  I expect '{{response.body.content[2].priority}}' is '3'
-    And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.content[0].createdBy}}' is 'superadmin_fn superadmin_ln'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -329,7 +329,7 @@ Feature: Test API Application Rule endpoints
     And  I expect '{{response.body.code}}' is 'RULE_1'
     And  I expect '{{response.body.priority}}' is '1'
     And  I expect '{{response.body.disabled}}' is 'true'
-    And  I expect '{{response.body.createdBy}}' is 'admin_fn admin_ln'
+    And  I expect '{{response.body.createdBy}}' is 'superadmin_fn superadmin_ln'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204

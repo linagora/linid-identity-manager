@@ -264,6 +264,8 @@ not see:
 - `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
   descendants
 - `managed_applications()`: the applications managed by the caller
+- `applications_with_accounts()`: the applications on which an account has computed rights, without exposing these
+  rights
 
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
@@ -374,6 +376,30 @@ command:
 
 The foreign key of `organizational_unit_accounts` still refuses to delete a role held by an account, whatever the
 caller can read: the API answers `400 Bad Request`, with the key `error.role.in_use`.
+
+`V43__create_policies_applications.sql` enables RLS on the application tables, with one policy per command:
+
+| Caller                               | Read `applications`                                  | Create, delete | Update               | Rules, application roles | Managers             |
+| ------------------------------------ | ---------------------------------------------------- | -------------- | -------------------- | ------------------------ | -------------------- |
+| SUPER_ADMIN                          | All                                                  | All            | All                  | All                      | All                  |
+| `APPLICATIONS_ADMIN`                 | All                                                  | All            | All                  | Read                     | All                  |
+| `APPLICATIONS_AUDITOR`               | All                                                  | -              | -                    | Read                     | Read                 |
+| Manager of an application            | Managed applications                                 | -              | Managed applications | Managed applications     | Managed applications |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR` | Applications on which an account has computed rights | -              | -                    | -                        | -                    |
+| Any user                             | Applications on which they have computed rights      | -              | -                    | -                        | Own rows             |
+
+- Only the SUPER_ADMIN and the managers of an application manage its rules and its application roles: the
+  applications administrator creates, updates and deletes the applications and names their managers, but only reads
+  their rules and roles. They can name themselves manager of an application to manage its rules and roles.
+- `computed_rights` is written only by `sync-api`, which has the `BYPASSRLS` attribute. Each user reads only their own
+  computed rights, the SUPER_ADMIN all of them, whatever the other global roles. No endpoint returns the computed rights
+  themselves: this policy limits the direct reads of the database user.
+- Deleting an application still deletes its rules, application roles, managers and computed rights. The OPA deployment
+  scheduler reads the pending applications in a system context.
+- Deploying an application (`POST /applications/{id}/deploy`) and recomputing its rights
+  (`POST /applications/{id}/recompute-rights`) require the right to update it: the API locks the application for
+  update before publishing its policy on OPA or calling `sync-api`, and answers `403 Forbidden` to a caller who can
+  only read it.
 
 A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
 row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the

@@ -60,3 +60,23 @@ COMMENT ON INDEX idx_computed_rights_app_id IS 'Index on application identifier 
 
 COMMENT ON TRIGGER tg_computed_rights_set_update_date ON computed_rights IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_computed_rights_audit ON computed_rights IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on computed_rights to record the change, with the related account and application (without its script, claims template and configuration), in the audit table.';
+
+-- An accounts administrator reads the applications linked to accounts without reading the computed rights themselves.
+-- ROWS 10: without it, PostgreSQL estimates 1000 rows, and the policies that call this function make every list query
+-- look costly enough to be JIT-compiled, which takes far longer than the query itself.
+CREATE OR REPLACE FUNCTION applications_with_accounts()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    ROWS 10
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT a.app_id
+FROM applications a
+WHERE EXISTS (SELECT 1
+              FROM computed_rights c
+              WHERE c.app_id = a.app_id)
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION applications_with_accounts() IS 'Returns the ids of the applications on which at least one account has computed rights, without exposing the computed_rights rows. Used by the row-level security policies.';

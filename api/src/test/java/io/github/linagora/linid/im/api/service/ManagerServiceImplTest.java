@@ -200,7 +200,7 @@ class ManagerServiceImplTest {
         var inOrder = inOrder(rlsInterceptor, domainService(type), accountService, managerRepository);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         verifyResourceChecked(inOrder::verify, type);
-        inOrder.verify(accountService).existsById(userPrincipal, accountId);
+        inOrder.verify(accountService).existsAsReference(userPrincipal, accountId);
         inOrder.verify(managerRepository).existsByResourceTypeAndResourceIdAndAccountId(type, resourceId, accountId);
         inOrder.verify(managerRepository).saveAndFlush(manager);
     }
@@ -217,7 +217,7 @@ class ManagerServiceImplTest {
 
         assertEquals(404, exception.getStatusCode());
         assertEquals(resourceNotFoundKey(type), exception.getError().key());
-        verify(accountService, never()).existsById(any(), any());
+        verify(accountService, never()).existsAsReference(any(), any());
         verify(managerRepository, never()).saveAndFlush(any());
     }
 
@@ -226,7 +226,7 @@ class ManagerServiceImplTest {
     @DisplayName("add should throw a 404 when the account does not exist")
     void testAdd_shouldThrowWhenAccountAbsent(final ManagedResourceTypeEnum type) {
         doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
-            .when(accountService).existsById(userPrincipal, accountId);
+            .when(accountService).existsAsReference(userPrincipal, accountId);
         var managerRecord = new ManagerRecord(accountId);
 
         var exception = assertThrows(ApiException.class,

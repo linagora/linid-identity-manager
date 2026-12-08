@@ -9,6 +9,8 @@
   "error.router.unknown.language": "Unknown language: {language}",
   "error.account.email_already_used": "Email address already used by another account: {email}",
   "error.account.not_found": "Account not found: {id}",
+  "error.account.search.term_length": "The search term must hold from {min} to {max} characters, spaces around it excluded.",
+  "error.account.search.term_control_character": "The search term must not hold control characters.",
   "error.account.status.not_found": "Account status not found for account: {id}",
   "error.account.status.activation.already_activated": "Account {id} is already activated.",
   "error.account.status.activation.validity_required": "Account {id} cannot be activated: no validity period start date is defined.",

@@ -338,7 +338,7 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         rlsInterceptor.securize(userPrincipal);
 
         existsById(userPrincipal, organizationalUnitId);
-        accountService.existsById(userPrincipal, record.accountId());
+        accountService.existsAsReference(userPrincipal, record.accountId());
         assertRoleExists(record.roleId());
 
         if (organizationalUnitAccountRepository.existsByOrganizationalUnitIdAndAccountId(

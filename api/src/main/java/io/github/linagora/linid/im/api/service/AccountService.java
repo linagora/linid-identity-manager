@@ -40,10 +40,12 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -119,12 +121,39 @@ public interface AccountService {
     AccountDistinctView findById(UserPrincipal userPrincipal, UUID id);
 
     /**
+     * Searches, among all the accounts, at most 50 whose first name, last name or email contains the term, case
+     * ignored, sorted by last name, first name, then email. Row-level security does not limit the search: the
+     * accounts found expose their identity only.
+     *
+     * @param userPrincipal the authenticated user
+     * @param term          the text to find, trimmed before the search
+     * @return the identity of the accounts found
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 400} when the trimmed term
+     *     holds fewer than 2 or more than 100 characters or a control character, and {@code 403} when the caller is
+     *     neither the SUPER_ADMIN, the administrators manager, an accounts, organizational units, groups or
+     *     applications administrator nor a manager
+     */
+    List<AccountSearchResultProjection> search(UserPrincipal userPrincipal, String term);
+
+    /**
      * Checks whether an account exists for the given identifier.
      *
      * @param userPrincipal the authenticated user
      * @param id            the account UUID
      */
     void existsById(UserPrincipal userPrincipal, UUID id);
+
+    /**
+     * Checks that an account exists before it is attached, named manager, or its global roles granted, listed or
+     * revoked: the account must be one the caller reads or, when the caller may search accounts, any account.
+     * Unlike {@link #existsById}, it finds an account hidden by RLS for such a caller, without giving access to it.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the account UUID
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 404} when the account
+     *     does not exist, or when the caller neither reads it nor may search accounts
+     */
+    void existsAsReference(UserPrincipal userPrincipal, UUID id);
 
     /**
      * Checks that the caller can change the account, before an operation that the database cannot refuse itself, such

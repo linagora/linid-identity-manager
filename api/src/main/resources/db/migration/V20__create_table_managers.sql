@@ -156,3 +156,102 @@ COMMENT ON FUNCTION managed_applications() IS 'Returns the ids of the applicatio
 -- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
 REVOKE EXECUTE ON FUNCTION managed_applications() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION managed_applications() TO linid_runtime_role;
+
+-- Row-level security filters rows, not columns: the functions below let the callers who name accounts find any of
+-- them, and let the global roles and managers views show the identity of an account the caller cannot read, without
+-- exposing the rest of the account.
+CREATE OR REPLACE FUNCTION can_search_accounts()
+    RETURNS BOOLEAN
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+-- VARIADIC ARRAY: the call matches only the variadic signature, so that no function with five text arguments
+-- created in public can stand in for has_global_role() and run with the rights of the owner.
+SELECT is_super_admin()
+    OR has_global_role(VARIADIC ARRAY ['ADMINISTRATORS_MANAGER', 'ACCOUNTS_ADMIN', 'ORGANIZATIONAL_UNITS_ADMIN',
+                                       'GROUPS_ADMIN', 'APPLICATIONS_ADMIN'])
+    OR EXISTS (SELECT 1
+               FROM managers
+               WHERE act_id = current_account_id())
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION can_search_accounts() IS 'Returns true when the account calling the API names other accounts, and so may find any of them: the SUPER_ADMIN, the administrators manager, the accounts, organizational units, groups and applications administrators, and the managers of an organizational unit, a group or an application; false for the roles administrators, the auditors, the other accounts and when no context is set.';
+
+CREATE OR REPLACE FUNCTION search_accounts(term TEXT)
+    RETURNS TABLE
+            (
+                act_id    UUID,
+                firstname VARCHAR,
+                lastname  VARCHAR,
+                email     VARCHAR
+            )
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT a.act_id, a.firstname, a.lastname, a.email
+FROM accounts a
+WHERE (SELECT can_search_accounts())
+  -- ::TEXT: the call matches pg_catalog.lower(text) exactly, so that no lower(varchar) created in public can stand in
+  -- for it and run with the rights of the owner.
+  AND (position(lower(term) IN lower(a.firstname::TEXT)) > 0
+    OR position(lower(term) IN lower(a.lastname::TEXT)) > 0
+    OR position(lower(term) IN lower(a.email::TEXT)) > 0)
+ORDER BY a.lastname, a.firstname, a.email
+LIMIT 50
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION search_accounts(TEXT) IS 'Returns the id, first name, last name and email of at most 50 accounts, among all of them, whose first name, last name or email contains the term, case ignored, sorted by last name, first name, then email; no row when can_search_accounts() is false. The term is matched literally: % and _ are not wildcards.';
+
+CREATE OR REPLACE FUNCTION account_exists(target UUID)
+    RETURNS BOOLEAN
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT can_search_accounts()
+    AND EXISTS (SELECT 1
+                FROM accounts
+                WHERE act_id = target)
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION account_exists(UUID) IS 'Returns true when the account exists and can_search_accounts() is true, whether or not row-level security lets the caller read it: an account found by search_accounts() can then be attached or named manager. False otherwise.';
+
+CREATE OR REPLACE FUNCTION account_identity(target UUID)
+    RETURNS TABLE
+            (
+                firstname VARCHAR,
+                lastname  VARCHAR,
+                email     VARCHAR
+            )
+    -- At most one row: lets the planner of the views size the per-row call correctly.
+    ROWS 1
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT a.firstname, a.lastname, a.email
+FROM accounts a
+WHERE a.act_id = target
+  AND (EXISTS (SELECT 1 FROM global_roles WHERE act_id = target)
+    OR EXISTS (SELECT 1 FROM managers WHERE act_id = target))
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION account_identity(UUID) IS 'Returns the first name, last name and email of the account when it holds a global role or manages an organizational unit, a group or an application, whether or not row-level security lets the caller read it; no row for any other account. Used by the global roles and managers views.';
+
+-- By default, PUBLIC can execute a function: any role connected to the database could set linid.is_super_admin and
+-- read the identity of every account through these SECURITY DEFINER functions. Only the API database user, a member of
+-- linid_runtime_role, calls them, directly or through global_roles_view and managers_view; can_search_accounts() is
+-- called by the others only.
+REVOKE EXECUTE ON FUNCTION can_search_accounts() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION search_accounts(TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION account_exists(UUID) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION account_identity(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION search_accounts(TEXT) TO linid_runtime_role;
+GRANT EXECUTE ON FUNCTION account_exists(UUID) TO linid_runtime_role;
+GRANT EXECUTE ON FUNCTION account_identity(UUID) TO linid_runtime_role;

@@ -227,7 +227,7 @@ public class GroupServiceImpl implements GroupService {
         rlsInterceptor.securize(userPrincipal);
 
         existsById(userPrincipal, groupId);
-        accountService.existsById(userPrincipal, record.accountId());
+        accountService.existsAsReference(userPrincipal, record.accountId());
 
         if (groupAccountRepository.existsByGroupIdAndAccountId(groupId, record.accountId())) {
             throw new ApiException(

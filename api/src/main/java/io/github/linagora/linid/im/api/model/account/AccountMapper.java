@@ -30,6 +30,7 @@ import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountView;
 import java.util.UUID;
 import org.mapstruct.CollectionMappingStrategy;
@@ -121,4 +122,12 @@ public interface AccountMapper {
      * @return the corresponding account view DTO.
      */
     AccountViewDTO toDTO(AccountDistinctView accountView);
+
+    /**
+     * Converts an account found by a search to an {@link AccountSearchResultDTO}.
+     *
+     * @param result the account found by the search
+     * @return the corresponding DTO, holding the identity of the account only
+     */
+    AccountSearchResultDTO toDTO(AccountSearchResultProjection result);
 }

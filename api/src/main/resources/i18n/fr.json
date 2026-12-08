@@ -9,6 +9,8 @@
   "error.router.unknown.language": "Langue inconnue: {language}",
   "error.account.email_already_used": "Adresse e-mail déjà utilisée par un autre compte : {email}",
   "error.account.not_found": "Compte introuvable: {id}",
+  "error.account.search.term_length": "Le terme de recherche doit contenir de {min} à {max} caractères, sans compter les espaces autour.",
+  "error.account.search.term_control_character": "Le terme de recherche ne doit pas contenir de caractères de contrôle.",
   "error.account.status.not_found": "Statut de compte introuvable pour le compte : {id}",
   "error.account.status.activation.already_activated": "Le compte {id} est déjà activé.",
   "error.account.status.activation.validity_required": "Le compte {id} ne peut pas être activé : aucune date de début de validité n'est définie.",

@@ -37,6 +37,7 @@ import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Account;
@@ -45,6 +46,7 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
@@ -70,6 +72,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -92,6 +98,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -146,6 +153,8 @@ class AccountServiceImplTest {
 
     @Mock
     private RlsInterceptor rlsInterceptor;
+    @Mock
+    private UserPermissionService userPermissionService;
 
     @InjectMocks
     private AccountServiceImpl accountService;
@@ -535,10 +544,11 @@ class AccountServiceImplTest {
         var inOrder = inOrder(rlsInterceptor, accountRepository);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         inOrder.verify(accountRepository).existsById(id);
+        verify(accountRepository, never()).accountExists(any());
     }
 
     @Test
-    @DisplayName("Should throw 404 when the account does not exist")
+    @DisplayName("Should throw 404 when the account does not exist or the caller cannot read it")
     void testExistsById_shouldThrow404WhenAccountDoesNotExist() {
         UUID id = UUID.randomUUID();
         when(accountRepository.existsById(id)).thenReturn(false);
@@ -548,6 +558,182 @@ class AccountServiceImplTest {
 
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.account.not_found", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("existsAsReference should not throw, without the search check, when the caller reads the account")
+    void testExistsAsReference_shouldNotThrowWhenTheCallerReadsTheAccount() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+
+        assertDoesNotThrow(() -> accountService.existsAsReference(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        verify(accountRepository, never()).accountExists(any());
+    }
+
+    @Test
+    @DisplayName("existsAsReference should not throw when row-level security hides the account from a caller who may "
+        + "search accounts")
+    void testExistsAsReference_shouldNotThrowWhenTheAccountIsHiddenFromASearcher() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+        when(accountRepository.accountExists(id)).thenReturn(true);
+
+        assertDoesNotThrow(() -> accountService.existsAsReference(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        inOrder.verify(accountRepository).accountExists(id);
+    }
+
+    @Test
+    @DisplayName("existsAsReference should throw 404 when the account does not exist, or the caller can neither read "
+        + "nor search it")
+    void testExistsAsReference_shouldThrow404WhenAccountDoesNotExist() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+        when(accountRepository.accountExists(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.existsAsReference(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.account.not_found", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("search should trim the term, check that the caller can search, then return the accounts found")
+    void testSearch_shouldReturnTheAccountsFound() {
+        var result = mock(AccountSearchResultProjection.class);
+        allowSearch();
+        when(accountRepository.search("doe")).thenReturn(List.of(result));
+
+        assertEquals(List.of(result), accountService.search(userPrincipal, "  doe "));
+
+        var inOrder = inOrder(userPermissionService, rlsInterceptor, accountRepository);
+        inOrder.verify(userPermissionService).findByUser(userPrincipal);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).search("doe");
+    }
+
+    @ParameterizedTest
+    @MethodSource("searchingPermissions")
+    @DisplayName("search should let the SUPER_ADMIN, the administrators manager, the accounts, organizational units, "
+        + "groups and applications administrators and the managers search accounts")
+    void testSearch_shouldLetTheCallersWhoNameAccountsSearch(final UserPermissionsDTO permissions) {
+        when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, "doe"));
+
+        verify(accountRepository).search("doe");
+    }
+
+    static Stream<UserPermissionsDTO> searchingPermissions() {
+        return Stream.of(
+            UserPermissionsDTO.builder().superAdmin(true).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ADMINISTRATORS_MANAGER")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ORGANIZATIONAL_UNITS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("GROUPS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("APPLICATIONS_AUDITOR", "APPLICATIONS_ADMIN")).build(),
+            UserPermissionsDTO.builder().organizationalUnitIds(List.of(UUID.randomUUID())).build(),
+            UserPermissionsDTO.builder().groupIds(List.of(UUID.randomUUID())).build(),
+            UserPermissionsDTO.builder().applicationIds(List.of(UUID.randomUUID())).build()
+        );
+    }
+
+    static Stream<UserPermissionsDTO> nonSearchingPermissions() {
+        return Stream.of(
+            UserPermissionsDTO.builder().build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_AUDITOR", "ORGANIZATIONAL_UNITS_AUDITOR",
+                "GROUPS_AUDITOR", "ROLES_AUDITOR", "APPLICATIONS_AUDITOR")).build(),
+            // The roles administrators attach no account and name no manager.
+            UserPermissionsDTO.builder().globalRoles(List.of("ROLES_ADMIN")).build()
+        );
+    }
+
+    private void allowSearch() {
+        when(userPermissionService.findByUser(userPrincipal))
+            .thenReturn(UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_ADMIN")).build());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 100})
+    @DisplayName("search should accept a term of 2 and of 100 characters")
+    void testSearch_shouldAcceptTheBounds(final int length) {
+        var term = "a".repeat(length);
+        allowSearch();
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, " " + term + " "));
+
+        verify(accountRepository).search(term);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "a", " a "})
+    @DisplayName("search should throw 400, before any query, when the term holds fewer than 2 characters once "
+        + "trimmed")
+    void testSearch_shouldThrow400WhenTheTermIsOutOfBounds(final String term) {
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, term));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_length", exception.getError().key());
+        assertEquals(Map.of("min", 2, "max", 100), exception.getError().context());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    @DisplayName("search should throw 400, before any query, when the trimmed term holds 101 characters")
+    void testSearch_shouldThrow400WhenTheTermIsTooLong() {
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, " " + "a".repeat(101) + " "));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_length", exception.getError().key());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ab\u0000", "a\tb", "a\u007fb"})
+    @DisplayName("search should throw 400, before any query, when the term holds a control character")
+    void testSearch_shouldThrow400WhenTheTermHoldsAControlCharacter(final String term) {
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, term));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_control_character", exception.getError().key());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    @DisplayName("search should count the characters of the term, not their UTF-16 units")
+    void testSearch_shouldCountCharactersNotUtf16Units() {
+        var emoji = "\uD83D\uDE00";
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, emoji));
+        assertEquals("error.account.search.term_length", exception.getError().key());
+
+        allowSearch();
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, emoji.repeat(100)));
+        verify(accountRepository).search(emoji.repeat(100));
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonSearchingPermissions")
+    @DisplayName("search should throw 403 without searching when the caller is neither the SUPER_ADMIN, the "
+        + "administrators manager, an accounts, organizational units, groups or applications administrator nor a "
+        + "manager")
+    void testSearch_shouldThrow403WhenTheCallerCannotSearch(final UserPermissionsDTO permissions) {
+        when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
+
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, "doe"));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+        verify(accountRepository, never()).search(any());
     }
 
     @Test

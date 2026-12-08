@@ -500,7 +500,7 @@ class OrganizationalUnitServiceImplTest {
         assertEquals(Map.of("key", "value"), result.getExtraParameters());
         assertEquals(userPrincipal.getId(), result.getCreatedBy());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
-        verify(accountService).existsById(userPrincipal, accountId);
+        verify(accountService).existsAsReference(userPrincipal, accountId);
 
         var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository);
         inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
@@ -531,7 +531,7 @@ class OrganizationalUnitServiceImplTest {
 
         when(organizationalUnitRepository.existsById(organizationalUnitId)).thenReturn(true);
         doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
-            .when(accountService).existsById(userPrincipal, accountId);
+            .when(accountService).existsAsReference(userPrincipal, accountId);
 
         var exception = assertThrows(ApiException.class,
             () -> service.attachAccount(userPrincipal, organizationalUnitId, record));

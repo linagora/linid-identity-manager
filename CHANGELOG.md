@@ -55,6 +55,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `superAdmin` flag, read from `LINID_SUPER_ADMIN_SUB`, and the `globalRoles`, `organizationalUnitIds`, `groupIds` and
   `applicationIds` of the caller only, without pagination. It is open to every authenticated user, and a user without
   any role gets empty lists.
+- Added the **search of the accounts** for the callers who name accounts: the endpoint `GET /accounts/search?term=...`
+  returns the `id`, `firstname`, `lastname` and `email` of at most 50 accounts, among all of them, whose first name,
+  last name or email contains the term (2 to 100 characters once trimmed, case ignored), sorted by last name, first
+  name, then email. It is open to the SUPER_ADMIN, the administrators manager, the accounts, organizational units,
+  groups and applications administrators and any manager of an organizational unit, a group or an application; the roles
+  administrators, the auditors and the users without role get `403 Forbidden`. A term holding a control character gets
+  `400 Bad Request`.
 
 ### Changed
 
@@ -113,6 +120,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   optional. The account is attached to the organizational unit, with the functional role, only when an organizational
   unit is given; a functional role without organizational unit answers `400 Bad Request`, with the key
   `error.account.creation.role_without_organizational_unit`.
+- Changed the **existence check of the account** that is attached to an organizational unit or a group, named manager,
+  or whose global roles are granted, listed or revoked: the callers who may search accounts now reach an account that
+  Row-Level Security hides from them, instead of getting `404 Not Found`, such as a group manager attaching an account
+  outside their groups or the administrators manager granting a global role.
+- Changed the **global roles and managers views** to read the first name, last name and email of the account through
+  the `account_identity()` SQL function, so that a caller who cannot read the account, such as an applications auditor
+  listing the managers of an application, still gets them, instead of not getting the row at all.
 
 ### Removed
 
@@ -140,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations when it does not exist, so that no other database account reads through them what the policies hide. The
   API database account (`DATABASE_USER`) must be granted this role; the development, demo and E2E environments grant it
   to `linid_user`. The existing migrations were changed: existing development and E2E databases must be recreated.
+- Restricted the **connections to the `linid` database** of the development and E2E environments to the LinID
+  accounts: `init_db.sql` revokes `CONNECT` from `PUBLIC`, a second barrier besides the migrations, which already
+  revoke `EXECUTE` from `PUBLIC` on the `SECURITY DEFINER` functions, such as `search_accounts()`, that read the
+  identity of the accounts. The demo database has no other account.
 - Resolved the authenticated account from the **`sub` claim** of the access token, matched against
   `accounts.external_id`, instead of the `email` claim, which could be changed to impersonate another account. The
   `sub` claim issued by the OIDC provider must equal the `external_id` of the account, otherwise its requests get

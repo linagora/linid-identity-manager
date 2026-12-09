@@ -22,8 +22,8 @@ Feature: Test the row-level security of the accounts through the API
   ## 105 Should return <status> when <caller> recomputes the rights of <account>
 
   ################## Write ##################
-  ## 201 Should let superadmin create an account
-  ## 202 Should return 403 when <caller> creates an account
+  ## 201 Should let <caller> create an account <placement>
+  ## 202 Should return 403 when <caller> creates an account <placement>
   ## 203 Should return <status> when <caller> updates an account of <unit>
   ## 204 Should return <status> when <caller> deletes an account
   ## 205 Should return <status> when <caller> suspends an account of <unit>
@@ -207,32 +207,39 @@ Feature: Test the row-level security of the accounts through the API
   ################## Write #############################################
   ######################################################################
 
-  Scenario: 201 - Should let superadmin create an account
-    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
+  Scenario Outline: 201 - Should let <caller> create an account <placement>
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
-        "externalId": "rls-201",
+        "externalId": "rls-201-<caller>",
         "lastname": "Rls",
         "firstname": "Create",
-        "email": "rls-201@example.com",
+        "email": "rls-201-<caller>@example.com",
         "validityPeriod": {
           "start": "2080-01-01T00:00:00Z",
           "end": null
         },
-        "organizationalUnit": "{{ctx.companyBId}}",
-        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "organizationalUnit": <unitId>,
+        "roleId": <roleId>,
         "extraParameters": {}
       }
       """
     Then  I expect status code is 201
     And   I store 'accountId' as '{{response.body.id}}' in context
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then  I expect status code is 204
 
-  Scenario Outline: 202 - Should return 403 when <caller> creates an account
-    # The policy accounts_insert, or organizational_unit_accounts_insert for rls-accounts-admin, which does not manage
-    # Company B, rejects the new rows in the database, which creates nothing
+    Examples:
+      | caller             | placement                   | unitId                                 | roleId                                 |
+      | superadmin         | in Company B                | "00000000-0000-4000-8000-00000000000b" | "00000000-0000-4000-8000-00000000f001" |
+      | rls-accounts-admin | in Company B                | "00000000-0000-4000-8000-00000000000b" | "00000000-0000-4000-8000-00000000f001" |
+      | rls-accounts-admin | without organizational unit | null                                   | null                                   |
+
+  Scenario Outline: 202 - Should return 403 when <caller> creates an account <placement>
+    # The policy accounts_insert rejects the new account in the database, which creates nothing
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
@@ -245,8 +252,8 @@ Feature: Test the row-level security of the accounts through the API
           "start": "2080-01-01T00:00:00Z",
           "end": null
         },
-        "organizationalUnit": "{{ctx.companyBId}}",
-        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "organizationalUnit": <unitId>,
+        "roleId": <roleId>,
         "extraParameters": {}
       }
       """
@@ -259,10 +266,11 @@ Feature: Test the row-level security of the accounts through the API
     And   I expect '{{response.body.totalElements}}' is '0'
 
     Examples:
-      | caller               |
-      | rls-accounts-admin   |
-      | rls-ou-manager       |
-      | rls-accounts-auditor |
+      | caller               | placement                   | unitId                                 | roleId                                 |
+      | rls-ou-manager       | in Company B                | "00000000-0000-4000-8000-00000000000b" | "00000000-0000-4000-8000-00000000f001" |
+      | rls-ou-manager       | without organizational unit | null                                   | null                                   |
+      | rls-accounts-auditor | in Company B                | "00000000-0000-4000-8000-00000000000b" | "00000000-0000-4000-8000-00000000f001" |
+      | rls-accounts-auditor | without organizational unit | null                                   | null                                   |
 
   Scenario Outline: 203 - Should return <status> when <caller> updates an account of <unit>
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:

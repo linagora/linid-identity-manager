@@ -48,28 +48,6 @@
                 "afterDate": "{{ today }}"
               }
             }
-          },
-          {
-            "name": "organizationalUnit",
-            "input": "DynamicList",
-            "required": true,
-            "inputSettings": {
-              "route": "/organizational-units",
-              "optionLabel": "{{ name }}",
-              "optionValue": "{{ id }}",
-              "size": 50
-            }
-          },
-          {
-            "name": "roleId",
-            "input": "DynamicList",
-            "required": true,
-            "inputSettings": {
-              "route": "/roles",
-              "optionLabel": "{{ name }}",
-              "optionValue": "{{ id }}",
-              "size": 50
-            }
           }
         ]
       }

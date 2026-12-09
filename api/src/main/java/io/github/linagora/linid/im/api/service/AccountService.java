@@ -59,7 +59,11 @@ public interface AccountService {
      * <ul>
      *   <li>The validity period must exist with a non-null start.</li>
      *   <li>The validity period's start must be greater than or equal to {@code now()}.</li>
+     *   <li>A functional role is given only with an organizational unit.</li>
      * </ul>
+     *
+     * <p>The account is attached to the organizational unit, with the functional role, only when an organizational
+     * unit is given.</p>
      *
      * @param userPrincipal the authenticated user
      * @param account       the account creation record

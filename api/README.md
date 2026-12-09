@@ -273,7 +273,7 @@ does not allow is denied, and a table with RLS returns no row when no context is
 | Caller                                                                           | Read                        | Create            | Update                                    | Delete        |
 | -------------------------------------------------------------------------------- | --------------------------- | ----------------- | ----------------------------------------- | ------------- |
 | SUPER_ADMIN                                                                      | All                         | All               | All                                       | All           |
-| `ACCOUNTS_ADMIN`                                                                 | All                         | In a managed unit | Not protected                             | Not protected |
+| `ACCOUNTS_ADMIN`                                                                 | All                         | All               | Not protected                             | Not protected |
 | `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                         | -                 | -                                         | -             |
 | Manager of an organizational unit                                                | Attached to a managed unit  | -                 | Attached to a managed unit, not protected | -             |
 | `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group         | -                 | -                                         | -             |
@@ -282,8 +282,9 @@ does not allow is denied, and a table with RLS returns no row when no context is
 
 - `accounts` follows this table. One attachment to a managed organizational unit is enough, whatever the other
   attachments of the account, and detaching the account takes the right away.
-- The API creates an account with its attachment to an organizational unit, which only the SUPER_ADMIN and the managers
-  of the unit attach to it: an accounts administrator therefore creates an account only in a unit they manage.
+- The organizational unit and the functional role of a new account are optional. When an organizational unit is given,
+  the API creates the account with its attachment to the unit. A functional role given without organizational unit
+  answers `400 Bad Request`.
 - `account_status` is read like the account. It is created and updated (suspension, deactivation, reactivation) like
   the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
 - `account_payloads` has no policy: only `sync-api` reads and writes it.

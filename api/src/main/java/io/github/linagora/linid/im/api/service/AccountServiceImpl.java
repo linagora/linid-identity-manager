@@ -213,7 +213,7 @@ public class AccountServiceImpl implements AccountService {
 
         accountCreationValidator.validate(account);
 
-        if (!roleRepository.existsById(account.roleId())) {
+        if (account.roleId() != null && !roleRepository.existsById(account.roleId())) {
             throw new ApiException(
                 HttpStatus.NOT_FOUND.value(),
                 I18nMessage.of("error.role.not_found", Map.of("id", account.roleId().toString()))
@@ -226,6 +226,10 @@ public class AccountServiceImpl implements AccountService {
 
         AccountStatus statusEntity = accountStatusMapper.toAccountStatus(account, userPrincipal, createdAccount);
         accountStatusRepository.save(statusEntity);
+
+        if (account.organizationalUnit() == null) {
+            return createdAccount;
+        }
 
         OrganizationalUnitAccount ouAccount = OrganizationalUnitAccount.builder()
             .organizationalUnitId(account.organizationalUnit())

@@ -571,18 +571,6 @@
             "afterDate": "La date doit être postérieure à la date du jour."
           }
         }
-      },
-      "organizationalUnit": {
-        "label": "Unité organisationnelle *",
-        "validation": {
-          "required": "Ce champ est requis."
-        }
-      },
-      "roleId": {
-        "label": "Rôle fonctionnel *",
-        "validation": {
-          "required": "Ce champ est requis."
-        }
       }
     }
   },

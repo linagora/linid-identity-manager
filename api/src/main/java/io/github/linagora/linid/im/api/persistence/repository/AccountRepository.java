@@ -57,11 +57,15 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
     /**
      * Retrieves an {@link Account} associated with the given external identifier.
      *
+     * <p>Read through the {@code SECURITY DEFINER} function {@code find_account_by_external_id()}: called at
+     * authentication, before any RLS context can be set.</p>
+     *
      * @param externalId the external identifier used to search for the account
      * @return an {@link Optional} containing the matching {@link Account} if found,
      * or {@link Optional#empty()} if no account exists for the given external identifier
      */
-    Optional<Account> findAccountByExternalId(String externalId);
+    @Query(value = "SELECT * FROM find_account_by_external_id(:externalId)", nativeQuery = true)
+    Optional<Account> findAccountByExternalId(@Param("externalId") String externalId);
 
     /**
      * Finds an account and locks it for update. PostgreSQL applies the UPDATE policies of the row-level security to a

@@ -24,6 +24,13 @@ CREATE ROLE superset_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE datalake_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE sync_api_user WITH LOGIN PASSWORD 'password';
 
+-- Role of the API database user in the linid database: only its members may run
+-- the SECURITY DEFINER functions that read what the row-level security policies
+-- hide. The migrations create it when it does not exist, but do not know the
+-- name of the API database user: the membership is given here.
+CREATE ROLE linid_runtime_role NOLOGIN;
+GRANT linid_runtime_role TO linid_user;
+
 -- Account of sync-api in the linid database, limited to the tables it reads
 -- and writes: its grants are given by scripts/init_sync_api_linid_user.sql,
 -- once the linid tables are created by the API migrations.

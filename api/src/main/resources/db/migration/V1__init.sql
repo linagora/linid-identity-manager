@@ -56,3 +56,15 @@ SELECT COALESCE(current_setting('linid.is_super_admin', true), '') = 'true';
 $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION is_super_admin() IS 'Returns true when the caller is the SUPER_ADMIN or runs in a system context, read from the linid.is_super_admin variable that the API sets for each transaction. Returns false when no context is set.';
+
+-- Role of the API database user, which must be a member of it: it alone may run the SECURITY DEFINER functions that read
+-- what the row-level security policies hide. Created by the deployment beforehand when it grants it to that user, since
+-- the migrations do not know the name of this user.
+DO
+$$
+    BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'linid_runtime_role') THEN
+            CREATE ROLE linid_runtime_role NOLOGIN;
+        END IF;
+    END
+$$;

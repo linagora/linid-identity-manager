@@ -61,6 +61,11 @@ $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION has_global_role(TEXT[]) IS 'Returns true when the account calling the API holds one of the given global roles, false when it holds none of them or when no context is set. Used by the row-level security policies.';
 
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION has_global_role(TEXT[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION has_global_role(TEXT[]) TO linid_runtime_role;
+
 -- Not for auditors: they read, they do not administer.
 CREATE OR REPLACE FUNCTION holds_administrator_role(target UUID)
     RETURNS BOOLEAN
@@ -80,3 +85,8 @@ SELECT EXISTS (SELECT 1
 $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION holds_administrator_role(UUID) IS 'Returns true when the given account is the SUPER_ADMIN declared by the linid.super_admin_sub variable, or holds ADMINISTRATORS_MANAGER or a *_ADMIN global role; false for the auditors and the other accounts. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION holds_administrator_role(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION holds_administrator_role(UUID) TO linid_runtime_role;

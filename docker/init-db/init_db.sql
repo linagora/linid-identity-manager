@@ -44,11 +44,11 @@ CREATE ROLE sync_api_linid_user WITH LOGIN BYPASSRLS PASSWORD 'password';
 -- ============================================================================
 -- Assign each database to its corresponding application user.
 -- This allows each application to manage objects in its own database.
--- The sync_api database stays owned by the administrator: the owner of a database
--- owns its public schema, so sync_api_user could create tables in it.
+-- The linid and sync_api databases stay owned by the administrator, which runs
+-- their migrations: the owner of a database owns its public schema, so
+-- linid_user or sync_api_user could create and drop tables in it.
 -- ============================================================================
 
-ALTER DATABASE linid OWNER TO linid_user;
 ALTER DATABASE lemon OWNER TO lemon_user;
 ALTER DATABASE superset OWNER TO superset_user;
 ALTER DATABASE datalake OWNER TO datalake_user;

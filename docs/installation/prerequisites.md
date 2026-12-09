@@ -33,7 +33,15 @@ The LinId database needs the following PostgreSQL roles:
 
 `DATABASE_USER` must not be a superuser, own the tables or have the `BYPASSRLS` attribute, since PostgreSQL then
 ignores the Row-Level Security policies (see [Row-Level Security](../../api/README.md#row-level-security)). It must
-therefore differ from `DATABASE_ADMIN_USER`, which creates the tables and so owns them.
+therefore differ from `DATABASE_ADMIN_USER`, which creates the tables and so owns them. It must not own the database
+either, nor be allowed to create objects in the `public` schema, and it must be a member of `linid_runtime_role`, the
+only role allowed to run the `SECURITY DEFINER` functions of the API. LinId backend checks these conditions at startup
+and refuses to start when one is not met:
+
+```sql
+CREATE ROLE linid_runtime_role NOLOGIN;
+GRANT linid_runtime_role TO <DATABASE_USER>;
+```
 
 `audit_trigger_role` can be created in one of two ways:
 

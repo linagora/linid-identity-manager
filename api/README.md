@@ -73,7 +73,7 @@ Authentication is configured via:
 - `AUTH_AUDIENCE`: expected `aud` claim of the access tokens, i.e. the audience declared for the API at the OIDC provider (not the client ID)
 - `AUTH_JWT_EXPECTED_TYPE`: JOSE `typ` header required on access tokens (default `at+jwt`, compared case-insensitively); only change it if the OIDC provider issues another type. Leave the variable unset to use the default: an empty value is not the default and rejects every token
 
-The `UserAuthenticationFilter` resolves the account whose `external_id` matches the `sub` claim of the JWT token and creates a `UserPrincipal` in the security context.
+The `UserAuthenticationFilter` resolves the account whose `external_id` matches the `sub` claim of the JWT token and creates a `UserPrincipal` in the security context. The account is read through the `SECURITY DEFINER` SQL function `find_account_by_external_id()`, since no Row-Level Security (RLS) context can be set before the caller is known.
 The `email` claim is never used to resolve the account: some OIDC providers let users change their own email address, whereas only the OIDC provider sets the subject.
 The `external_id` is set when the account is created and cannot be changed afterwards through the API: `PUT /accounts/{id}` ignores it, since changing it would bind the account to another identity. A database administrator can still change it with SQL: see [Changing the External Identifier of an Account](../docs/configuration/authentication/oidc.md#-changing-the-external-identifier-of-an-account).
 The subject is only as stable as the attribute the OIDC provider derives it from: see [Before a Real Deployment](../docs/configuration/authentication/oidc.md#-before-a-real-deployment).
@@ -94,15 +94,15 @@ The SUPER_ADMIN is declared by configuration, never stored in the database: the 
 
 ### Database
 
-| Variable                  | Description                                                                                                                                                | Required |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                            | Yes      |
-| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                            | Yes      |
-| `DATABASE_NAME`           | Database name                                                                                                                                              | Yes      |
-| `DATABASE_USER`           | Application database user, which must not be a superuser, own the tables or have the `BYPASSRLS` attribute (see [Row-Level Security](#row-level-security)) | Yes      |
-| `DATABASE_PASSWORD`       | Application database password                                                                                                                              | Yes      |
-| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                           | Yes      |
-| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                       | Yes      |
+| Variable                  | Description                                                                                                                                                                                                              | Required |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                                                                                          | Yes      |
+| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                                                                                          | Yes      |
+| `DATABASE_NAME`           | Database name                                                                                                                                                                                                            | Yes      |
+| `DATABASE_USER`           | Application database user, which must not be a superuser, own the database or the tables or have the `BYPASSRLS` attribute, and must be a member of `linid_runtime_role` (see [Row-Level Security](#row-level-security)) | Yes      |
+| `DATABASE_PASSWORD`       | Application database password                                                                                                                                                                                            | Yes      |
+| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                                                                                         | Yes      |
+| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                                                                                     | Yes      |
 
 ### Authentication
 
@@ -250,8 +250,20 @@ forged audit records. The account running the migrations must be a superuser, to
 
 PostgreSQL Row-Level Security (RLS) restricts the rows each caller reads and writes. `DATABASE_USER` must not be a
 superuser, own the tables or have the `BYPASSRLS` attribute, otherwise every policy is ignored: it must therefore differ
-from `DATABASE_ADMIN_USER`, which creates the tables and so owns them. The account of `sync-api` in the database
-(`LINID_DATABASE_USER`) has `BYPASSRLS`, since it computes the rights of every account.
+from `DATABASE_ADMIN_USER`, which creates the tables and so owns them. Nor may it own the database, whose owner owns
+the `public` schema and could drop a table, then create it again without its policies. The account of `sync-api` in
+the database (`LINID_DATABASE_USER`) has `BYPASSRLS`, since it computes the rights of every account.
+
+`DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: only its
+members can run the `SECURITY DEFINER` functions below and `find_account_by_external_id()`, which the API calls to
+authenticate its caller. Every `SECURITY DEFINER` function sets `search_path = public, pg_temp`, so that a temporary
+table of the caller cannot take the place of a table it reads, and revokes `EXECUTE` from `PUBLIC`. New ones must do
+the same.
+
+At startup, `DatabaseUserCheck` checks that `DATABASE_USER` is not a superuser, has no `BYPASSRLS` attribute, owns
+neither a table of the `public` schema, nor the database, nor this schema, directly or through one of its roles,
+cannot create objects in this schema, and is a member of `linid_runtime_role`. The API refuses to start otherwise,
+naming each condition that is not met.
 
 The policies read the RLS context of the transaction (`current_account_id()`, `is_super_admin()` and the
 `linid.super_admin_sub` variable), and these `SECURITY DEFINER` helper functions, which read the rows the caller may

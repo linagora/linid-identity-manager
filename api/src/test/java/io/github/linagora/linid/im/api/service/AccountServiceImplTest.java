@@ -82,8 +82,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 
 import java.lang.reflect.Field;
 import java.sql.SQLException;
@@ -724,10 +722,8 @@ class AccountServiceImplTest {
         assertTrue(account.isPresent());
         assertEquals(entity, account.get());
         verify(accountRepository).findAccountByExternalId("User-Sub");
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securizeAsSystem();
-        inOrder.verify(accountRepository).findAccountByExternalId("User-Sub");
+        // Read through a SECURITY DEFINER function: no RLS context, and no full access, is needed.
+        verifyNoInteractions(rlsInterceptor);
     }
 
     @Test
@@ -737,22 +733,7 @@ class AccountServiceImplTest {
         assertTrue(accountService.getAccountByExternalId("").isEmpty());
         assertTrue(accountService.getAccountByExternalId("  ").isEmpty());
         verify(accountRepository, never()).findAccountByExternalId(any());
-        verify(rlsInterceptor, never()).securizeAsSystem();
-    }
-
-    @Test
-    @DisplayName("getAccountByExternalId should run in its own read-only transaction")
-    void testGetAccountByExternalId_shouldRunInItsOwnTransaction() throws NoSuchMethodException {
-        var method = AccountServiceImpl.class.getMethod("getAccountByExternalId", String.class);
-
-        // Resolved as the transactional proxy does: the full access of securizeAsSystem() must never reach the
-        // rest of a calling transaction.
-        var attribute = new AnnotationTransactionAttributeSource()
-            .getTransactionAttribute(method, AccountServiceImpl.class);
-
-        assertNotNull(attribute);
-        assertEquals(TransactionDefinition.PROPAGATION_REQUIRES_NEW, attribute.getPropagationBehavior());
-        assertTrue(attribute.isReadOnly());
+        verifyNoInteractions(rlsInterceptor);
     }
 
     @Test

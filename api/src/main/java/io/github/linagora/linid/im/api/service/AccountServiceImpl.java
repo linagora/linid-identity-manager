@@ -78,7 +78,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
@@ -377,13 +376,11 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+    @Transactional(readOnly = true)
     public Optional<Account> getAccountByExternalId(final String externalId) {
         if (StringUtils.isBlank(externalId)) {
             return Optional.empty();
         }
-
-        rlsInterceptor.securizeAsSystem();
 
         return accountRepository.findAccountByExternalId(externalId);
     }

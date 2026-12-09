@@ -47,8 +47,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Read-only representation of a group enriched with the name of its parent group and the names of its
- * associated organizational unit and application, backed by the {@code groups_view} database view.
+ * Read-only representation of a group enriched with the name of its parent group and the name of its
+ * associated organizational unit, backed by the {@code groups_view} database view.
  */
 @Entity
 @Immutable
@@ -135,22 +135,6 @@ public class GroupView extends AbstractViewEntity {
     @FilterType(type = String.class)
     @QueryFilterField(type = String.class, description = "Name of the organizational unit associated with the group")
     private String organizationalUnitName;
-
-    /**
-     * Identifier of the application associated with the group.
-     */
-    @Column(name = "app_id")
-    @FilterType(type = UUID.class)
-    @QueryFilterField(type = UUID.class, description = "Identifier of the application associated with the group")
-    private UUID applicationId;
-
-    /**
-     * Name of the application associated with the group.
-     */
-    @Column(name = "application_name")
-    @FilterType(type = String.class)
-    @QueryFilterField(type = String.class, description = "Name of the application associated with the group")
-    private String applicationName;
 
     /**
      * Additional deployment-specific attributes stored as JSON.

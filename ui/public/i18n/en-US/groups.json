@@ -15,7 +15,6 @@
       "parentName": "Parent group",
       "description": "Description",
       "organizationalUnitName": "Organizational unit",
-      "applicationName": "Application",
       "email": "Email",
       "actions": "Actions"
     },
@@ -102,10 +101,6 @@
           "separator": "or",
           "value": "{name}"
         },
-        "applicationName": {
-          "type": "Application",
-          "separator": "or"
-        },
         "email": {
           "type": "Email",
           "separator": "or"
@@ -118,7 +113,6 @@
           "parentName": "Parent group",
           "description": "Description",
           "organizationalUnitId": "Organizational unit",
-          "applicationName": "Application",
           "email": "Email"
         }
       },
@@ -208,9 +202,6 @@
       "organizationalUnitId": {
         "label": "Organizational unit"
       },
-      "applicationId": {
-        "label": "Application"
-      },
       "email": {
         "label": "Email",
         "validation": {
@@ -234,8 +225,7 @@
           "parentName": "Parent group",
           "email": "Email",
           "description": "Description",
-          "organizationalUnitName": "Organizational unit",
-          "applicationName": "Application"
+          "organizationalUnitName": "Organizational unit"
         }
       },
       "avatar": {
@@ -314,9 +304,6 @@
                   },
                   "organizationalUnitId": {
                     "label": "Organizational unit"
-                  },
-                  "applicationId": {
-                    "label": "Application"
                   },
                   "email": {
                     "label": "Email",

@@ -104,19 +104,6 @@ public class GroupViewDTO {
     private String organizationalUnitName;
 
     /**
-     * Identifier of the application associated with the group.
-     */
-    @Schema(description = "Identifier of the application associated with the group",
-        example = "550e8400-e29b-41d4-a716-446655440000")
-    private UUID applicationId;
-
-    /**
-     * Name of the application associated with the group.
-     */
-    @Schema(description = "Name of the application associated with the group", example = "My Application")
-    private String applicationName;
-
-    /**
      * Additional deployment-specific attributes stored as JSON.
      */
     @Schema(description = "Additional deployment-specific attributes stored as JSON")

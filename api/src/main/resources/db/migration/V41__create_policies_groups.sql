@@ -21,13 +21,12 @@ CREATE POLICY groups_select ON groups
         OR grp_id IN (SELECT grp_id
                       FROM group_accounts
                       WHERE act_id = (SELECT current_account_id()))
-        OR app_id IN (SELECT managed_applications())
         OR ((SELECT has_global_role('ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR'))
             AND EXISTS (SELECT 1
                         FROM group_accounts ga
                         WHERE ga.grp_id = groups.grp_id)));
 
-COMMENT ON POLICY groups_select ON groups IS 'The SUPER_ADMIN and the groups administrators and auditors read every group; a manager reads the groups they manage, directly or through an organizational unit, with their descendants, and the parents of these groups; an application manager reads the groups linked to their applications; the accounts administrators and auditors read the groups holding accounts; any user reads the groups they belong to.';
+COMMENT ON POLICY groups_select ON groups IS 'The SUPER_ADMIN and the groups administrators and auditors read every group; a manager reads the groups they manage, directly or through an organizational unit, with their descendants, and the parents of these groups; the accounts administrators and auditors read the groups holding accounts; any user reads the groups they belong to.';
 
 -- Like tg_groups_check_move for a move, a manager creates a group in a unit or under a group they manage, and the
 -- other position, when given, must be managed too: a group cannot be created where it cannot be moved.

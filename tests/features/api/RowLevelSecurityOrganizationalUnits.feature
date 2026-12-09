@@ -211,7 +211,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -429,7 +428,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -506,7 +504,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -575,7 +572,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -654,7 +650,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -838,7 +833,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -914,7 +908,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -989,7 +982,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -1062,7 +1054,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -1136,7 +1127,6 @@ Feature: Test the row-level security of the organizational units through the API
         "name": "Rls group",
         "parentId": "00000000-0000-4000-8000-000000009002",
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """

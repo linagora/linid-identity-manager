@@ -23,7 +23,7 @@ Feature: Test API current user permissions endpoint
   ## 103 Should return the organizational units managed by the current user with their child units
   ## 104 Should return to the current user the groups of the organizational units they manage with their child groups
   ## 105 Should return the groups managed by the current user with their child groups
-  ## 106 Should return the applications managed by the current user without the groups of these applications
+  ## 106 Should return the applications managed by the current user
   ## 107 Should return once to the current user an organizational unit or a group reached through several paths
   ## 108 Should return only their own permissions to a current user who can read those of other accounts
   ## 109 Should return 401 to a current user without any Authorization header
@@ -321,7 +321,7 @@ Feature: Test API current user permissions endpoint
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.otherGroupId}}' with method 'DELETE'
     Then I expect status code is 204
 
-  Scenario: 106 - Should return the applications managed by the current user without the groups of these applications
+  Scenario: 106 - Should return the applications managed by the current user
     When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
       """
       {
@@ -344,17 +344,6 @@ Feature: Test API current user permissions endpoint
       """
     Then I expect status code is 201
     And  I store 'otherAppId' as '{{response.body.id}}' in context
-    When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
-      """
-      {
-        "code": "permissions-106-app-group",
-        "name": "Permissions 106 group of the managed application",
-        "applicationId": "{{ctx.appId}}",
-        "extraParameters": {}
-      }
-      """
-    Then I expect status code is 201
-    And  I store 'appGroupId' as '{{response.body.id}}' in context
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/managers' with method 'POST' with body:
       """
       {
@@ -368,11 +357,8 @@ Feature: Test API current user permissions endpoint
     Then I expect status code is 200
     And  I expect '{{response.body.applicationIds.length}}' is '1'
     And  I expect '{{response.body.applicationIds[0]}}' is '{{ctx.appId}}'
-    And  I expect '{{response.body.groupIds.length}}' is '0'
 
     Given I set http header 'Authorization' with 'Bearer {{ctx.adminToken}}'
-    When I request '{{env.E2E_API_URL}}/groups/{{ctx.appGroupId}}' with method 'DELETE'
-    Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.otherAppId}}' with method 'DELETE'

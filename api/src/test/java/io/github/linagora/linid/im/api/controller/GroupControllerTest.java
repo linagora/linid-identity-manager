@@ -116,7 +116,7 @@ class GroupControllerTest {
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
-        record = new GroupRecord("developers", "Developers", null, null, null, null, null, Map.of());
+        record = new GroupRecord("developers", "Developers", null, null, null, null, Map.of());
     }
 
     @Test

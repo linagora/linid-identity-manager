@@ -69,7 +69,7 @@ import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.vi
  * Default implementation of {@link GroupService}.
  *
  * <p>Provides CRUD operations for groups, enforcing the uniqueness of the group code, the existence of the
- * referenced parent group, organizational unit and application, and the absence of cycles in the group
+ * referenced parent group and organizational unit, and the absence of cycles in the group
  * hierarchy. Also manages the accounts attached to a group, and makes the creator of a group one of its managers
  * when they manage its organizational unit.</p>
  */
@@ -120,11 +120,6 @@ public class GroupServiceImpl implements GroupService {
     private final OrganizationalUnitService organizationalUnitService;
 
     /**
-     * Service used to check the existence of the referenced application.
-     */
-    private final ApplicationService applicationService;
-
-    /**
      * Mapper used to convert group entities and DTOs.
      */
     private final GroupMapper mapper;
@@ -142,7 +137,7 @@ public class GroupServiceImpl implements GroupService {
             throw codeAlreadyExists(group.code());
         }
 
-        ensureReferencesExist(userPrincipal, group);
+        ensureOrganizationalUnitExists(userPrincipal, group);
         ensureParentIsValid(null, group.parentId());
 
         Group entity;
@@ -278,7 +273,7 @@ public class GroupServiceImpl implements GroupService {
             throw codeAlreadyExists(group.code());
         }
 
-        ensureReferencesExist(userPrincipal, group);
+        ensureOrganizationalUnitExists(userPrincipal, group);
         ensureParentIsValid(id, group.parentId());
 
         entity.setCode(group.code());
@@ -287,7 +282,6 @@ public class GroupServiceImpl implements GroupService {
         entity.setDescription(group.description());
         entity.setEmail(group.email());
         entity.setOrganizationalUnitId(group.organizationalUnitId());
-        entity.setApplicationId(group.applicationId());
 
         if (group.extraParameters() != null) {
             entity.setExtraParameters(group.extraParameters());
@@ -302,8 +296,8 @@ public class GroupServiceImpl implements GroupService {
         } catch (DataIntegrityViolationException e) {
             // On an update of groups, each SQLState has a single cause: a check violation is a cycle (the
             // ck_groups_parent_id_not_self constraint or the group_closures_refresh() trigger), a unique violation is
-            // the code, and a foreign key violation is a reference deleted by a concurrent request (the parent group,
-            // the organizational unit or the application).
+            // the code, and a foreign key violation is a reference deleted by a concurrent request (the parent group or
+            // the organizational unit).
             if (hasSqlState(e, CHECK_VIOLATION)) {
                 throw parentCycle(id, group.parentId());
             }
@@ -349,19 +343,15 @@ public class GroupServiceImpl implements GroupService {
     }
 
     /**
-     * Ensures the organizational unit and the application referenced by the record exist, delegating the 404
-     * {@link ApiException} to their own services. Absent references are skipped.
+     * Ensures the organizational unit referenced by the record exists, delegating the 404 {@link ApiException} to its
+     * own service. An absent reference is skipped.
      *
      * @param userPrincipal the authenticated user
-     * @param group         the request record carrying the optional references
+     * @param group         the request record carrying the optional organizational unit
      */
-    private void ensureReferencesExist(final UserPrincipal userPrincipal, final GroupRecord group) {
+    private void ensureOrganizationalUnitExists(final UserPrincipal userPrincipal, final GroupRecord group) {
         if (group.organizationalUnitId() != null) {
             organizationalUnitService.existsById(userPrincipal, group.organizationalUnitId());
-        }
-
-        if (group.applicationId() != null) {
-            applicationService.findById(userPrincipal, group.applicationId());
         }
     }
 
@@ -412,10 +402,6 @@ public class GroupServiceImpl implements GroupService {
                 HttpStatus.NOT_FOUND.value(),
                 I18nMessage.of("error.organizational.unit.not_found",
                     Map.of("id", group.organizationalUnitId().toString()))
-            );
-            case "groups_app_id_fkey" -> new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.application.not_found", Map.of("id", group.applicationId().toString()))
             );
             case null, default -> exception;
         };

@@ -130,8 +130,8 @@ public class GroupController {
     @ApiResponse(responseCode = "201", description = "Group successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
     @ApiResponse(responseCode = "403", description = "Caller not allowed to create this group", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Referenced parent group, organizational unit or application"
-        + " not found", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Referenced parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @Valid @RequestBody final GroupRecord group) {
@@ -350,8 +350,8 @@ public class GroupController {
     @ApiResponse(responseCode = "200", description = "Group successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
     @ApiResponse(responseCode = "403", description = "Caller not allowed to change this group", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Group, parent group, organizational unit or application not"
-        + " found", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Group, parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id,

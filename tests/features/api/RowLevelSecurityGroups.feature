@@ -6,8 +6,8 @@ Feature: Test the row-level security of the groups through the API
   #   accounts hold only one global role; rls-ou-manager manages Company B, rls-group-manager manages IT Department,
   #   rls-application-manager manages Intranet; user1 is an account without any global role.
   # - A group or a parent group the caller cannot read answers 404; an update or a deletion that the caller cannot make
-  #   matches no row and answers 403, as a creation or a move that the database rejects. An organizational unit or an
-  #   application that the caller cannot read answers 404 too: a group only references what its author can read.
+  #   matches no row and answers 403, as a creation or a move that the database rejects. An organizational unit that
+  #   the caller cannot read answers 404 too: a group only references what its author can read.
   # superadmin creates the groups that the scenarios change, where the examples place them, with user1 as a member, and
   # deletes them. Division B1 is a child of Company B, Developers a child of IT Department. All Staff holds admin and
   # user3, Developers user3, Guests no account.
@@ -109,7 +109,6 @@ Feature: Test the row-level security of the groups through the API
     And   I store 'user1Id' as '00000000-0000-4000-8000-00000000a002' in context
     And   I store 'user3Id' as '00000000-0000-4000-8000-00000000a004' in context
     And   I store 'user5Id' as '00000000-0000-4000-8000-00000000a006' in context
-    And   I store 'applicationManagerId' as '00000000-0000-4000-8000-00000000c00e' in context
     And   I store 'groupManagerId' as '00000000-0000-4000-8000-00000000c00d' in context
     And   I store 'ouManagerId' as '00000000-0000-4000-8000-00000000c00c' in context
     And   I store 'companyBId' as '00000000-0000-4000-8000-00000000000b' in context
@@ -164,7 +163,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -188,12 +186,11 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller                  | placement                              | parentId | unitId                                 | appId                                  | status |
-      | rls-ou-manager          | of Company B                           | null     | "00000000-0000-4000-8000-00000000000b" | null                                   | 200    |
-      | rls-ou-manager          | of Division B1                         | null     | "00000000-0000-4000-8000-00000000000e" | null                                   | 200    |
-      | rls-ou-manager          | of Company A                           | null     | "00000000-0000-4000-8000-00000000000a" | null                                   | 404    |
-      | rls-application-manager | linked to Intranet                     | null     | null                                   | "00000000-0000-4000-8000-00000000e001" | 200    |
-      | user1                   | without parent nor organizational unit | null     | null                                   | null                                   | 200    |
+      | caller         | placement                              | parentId | unitId                                 | status |
+      | rls-ou-manager | of Company B                           | null     | "00000000-0000-4000-8000-00000000000b" | 200    |
+      | rls-ou-manager | of Division B1                         | null     | "00000000-0000-4000-8000-00000000000e" | 200    |
+      | rls-ou-manager | of Company A                           | null     | "00000000-0000-4000-8000-00000000000a" | 404    |
+      | user1          | without parent nor organizational unit | null     | null                                   | 200    |
 
   Scenario Outline: 104 - Should return <total> members when <caller> lists the members of <group>
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
@@ -218,7 +215,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -263,7 +259,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -280,14 +275,14 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller            | placement                              | parentId                               | unitId                                 | appId | managers |
-      | superadmin        | without parent nor organizational unit | null                                   | null                                   | null  | 0        |
-      | rls-groups-admin  | without parent nor organizational unit | null                                   | null                                   | null  | 0        |
-      | rls-groups-admin  | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null  | 0        |
-      | rls-ou-manager    | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null  | 1        |
-      | rls-ou-manager    | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null  | 1        |
-      | rls-group-manager | under IT Department                    | "00000000-0000-4000-8000-000000009002" | null                                   | null  | 0        |
-      | rls-group-manager | under Developers                       | "00000000-0000-4000-8000-000000009004" | null                                   | null  | 0        |
+      | caller            | placement                              | parentId                               | unitId                                 | managers |
+      | superadmin        | without parent nor organizational unit | null                                   | null                                   | 0        |
+      | rls-groups-admin  | without parent nor organizational unit | null                                   | null                                   | 0        |
+      | rls-groups-admin  | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | 0        |
+      | rls-ou-manager    | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | 1        |
+      | rls-ou-manager    | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | 1        |
+      | rls-group-manager | under IT Department                    | "00000000-0000-4000-8000-000000009002" | null                                   | 0        |
+      | rls-group-manager | under Developers                       | "00000000-0000-4000-8000-000000009004" | null                                   | 0        |
 
   Scenario Outline: 202 - Should return 403 when <caller> creates a group <placement>
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
@@ -298,7 +293,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -311,14 +305,13 @@ Feature: Test the row-level security of the groups through the API
     And   I expect '{{response.body.totalElements}}' is '0'
 
     Examples:
-      | caller                  | placement                                                   | parentId                               | unitId                                 | appId                                  |
-      | rls-groups-auditor      | without parent nor organizational unit                      | null                                   | null                                   | null                                   |
-      | rls-group-manager       | without parent nor organizational unit                      | null                                   | null                                   | null                                   |
-      | rls-group-manager       | under IT Department, in Company A, which they do not manage | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   |
-      | rls-accounts-admin      | without parent nor organizational unit                      | null                                   | null                                   | null                                   |
-      | rls-accounts-auditor    | without parent nor organizational unit                      | null                                   | null                                   | null                                   |
-      | rls-application-manager | linked to Intranet                                          | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" |
-      | user1                   | without parent nor organizational unit                      | null                                   | null                                   | null                                   |
+      | caller               | placement                                                   | parentId                               | unitId                                 |
+      | rls-groups-auditor   | without parent nor organizational unit                      | null                                   | null                                   |
+      | rls-group-manager    | without parent nor organizational unit                      | null                                   | null                                   |
+      | rls-group-manager    | under IT Department, in Company A, which they do not manage | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" |
+      | rls-accounts-admin   | without parent nor organizational unit                      | null                                   | null                                   |
+      | rls-accounts-auditor | without parent nor organizational unit                      | null                                   | null                                   |
+      | user1                | without parent nor organizational unit                      | null                                   | null                                   |
 
   Scenario Outline: 203 - Should return <status> when <caller> updates a group <placement>
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -328,7 +321,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -351,7 +343,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group updated",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -362,21 +353,19 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller                  | placement                               | parentId                               | unitId                                 | appId                                  | status |
-      | superadmin              | without parent nor organizational unit  | null                                   | null                                   | null                                   | 200    |
-      | rls-groups-admin        | without parent nor organizational unit  | null                                   | null                                   | null                                   | 200    |
-      | rls-groups-auditor      | without parent nor organizational unit  | null                                   | null                                   | null                                   | 403    |
-      | rls-ou-manager          | of Company B                            | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   | 200    |
-      | rls-ou-manager          | of Division B1                          | null                                   | "00000000-0000-4000-8000-00000000000e" | null                                   | 200    |
-      | rls-ou-manager          | of Company A                            | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   | 404    |
-      | rls-group-manager       | under IT Department                     | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   | 200    |
-      | rls-group-manager       | under Developers                        | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null                                   | 200    |
-      | rls-group-manager       | under IT Department, linked to Intranet | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | "00000000-0000-4000-8000-00000000e001" | 404    |
-      | rls-group-manager       | without parent nor organizational unit  | null                                   | null                                   | null                                   | 404    |
-      | rls-accounts-admin      | without parent nor organizational unit  | null                                   | null                                   | null                                   | 403    |
-      | rls-accounts-auditor    | without parent nor organizational unit  | null                                   | null                                   | null                                   | 403    |
-      | rls-application-manager | linked to Intranet                      | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" | 403    |
-      | user1                   | without parent nor organizational unit  | null                                   | null                                   | null                                   | 403    |
+      | caller               | placement                              | parentId                               | unitId                                 | status |
+      | superadmin           | without parent nor organizational unit | null                                   | null                                   | 200    |
+      | rls-groups-admin     | without parent nor organizational unit | null                                   | null                                   | 200    |
+      | rls-groups-auditor   | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | rls-ou-manager       | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | 200    |
+      | rls-ou-manager       | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | 200    |
+      | rls-ou-manager       | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | 404    |
+      | rls-group-manager    | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | 200    |
+      | rls-group-manager    | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | 200    |
+      | rls-group-manager    | without parent nor organizational unit | null                                   | null                                   | 404    |
+      | rls-accounts-admin   | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | rls-accounts-auditor | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | user1                | without parent nor organizational unit | null                                   | null                                   | 403    |
 
   Scenario Outline: 204 - Should return <status> when <caller> deletes a group <placement>
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -386,7 +375,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -410,20 +398,19 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is <cleanup>
 
     Examples:
-      | caller                  | placement                              | parentId                               | unitId                                 | appId                                  | status | cleanup |
-      | superadmin              | without parent nor organizational unit | null                                   | null                                   | null                                   | 204    | 404     |
-      | rls-groups-admin        | without parent nor organizational unit | null                                   | null                                   | null                                   | 204    | 404     |
-      | rls-groups-auditor      | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    | 204     |
-      | rls-ou-manager          | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   | 204    | 404     |
-      | rls-ou-manager          | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null                                   | 204    | 404     |
-      | rls-ou-manager          | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   | 404    | 204     |
-      | rls-group-manager       | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   | 204    | 404     |
-      | rls-group-manager       | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null                                   | 204    | 404     |
-      | rls-group-manager       | without parent nor organizational unit | null                                   | null                                   | null                                   | 404    | 204     |
-      | rls-accounts-admin      | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    | 204     |
-      | rls-accounts-auditor    | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    | 204     |
-      | rls-application-manager | linked to Intranet                     | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" | 403    | 204     |
-      | user1                   | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    | 204     |
+      | caller               | placement                              | parentId                               | unitId                                 | status | cleanup |
+      | superadmin           | without parent nor organizational unit | null                                   | null                                   | 204    | 404     |
+      | rls-groups-admin     | without parent nor organizational unit | null                                   | null                                   | 204    | 404     |
+      | rls-groups-auditor   | without parent nor organizational unit | null                                   | null                                   | 403    | 204     |
+      | rls-ou-manager       | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | 204    | 404     |
+      | rls-ou-manager       | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | 204    | 404     |
+      | rls-ou-manager       | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | 404    | 204     |
+      | rls-group-manager    | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | 204    | 404     |
+      | rls-group-manager    | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | 204    | 404     |
+      | rls-group-manager    | without parent nor organizational unit | null                                   | null                                   | 404    | 204     |
+      | rls-accounts-admin   | without parent nor organizational unit | null                                   | null                                   | 403    | 204     |
+      | rls-accounts-auditor | without parent nor organizational unit | null                                   | null                                   | 403    | 204     |
+      | user1                | without parent nor organizational unit | null                                   | null                                   | 403    | 204     |
 
   Scenario: 205 - Should let rls-group-manager update a group they manage directly, but not delete it
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -433,7 +420,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": null,
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -455,7 +441,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group updated",
         "parentId": null,
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -475,7 +460,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -498,7 +482,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <newParentId>,
         "organizationalUnitId": <newUnitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -526,7 +509,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -539,7 +521,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": "{{ctx.parentGroupId}}",
         "organizationalUnitId": <unitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -582,7 +563,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": null,
         "organizationalUnitId": "{{ctx.ouId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -609,7 +589,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -621,11 +600,9 @@ Feature: Test the row-level security of the groups through the API
     And   I expect '{{response.body.totalElements}}' is '0'
 
     Examples:
-      | caller            | placement                               | parentId                               | unitId                                 | appId                                  |
-      | rls-groups-admin  | of Company B                            | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   |
-      | rls-groups-admin  | linked to Intranet                      | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" |
-      | rls-ou-manager    | of Company A                            | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   |
-      | rls-group-manager | under IT Department, linked to Intranet | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | "00000000-0000-4000-8000-00000000e001" |
+      | caller           | placement    | parentId | unitId                                 |
+      | rls-groups-admin | of Company B | null     | "00000000-0000-4000-8000-00000000000b" |
+      | rls-ou-manager   | of Company A | null     | "00000000-0000-4000-8000-00000000000a" |
 
   Scenario Outline: 210 - Should return 403 when rls-ou-manager moves a group <move>, which they can read but not manage
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -635,7 +612,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": null,
         "organizationalUnitId": "{{ctx.companyBId}}",
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -671,7 +647,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <newParentId>,
         "organizationalUnitId": <newUnitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -703,7 +678,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls parent group",
         "parentId": null,
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -716,7 +690,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls child group",
         "parentId": "{{ctx.parentId}}",
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -740,7 +713,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls child group renamed",
         "parentId": "{{ctx.parentId}}",
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -753,7 +725,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls parent group renamed",
         "parentId": null,
         "organizationalUnitId": null,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -882,7 +853,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -912,19 +882,18 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller                  | placement                              | parentId                               | unitId                                 | appId                                  | account                 | accountId            | status |
-      | superadmin              | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 201    |
-      | rls-groups-admin        | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 201    |
-      | rls-groups-auditor      | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 403    |
-      | rls-ou-manager          | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   | user5                   | user5Id              | 201    |
-      | rls-ou-manager          | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null                                   | user5                   | user5Id              | 201    |
-      | rls-ou-manager          | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   | user5                   | user5Id              | 404    |
-      | rls-group-manager       | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   | user3                   | user3Id              | 201    |
-      | rls-group-manager       | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null                                   | user3                   | user3Id              | 201    |
-      | rls-group-manager       | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 404    |
-      | rls-accounts-admin      | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 403    |
-      | rls-accounts-auditor    | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 403    |
-      | rls-application-manager | linked to Intranet                     | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" | rls-application-manager | applicationManagerId | 403    |
+      | caller               | placement                              | parentId                               | unitId                                 | account | accountId | status |
+      | superadmin           | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 201    |
+      | rls-groups-admin     | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 201    |
+      | rls-groups-auditor   | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 403    |
+      | rls-ou-manager       | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | user5   | user5Id   | 201    |
+      | rls-ou-manager       | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | user5   | user5Id   | 201    |
+      | rls-ou-manager       | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | user5   | user5Id   | 404    |
+      | rls-group-manager    | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | user3   | user3Id   | 201    |
+      | rls-group-manager    | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | user3   | user3Id   | 201    |
+      | rls-group-manager    | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 404    |
+      | rls-accounts-admin   | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 403    |
+      | rls-accounts-auditor | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 403    |
 
   Scenario Outline: 302 - Should return <status> when <caller> removes a member from a group <placement>
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -934,7 +903,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -958,20 +926,19 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller                  | placement                              | parentId                               | unitId                                 | appId                                  | status |
-      | superadmin              | without parent nor organizational unit | null                                   | null                                   | null                                   | 204    |
-      | rls-groups-admin        | without parent nor organizational unit | null                                   | null                                   | null                                   | 204    |
-      | rls-groups-auditor      | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    |
-      | rls-ou-manager          | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   | 204    |
-      | rls-ou-manager          | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null                                   | 204    |
-      | rls-ou-manager          | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   | 404    |
-      | rls-group-manager       | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   | 204    |
-      | rls-group-manager       | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null                                   | 204    |
-      | rls-group-manager       | without parent nor organizational unit | null                                   | null                                   | null                                   | 404    |
-      | rls-accounts-admin      | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    |
-      | rls-accounts-auditor    | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    |
-      | rls-application-manager | linked to Intranet                     | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" | 404    |
-      | user1                   | without parent nor organizational unit | null                                   | null                                   | null                                   | 403    |
+      | caller               | placement                              | parentId                               | unitId                                 | status |
+      | superadmin           | without parent nor organizational unit | null                                   | null                                   | 204    |
+      | rls-groups-admin     | without parent nor organizational unit | null                                   | null                                   | 204    |
+      | rls-groups-auditor   | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | rls-ou-manager       | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | 204    |
+      | rls-ou-manager       | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | 204    |
+      | rls-ou-manager       | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | 404    |
+      | rls-group-manager    | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | 204    |
+      | rls-group-manager    | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | 204    |
+      | rls-group-manager    | without parent nor organizational unit | null                                   | null                                   | 404    |
+      | rls-accounts-admin   | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | rls-accounts-auditor | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | user1                | without parent nor organizational unit | null                                   | null                                   | 403    |
 
   ######################################################################
   ################## Managers ##########################################
@@ -985,7 +952,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": null,
         "extraParameters": {}
       }
       """
@@ -1045,7 +1011,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -1074,19 +1039,18 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller                  | placement                              | parentId                               | unitId                                 | appId                                  | account                 | accountId            | status |
-      | superadmin              | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 201    |
-      | rls-groups-admin        | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 201    |
-      | rls-groups-auditor      | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 403    |
-      | rls-ou-manager          | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null                                   | user5                   | user5Id              | 201    |
-      | rls-ou-manager          | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null                                   | user5                   | user5Id              | 201    |
-      | rls-ou-manager          | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null                                   | user5                   | user5Id              | 404    |
-      | rls-group-manager       | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null                                   | user3                   | user3Id              | 201    |
-      | rls-group-manager       | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null                                   | user3                   | user3Id              | 201    |
-      | rls-group-manager       | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 404    |
-      | rls-accounts-admin      | without parent nor organizational unit | null                                   | null                                   | null                                   | user3                   | user3Id              | 403    |
-      | rls-application-manager | linked to Intranet                     | null                                   | null                                   | "00000000-0000-4000-8000-00000000e001" | rls-application-manager | applicationManagerId | 403    |
-      | user1                   | without parent nor organizational unit | null                                   | null                                   | null                                   | user1                   | user1Id              | 403    |
+      | caller             | placement                              | parentId                               | unitId                                 | account | accountId | status |
+      | superadmin         | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 201    |
+      | rls-groups-admin   | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 201    |
+      | rls-groups-auditor | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 403    |
+      | rls-ou-manager     | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | user5   | user5Id   | 201    |
+      | rls-ou-manager     | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | user5   | user5Id   | 201    |
+      | rls-ou-manager     | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | user5   | user5Id   | 404    |
+      | rls-group-manager  | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | user3   | user3Id   | 201    |
+      | rls-group-manager  | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | user3   | user3Id   | 201    |
+      | rls-group-manager  | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 404    |
+      | rls-accounts-admin | without parent nor organizational unit | null                                   | null                                   | user3   | user3Id   | 403    |
+      | user1              | without parent nor organizational unit | null                                   | null                                   | user1   | user1Id   | 403    |
 
   Scenario Outline: 403 - Should return <status> when <caller> removes a manager of a group <placement>
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -1096,7 +1060,6 @@ Feature: Test the row-level security of the groups through the API
         "name": "Rls group",
         "parentId": <parentId>,
         "organizationalUnitId": <unitId>,
-        "applicationId": <appId>,
         "extraParameters": {}
       }
       """
@@ -1127,15 +1090,15 @@ Feature: Test the row-level security of the groups through the API
     Then  I expect status code is 204
 
     Examples:
-      | caller             | placement                              | parentId                               | unitId                                 | appId | status |
-      | superadmin         | without parent nor organizational unit | null                                   | null                                   | null  | 204    |
-      | rls-groups-admin   | without parent nor organizational unit | null                                   | null                                   | null  | 204    |
-      | rls-groups-auditor | without parent nor organizational unit | null                                   | null                                   | null  | 403    |
-      | rls-ou-manager     | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | null  | 204    |
-      | rls-ou-manager     | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | null  | 204    |
-      | rls-ou-manager     | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | null  | 404    |
-      | rls-group-manager  | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | null  | 204    |
-      | rls-group-manager  | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | null  | 204    |
-      | rls-group-manager  | without parent nor organizational unit | null                                   | null                                   | null  | 404    |
-      | rls-accounts-admin | without parent nor organizational unit | null                                   | null                                   | null  | 404    |
-      | user1              | without parent nor organizational unit | null                                   | null                                   | null  | 204    |
+      | caller             | placement                              | parentId                               | unitId                                 | status |
+      | superadmin         | without parent nor organizational unit | null                                   | null                                   | 204    |
+      | rls-groups-admin   | without parent nor organizational unit | null                                   | null                                   | 204    |
+      | rls-groups-auditor | without parent nor organizational unit | null                                   | null                                   | 403    |
+      | rls-ou-manager     | of Company B                           | null                                   | "00000000-0000-4000-8000-00000000000b" | 204    |
+      | rls-ou-manager     | of Division B1                         | null                                   | "00000000-0000-4000-8000-00000000000e" | 204    |
+      | rls-ou-manager     | of Company A                           | null                                   | "00000000-0000-4000-8000-00000000000a" | 404    |
+      | rls-group-manager  | under IT Department                    | "00000000-0000-4000-8000-000000009002" | "00000000-0000-4000-8000-00000000000a" | 204    |
+      | rls-group-manager  | under Developers                       | "00000000-0000-4000-8000-000000009004" | "00000000-0000-4000-8000-00000000000c" | 204    |
+      | rls-group-manager  | without parent nor organizational unit | null                                   | null                                   | 404    |
+      | rls-accounts-admin | without parent nor organizational unit | null                                   | null                                   | 404    |
+      | user1              | without parent nor organizational unit | null                                   | null                                   | 204    |

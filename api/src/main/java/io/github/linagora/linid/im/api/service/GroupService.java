@@ -47,8 +47,8 @@ public interface GroupService {
     /**
      * Creates a new group from the given request.
      *
-     * <p>The {@code code} must be unique. When provided, the parent group, the organizational unit and the
-     * application must exist.</p>
+     * <p>The {@code code} must be unique. When provided, the parent group and the organizational unit must
+     * exist.</p>
      *
      * <p>When the authenticated user manages the organizational unit of the group, directly or through one of its
      * ancestors, they also become a manager of the new group.</p>
@@ -129,8 +129,8 @@ public interface GroupService {
     /**
      * Updates the group with the given identifier.
      *
-     * <p>The {@code code} must remain unique. When provided, the parent group, the organizational unit and the
-     * application must exist, and the parent group must not create a cycle in the group hierarchy. The
+     * <p>The {@code code} must remain unique. When provided, the parent group and the organizational unit must
+     * exist, and the parent group must not create a cycle in the group hierarchy. The
      * {@code extraParameters} are only replaced when provided in the record; the stored value is kept otherwise.</p>
      *
      * @param userPrincipal the authenticated user

@@ -805,7 +805,6 @@ $$
         company_a_id   UUID;
         division_a1_id UUID;
         dept_a1_1_id   UUID;
-        linid_id       UUID;
     BEGIN
         SELECT act_id INTO admin_id FROM accounts WHERE email = 'admin@example.com' LIMIT 1;
         SELECT act_id INTO user3_id FROM accounts WHERE external_id = 'user3' LIMIT 1;
@@ -816,24 +815,22 @@ $$
         SELECT oun_id INTO division_a1_id FROM organizational_units WHERE name = 'Division A1' LIMIT 1;
         SELECT oun_id INTO dept_a1_1_id FROM organizational_units WHERE name = 'Dept A1-1' LIMIT 1;
 
-        SELECT app_id INTO linid_id FROM applications WHERE code = 'LINID' LIMIT 1;
-
         -- =========================================================
         -- 1. LEVEL 1 - ROOT GROUPS (no parent group)
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
-        VALUES ('00000000-0000-4000-8000-000000009001', NULL, root_id, NULL,
+        VALUES ('00000000-0000-4000-8000-000000009001', NULL, root_id,
                 'all-staff', 'All Staff',
                 'Every account of the organization.', 'all-staff@example.com',
                 admin_id, admin_id),
-               ('00000000-0000-4000-8000-000000009002', NULL, company_a_id, NULL,
+               ('00000000-0000-4000-8000-000000009002', NULL, company_a_id,
                 'it-department', 'IT Department',
                 'Information technology department of Company A.', NULL,
                 admin_id, admin_id),
                -- Every optional column left NULL: covers the empty cells of the
                -- groups list and the empty information cards of the details page.
-               ('00000000-0000-4000-8000-000000009003', NULL, NULL, NULL,
+               ('00000000-0000-4000-8000-000000009003', NULL, NULL,
                 'guests', 'Guests',
                 NULL, NULL,
                 admin_id, admin_id)
@@ -842,15 +839,15 @@ $$
         -- =========================================================
         -- 2. LEVEL 2 - children of IT Department
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
         VALUES ('00000000-0000-4000-8000-000000009004',
-                '00000000-0000-4000-8000-000000009002', division_a1_id, linid_id,
+                '00000000-0000-4000-8000-000000009002', division_a1_id,
                 'developers', 'Developers',
                 'Software development team.', 'developers@example.com',
                 admin_id, admin_id),
                ('00000000-0000-4000-8000-000000009005',
-                '00000000-0000-4000-8000-000000009002', division_a1_id, linid_id,
+                '00000000-0000-4000-8000-000000009002', division_a1_id,
                 'support', 'Support',
                 'Level 1 and level 2 user support.', 'support@example.com',
                 admin_id, admin_id)
@@ -861,10 +858,10 @@ $$
         -- Third level, so that the parent chain is deep enough to exercise
         -- the group closure paths.
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
         VALUES ('00000000-0000-4000-8000-000000009006',
-                '00000000-0000-4000-8000-000000009004', dept_a1_1_id, linid_id,
+                '00000000-0000-4000-8000-000000009004', dept_a1_1_id,
                 'backend-developers', 'Backend Developers',
                 'Developers working on the API.', 'backend-developers@example.com',
                 admin_id, admin_id)

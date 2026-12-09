@@ -335,7 +335,6 @@ command:
 | Manager of an organizational unit    | Groups of managed units, and their parents | In managed units           | Groups of managed units             | Groups of managed units    |
 | Manager of a group                   | Managed groups, and their parents          | Children of managed groups | Managed groups                      | Children of managed groups |
 | `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR` | Groups holding accounts                    | -                          | -                                   | -                          |
-| Manager of an application            | Groups linked to managed applications      | -                          | -                                   | -                          |
 | Any user                             | Groups they belong to                      | -                          | -                                   | -                          |
 
 - A managed group is a group the caller manages, or a group of a managed unit, or one of their descendants. A group
@@ -358,8 +357,8 @@ command:
 - The closure functions of the group hierarchy are `SECURITY DEFINER`, so that the paths are computed from every group,
   whatever the caller can read. `group_closures`, which decides the scope of the managers, is read by every user and
   written only by these functions: its single policy is a `SELECT` policy.
-- A group only references an organizational unit, a parent and an application that its author can read, whatever the
-  policies allow: the API answers `404 Not Found` otherwise.
+- A group only references an organizational unit and a parent that its author can read, whatever the policies allow:
+  the API answers `404 Not Found` otherwise.
 - `group_accounts` is read by the groups and accounts administrators and auditors, by the managers of the group and by
   the member. The managers of a group, in `managers`, are read by the groups administrators and auditors, by the
   managers of the group and by the manager themselves. A manager can remove themselves, and the last manager of a group

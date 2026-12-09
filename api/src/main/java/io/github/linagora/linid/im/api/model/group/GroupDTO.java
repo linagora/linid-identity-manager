@@ -89,13 +89,6 @@ public class GroupDTO {
     private UUID organizationalUnitId;
 
     /**
-     * Identifier of the application associated with the group.
-     */
-    @Schema(description = "Identifier of the application associated with the group",
-        example = "550e8400-e29b-41d4-a716-446655440000")
-    private UUID applicationId;
-
-    /**
      * Additional deployment-specific attributes stored as JSON.
      */
     @Schema(description = "Additional deployment-specific attributes stored as JSON")

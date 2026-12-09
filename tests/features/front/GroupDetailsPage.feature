@@ -46,10 +46,6 @@ Feature: Test Group details page
     Then I expect status code is 200
     And  I store 'rootId' as '{{response.body.content[0].id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/applications?code=LINID' with method 'GET'
-    Then I expect status code is 200
-    And  I store 'linidId' as '{{response.body.content[0].id}}' in context
-
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
       """
       {
@@ -58,8 +54,7 @@ Feature: Test Group details page
         "parentId": "00000000-0000-4000-8000-000000009002",
         "description": "A group dedicated to the details page tests",
         "email": "e2e-group-details@example.com",
-        "organizationalUnitId": "{{ctx.rootId}}",
-        "applicationId": "{{ctx.linidId}}"
+        "organizationalUnitId": "{{ctx.rootId}}"
       }
       """
     Then I expect status code is 201
@@ -86,7 +81,6 @@ Feature: Test Group details page
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--description"] [data-cy="value"]' contains "A group dedicated to the details page tests"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--organizationalUnitName"] [data-cy="title"]' contains "Unité organisationnelle"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--organizationalUnitName"] [data-cy="value"]' contains "root"
-    And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--applicationName"] [data-cy="value"]' contains "LINID - Identity Manager"
     And  I expect the HTML element '[data-cy="details-section_audit"]' to be visible
     And  I expect the HTML element '[data-cy="details-section_audit"] [data-cy="information-card--createdBy"] [data-cy="value"]' contains "admin_fn admin_ln"
     And  I expect the HTML element '[data-cy="details-section_audit"] [data-cy="information-card--insertDate"]' to be visible
@@ -116,7 +110,6 @@ Feature: Test Group details page
     And  I expect the HTML element '[data-cy="form-dialog_field-container_parentId"]' contains "Groupe parent"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_parentId"]' not contains "Groupe parent *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_organizationalUnitId"]' not contains "Unité organisationnelle *"
-    And  I expect the HTML element '[data-cy="form-dialog_field-container_applicationId"]' not contains "Application *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_description"]' not contains "Description *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_email"]' not contains "Email *"
     And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_confirm"]' contains "Enregistrer"
@@ -153,7 +146,6 @@ Feature: Test Group details page
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--description"] [data-cy="value"]' contains "An edited group"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--parentName"] [data-cy="value"]' contains "IT Department"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--organizationalUnitName"] [data-cy="value"]' contains "root"
-    And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--applicationName"] [data-cy="value"]' contains "LINID - Identity Manager"
 
     ## 204 Edit dialog should exclude the edited group from the parent group options
     When I click on '[data-cy="entity-profile-panel_edit-button"]'

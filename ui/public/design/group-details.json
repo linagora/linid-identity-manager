@@ -115,12 +115,6 @@
             "q-icon": { "color": "secondary", "name": "corporate_fare" },
             "q-card": {}
           }
-        },
-        "applicationName": {
-          "information-card": {
-            "q-icon": { "color": "secondary", "name": "apps" },
-            "q-card": {}
-          }
         }
       }
     },

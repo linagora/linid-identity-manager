@@ -173,6 +173,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot read, or taken by a concurrent request after the check: the API now answers `400 Bad Request`, with the key
   `error.application.code.already_exists`, instead of `500 Internal Server Error`.
 
+#### Frontend
+
+- Fixed the **theme colors of the demo and E2E environments**, whose configuration templates still used the default
+  Quasar palette and lacked the `background` and `background-search-bar` colors: the pages had no background color and
+  the search bar of the lists (smart filter) had no background. The templates now use the same theme variables as
+  `ui/public/config.json`.
+
 ## [0.12.3] - 2026-12-07
 
 ### Fixed

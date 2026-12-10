@@ -71,7 +71,6 @@ import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -81,6 +80,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -334,23 +334,27 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AccountSearchResultProjection> search(final UserPrincipal userPrincipal, final String term) {
-        var trimmed = Objects.requireNonNullElse(term, "").strip();
+    public Page<AccountSearchResultProjection> search(final UserPrincipal userPrincipal, final String term,
+                                                     final Pageable pageable) {
+        var raw = Objects.requireNonNullElse(term, "");
+        // PostgreSQL rejects a NUL character with an error: refuse every control character as a bad request instead.
+        // Checked before strip(), which would remove tabs and line breaks and turn such a term into a search of all.
+        if (raw.chars().anyMatch(Character::isISOControl)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.search.term_control_character"));
+        }
+
+        var trimmed = raw.strip();
         // Counts characters, not UTF-16 units: an emoji is one character.
         var length = trimmed.codePointCount(0, trimmed.length());
 
-        if (length < SEARCH_TERM_MIN_LENGTH || length > SEARCH_TERM_MAX_LENGTH) {
+        // An empty term finds every account: only a term the caller typed has to be long enough.
+        if ((length > 0 && length < SEARCH_TERM_MIN_LENGTH) || length > SEARCH_TERM_MAX_LENGTH) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
                 I18nMessage.of("error.account.search.term_length",
                     Map.of("min", SEARCH_TERM_MIN_LENGTH, "max", SEARCH_TERM_MAX_LENGTH))
             );
-        }
-
-        // PostgreSQL rejects a NUL character with an error: refuse every control character as a bad request instead.
-        if (trimmed.chars().anyMatch(Character::isISOControl)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of("error.account.search.term_control_character"));
         }
 
         if (!canSearchAccounts(userPermissionService.findByUser(userPrincipal))) {
@@ -359,7 +363,9 @@ public class AccountServiceImpl implements AccountService {
 
         rlsInterceptor.securize(userPrincipal);
 
-        return accountRepository.search(trimmed);
+        // The query fixes the order: a sort asked by the caller would be appended after it.
+        return accountRepository.search(StringUtils.defaultIfEmpty(trimmed, null),
+            PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
     }
 
     /**

@@ -403,17 +403,23 @@ class AccountControllerTest {
     }
 
     @Test
-    @DisplayName("Should search accounts and return 200 with their identity only")
-    void testSearch_shouldReturn200WithAccountSearchResultDTOs() {
+    @DisplayName("Should search accounts and return the page of their identity only, with the status of the page")
+    void testSearch_shouldReturnThePageOfAccountSearchResultDTOs() {
+        var pageable = PageRequest.of(0, 10);
         var result = mock(AccountSearchResultProjection.class);
         var dto = AccountSearchResultDTO.builder().id(UUID.randomUUID()).lastname("Doe").build();
-        when(accountService.search(userPrincipal, "doe")).thenReturn(List.of(result));
+        when(accountService.search(userPrincipal, "doe", pageable)).thenReturn(new PageImpl<>(List.of(result)));
         when(accountMapper.toDTO(result)).thenReturn(dto);
+        when(pagedResponseStatusResolver.resolve(any(Page.class)))
+            .thenAnswer(invocation -> ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+                .body(invocation.getArgument(0)));
 
-        ResponseEntity<List<AccountSearchResultDTO>> response = accountController.search(userPrincipal, "doe");
+        ResponseEntity<Page<AccountSearchResultDTO>> response = accountController.search(userPrincipal, "doe",
+            pageable);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(List.of(dto), response.getBody());
+        assertEquals(HttpStatus.PARTIAL_CONTENT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(List.of(dto), response.getBody().getContent());
     }
 
     @Test

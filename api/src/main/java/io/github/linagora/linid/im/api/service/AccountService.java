@@ -45,7 +45,6 @@ import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterD
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -121,19 +120,20 @@ public interface AccountService {
     AccountDistinctView findById(UserPrincipal userPrincipal, UUID id);
 
     /**
-     * Searches, among all the accounts, at most 50 whose first name, last name or email contains the term, case
-     * ignored, sorted by last name, first name, then email. Row-level security does not limit the search: the
-     * accounts found expose their identity only.
+     * Searches a page of the accounts, among all of them, whose first name, last name or email contains the term, case
+     * ignored, or of all the accounts when the term is missing, empty or only spaces, sorted by last name, first name,
+     * then email. Row-level security does not limit the search: the accounts found expose their identity only.
      *
      * @param userPrincipal the authenticated user
-     * @param term          the text to find, trimmed before the search
-     * @return the identity of the accounts found
+     * @param term          the text to find, trimmed before the search, or null to find every account
+     * @param pageable      the page to return; its sort is ignored
+     * @return a page of the identity of the accounts found
      * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 400} when the trimmed term
-     *     holds fewer than 2 or more than 100 characters or a control character, and {@code 403} when the caller is
-     *     neither the SUPER_ADMIN, the administrators manager, an accounts, organizational units, groups or
+     *     holds a single character, more than 100 characters or a control character, and {@code 403} when the caller
+     *     is neither the SUPER_ADMIN, the administrators manager, an accounts, organizational units, groups or
      *     applications administrator nor a manager
      */
-    List<AccountSearchResultProjection> search(UserPrincipal userPrincipal, String term);
+    Page<AccountSearchResultProjection> search(UserPrincipal userPrincipal, String term, Pageable pageable);
 
     /**
      * Checks whether an account exists for the given identifier.

@@ -197,14 +197,13 @@ FROM accounts a
 WHERE (SELECT can_search_accounts())
   -- ::TEXT: the call matches pg_catalog.lower(text) exactly, so that no lower(varchar) created in public can stand in
   -- for it and run with the rights of the owner.
-  AND (position(lower(term) IN lower(a.firstname::TEXT)) > 0
+  AND (term IS NULL
+    OR position(lower(term) IN lower(a.firstname::TEXT)) > 0
     OR position(lower(term) IN lower(a.lastname::TEXT)) > 0
     OR position(lower(term) IN lower(a.email::TEXT)) > 0)
-ORDER BY a.lastname, a.firstname, a.email
-LIMIT 50
 $$ LANGUAGE sql;
 
-COMMENT ON FUNCTION search_accounts(TEXT) IS 'Returns the id, first name, last name and email of at most 50 accounts, among all of them, whose first name, last name or email contains the term, case ignored, sorted by last name, first name, then email; no row when can_search_accounts() is false. The term is matched literally: % and _ are not wildcards.';
+COMMENT ON FUNCTION search_accounts(TEXT) IS 'Returns the id, first name, last name and email of the accounts, among all of them, whose first name, last name or email contains the term, case ignored, or of every account when the term is NULL; no row when can_search_accounts() is false. The term is matched literally: % and _ are not wildcards. The caller sorts and pages the rows.';
 
 CREATE OR REPLACE FUNCTION account_exists(target UUID)
     RETURNS BOOLEAN

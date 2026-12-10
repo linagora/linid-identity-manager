@@ -63,7 +63,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -111,9 +110,6 @@ class GroupServiceImplTest {
     private OrganizationalUnitService organizationalUnitService;
 
     @Mock
-    private ApplicationService applicationService;
-
-    @Mock
     private GroupMapper mapper;
 
 
@@ -132,8 +128,7 @@ class GroupServiceImplTest {
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
-        record = new GroupRecord("developers", "Developers", null, "desc", "developers@example.com", null, null,
-            Map.of());
+        record = new GroupRecord("developers", "Developers", null, "desc", "developers@example.com", null, Map.of());
     }
 
     @Test
@@ -142,12 +137,12 @@ class GroupServiceImplTest {
         var mapped = Group.builder().code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, record);
 
         var captor = ArgumentCaptor.forClass(Group.class);
-        verify(groupRepository).save(captor.capture());
+        verify(groupRepository).saveAndFlush(captor.capture());
 
         // The mapped entity must be the one persisted, unchanged.
         assertSame(mapped, captor.getValue());
@@ -155,7 +150,6 @@ class GroupServiceImplTest {
         // No reference is provided: none must be looked up.
         verify(groupRepository, never()).findById(any());
         verify(organizationalUnitService, never()).existsById(any(), any());
-        verify(applicationService, never()).findById(any(), any());
         // Without organizational unit, the creator never becomes a manager.
         verify(organizationalUnitService, never()).isManagedBy(any(), any(), any());
         verify(managerRepository, never()).save(any());
@@ -170,11 +164,11 @@ class GroupServiceImplTest {
     void testCreate_shouldAddCreatorAsManagerWhenOrganizationalUnitManager() {
         var organizationalUnitId = UUID.randomUUID();
         var withOrganizationalUnit = new GroupRecord("developers", "Developers", null, null, null,
-            organizationalUnitId, null, Map.of());
+            organizationalUnitId, Map.of());
         var mapped = Group.builder().id(UUID.randomUUID()).code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(withOrganizationalUnit, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitService.isManagedBy(userPrincipal, organizationalUnitId, userPrincipal.getId()))
             .thenReturn(true);
 
@@ -194,11 +188,11 @@ class GroupServiceImplTest {
     void testCreate_shouldNotAddCreatorAsManagerWhenNotOrganizationalUnitManager() {
         var organizationalUnitId = UUID.randomUUID();
         var withOrganizationalUnit = new GroupRecord("developers", "Developers", null, null, null,
-            organizationalUnitId, null, Map.of());
+            organizationalUnitId, Map.of());
         var mapped = Group.builder().id(UUID.randomUUID()).code("developers").build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(mapper.toEntity(withOrganizationalUnit, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitService.isManagedBy(userPrincipal, organizationalUnitId, userPrincipal.getId()))
             .thenReturn(false);
 
@@ -213,21 +207,19 @@ class GroupServiceImplTest {
     void testCreate_withExistingReferences() {
         var parentId = UUID.randomUUID();
         var organizationalUnitId = UUID.randomUUID();
-        var applicationId = UUID.randomUUID();
         var withReferences = new GroupRecord("developers", "Developers", parentId, null, null,
-            organizationalUnitId, applicationId, Map.of());
+            organizationalUnitId, Map.of());
         var mapped = Group.builder().code("developers").parentId(parentId).build();
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(groupRepository.existsById(parentId)).thenReturn(true);
         when(mapper.toEntity(withReferences, userPrincipal)).thenReturn(mapped);
-        when(groupRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(groupRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, withReferences);
 
         assertSame(mapped, result);
         verify(groupAncestorRepository, never()).existsByGroupIdAndAncestorId(any(), any());
         verify(organizationalUnitService).existsById(userPrincipal, organizationalUnitId);
-        verify(applicationService).findById(userPrincipal, applicationId);
     }
 
     @Test
@@ -238,14 +230,47 @@ class GroupServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.group.code.already_exists", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        verify(groupRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("create should throw 400 when the code is used by a group that the caller cannot read")
+    void testCreate_shouldThrow400WhenUniqueConstraintIsViolated() {
+        var mapped = Group.builder().code("developers").build();
+        when(groupRepository.existsByCode("developers")).thenReturn(false);
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new SQLException("duplicate key value violates unique constraint \"groups_code_key\"", "23505")))
+            .when(groupRepository).saveAndFlush(any());
+
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.group.code.already_exists", exception.getError().key());
+        verify(managerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create should rethrow a data integrity violation that is not a unique violation")
+    void testCreate_shouldRethrowViolationThatIsNotUnique() {
+        var mapped = Group.builder().code("developers").build();
+        var violation = new DataIntegrityViolationException("check",
+            new SQLException("new row violates check constraint", "23514"));
+        when(groupRepository.existsByCode("developers")).thenReturn(false);
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
+        doThrow(violation).when(groupRepository).saveAndFlush(any());
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> service.create(userPrincipal, record));
+
+        assertSame(violation, exception);
     }
 
     @Test
     @DisplayName("create should throw when the parent group does not exist")
     void testCreate_shouldThrowWhenParentAbsent() {
         var parentId = UUID.randomUUID();
-        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, null, Map.of());
+        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, Map.of());
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         when(groupRepository.existsById(parentId)).thenReturn(false);
 
@@ -260,7 +285,7 @@ class GroupServiceImplTest {
     void testCreate_shouldThrowWhenOrganizationalUnitAbsent() {
         var organizationalUnitId = UUID.randomUUID();
         var withOrganizationalUnit = new GroupRecord("developers", "Developers", null, null, null,
-            organizationalUnitId, null, Map.of());
+            organizationalUnitId, Map.of());
         when(groupRepository.existsByCode("developers")).thenReturn(false);
         doThrow(new ApiException(404, I18nMessage.of("error.organizational.unit.not_found")))
             .when(organizationalUnitService).existsById(userPrincipal, organizationalUnitId);
@@ -269,23 +294,31 @@ class GroupServiceImplTest {
             () -> service.create(userPrincipal, withOrganizationalUnit));
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.organizational.unit.not_found", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        verify(groupRepository, never()).saveAndFlush(any());
     }
 
-    @Test
-    @DisplayName("create should propagate the application service error when the application does not exist")
-    void testCreate_shouldThrowWhenApplicationAbsent() {
-        var applicationId = UUID.randomUUID();
-        var withApplication = new GroupRecord("developers", "Developers", null, null, null, null, applicationId,
+    @ParameterizedTest
+    @CsvSource({
+        "groups_parent_id_fkey, error.group.not_found",
+        "groups_oun_id_fkey, error.organizational.unit.not_found"
+    })
+    @DisplayName("create should throw the 404 of a reference that a concurrent request deleted after the checks")
+    void testCreate_shouldThrowNotFoundWhenDatabaseRejectsReference(final String constraint, final String errorKey) {
+        var parentId = UUID.randomUUID();
+        var withReferences = new GroupRecord("developers", "Developers", parentId, null, null, UUID.randomUUID(),
             Map.of());
         when(groupRepository.existsByCode("developers")).thenReturn(false);
-        when(applicationService.findById(userPrincipal, applicationId))
-            .thenThrow(new ApiException(404, I18nMessage.of("error.application.not_found")));
+        when(groupRepository.existsById(parentId)).thenReturn(true);
+        var sqlException = new SQLException(
+            "insert or update on table \"groups\" violates foreign key constraint \"" + constraint + "\"", "23503");
+        doThrow(new DataIntegrityViolationException("foreign key",
+            new ConstraintViolationException("could not execute statement", sqlException, constraint)))
+            .when(groupRepository).saveAndFlush(any());
 
-        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, withApplication));
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, withReferences));
+
         assertEquals(404, exception.getStatusCode());
-        assertEquals("error.application.not_found", exception.getError().key());
-        verify(groupRepository, never()).save(any());
+        assertEquals(errorKey, exception.getError().key());
     }
 
     @Test
@@ -339,9 +372,8 @@ class GroupServiceImplTest {
         var id = UUID.randomUUID();
         var parentId = UUID.randomUUID();
         var organizationalUnitId = UUID.randomUUID();
-        var applicationId = UUID.randomUUID();
         var update = new GroupRecord("developers", "Developers", parentId, "desc", "developers@example.com",
-            organizationalUnitId, applicationId, Map.of("team", "core"));
+            organizationalUnitId, Map.of("team", "core"));
         var existing = Group.builder().id(id).code("old-code").name("Old name").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -365,11 +397,9 @@ class GroupServiceImplTest {
         assertEquals("desc", saved.getDescription());
         assertEquals("developers@example.com", saved.getEmail());
         assertEquals(organizationalUnitId, saved.getOrganizationalUnitId());
-        assertEquals(applicationId, saved.getApplicationId());
         assertEquals(Map.of("team", "core"), saved.getExtraParameters());
         assertEquals(userPrincipal.getId(), saved.getUpdatedBy());
         verify(organizationalUnitService).existsById(userPrincipal, organizationalUnitId);
-        verify(applicationService).findById(userPrincipal, applicationId);
 
         var inOrder = inOrder(rlsInterceptor, groupRepository);
         inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
@@ -395,7 +425,7 @@ class GroupServiceImplTest {
     void testUpdate_shouldThrowWhenParentAbsent() {
         var id = UUID.randomUUID();
         var parentId = UUID.randomUUID();
-        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, null, Map.of());
+        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, Map.of());
         var existing = Group.builder().id(id).code("developers").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -411,7 +441,7 @@ class GroupServiceImplTest {
     @DisplayName("update should throw when the group is set as its own parent")
     void testUpdate_shouldThrowWhenParentIsSelf() {
         var id = UUID.randomUUID();
-        var selfParent = new GroupRecord("developers", "Developers", id, null, null, null, null, Map.of());
+        var selfParent = new GroupRecord("developers", "Developers", id, null, null, null, Map.of());
         var existing = Group.builder().id(id).code("developers").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -429,8 +459,7 @@ class GroupServiceImplTest {
     void testUpdate_shouldThrowWhenParentIsDescendant() {
         var id = UUID.randomUUID();
         var grandChildId = UUID.randomUUID();
-        var descendantParent = new GroupRecord("developers", "Developers", grandChildId, null, null, null, null,
-            Map.of());
+        var descendantParent = new GroupRecord("developers", "Developers", grandChildId, null, null, null, Map.of());
         var existing = Group.builder().id(id).code("developers").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -450,7 +479,7 @@ class GroupServiceImplTest {
     void testUpdate_shouldThrowWhenDatabaseRejectsCycle() {
         var id = UUID.randomUUID();
         var parentId = UUID.randomUUID();
-        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, null, Map.of());
+        var withParent = new GroupRecord("developers", "Developers", parentId, null, null, null, Map.of());
         var existing = Group.builder().id(id).code("developers").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -486,8 +515,7 @@ class GroupServiceImplTest {
     @ParameterizedTest
     @CsvSource({
         "groups_parent_id_fkey, error.group.not_found",
-        "groups_oun_id_fkey, error.organizational.unit.not_found",
-        "groups_app_id_fkey, error.application.not_found"
+        "groups_oun_id_fkey, error.organizational.unit.not_found"
     })
     @DisplayName("update should throw the 404 of a reference that the database rejects as deleted concurrently")
     void testUpdate_shouldThrowNotFoundWhenDatabaseRejectsDeletedReference(final String constraint,
@@ -495,7 +523,7 @@ class GroupServiceImplTest {
         var id = UUID.randomUUID();
         var parentId = UUID.randomUUID();
         var withReferences = new GroupRecord("developers", "Developers", parentId, null, null, UUID.randomUUID(),
-            UUID.randomUUID(), Map.of());
+            Map.of());
         var existing = Group.builder().id(id).code("developers").build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -578,7 +606,7 @@ class GroupServiceImplTest {
     @DisplayName("update should keep the stored extra parameters when the record omits them")
     void testUpdate_shouldKeepExtraParametersWhenOmitted() {
         var id = UUID.randomUUID();
-        var withoutExtraParameters = new GroupRecord("developers", "Developers", null, null, null, null, null, null);
+        var withoutExtraParameters = new GroupRecord("developers", "Developers", null, null, null, null, null);
         var existing = Group.builder().id(id).code("developers").extraParameters(Map.of("team", "core")).build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));
         when(groupRepository.existsByCodeAndIdNot("developers", id)).thenReturn(false);
@@ -743,7 +771,7 @@ class GroupServiceImplTest {
     @DisplayName("update should replace the stored extra parameters when the record provides them")
     void testUpdate_shouldOverrideExtraParametersWhenProvided() {
         var id = UUID.randomUUID();
-        var withExtraParameters = new GroupRecord("developers", "Developers", null, null, null, null, null,
+        var withExtraParameters = new GroupRecord("developers", "Developers", null, null, null, null,
             Map.of("team", "platform"));
         var existing = Group.builder().id(id).code("developers").extraParameters(Map.of("team", "core")).build();
         when(groupRepository.findById(id)).thenReturn(Optional.of(existing));

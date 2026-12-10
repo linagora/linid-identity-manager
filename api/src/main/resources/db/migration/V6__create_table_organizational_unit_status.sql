@@ -39,8 +39,16 @@ EXECUTE FUNCTION f_audit('organizational_unit=oun_id');
 -- fall back to a constant system UUID when the source unit has no creator /
 -- updater (e.g. the bootstrap 'root' unit), since organizational_units allows
 -- NULL there while organizational_unit_status requires NOT NULL.
+-- SECURITY DEFINER: the status is created for any caller allowed to create the
+-- organizational unit, while row-level security keeps the status table to the
+-- SUPER_ADMIN. EXECUTE is revoked from PUBLIC, otherwise any database account
+-- could attach the function to its own table and forge status rows; firing the
+-- trigger does not need this privilege.
 CREATE OR REPLACE FUNCTION f_init_organizational_unit_status()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     INSERT INTO organizational_unit_status (oun_id, created_by, updated_by)
@@ -52,6 +60,8 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION f_init_organizational_unit_status() FROM PUBLIC;
 
 CREATE TRIGGER tg_organizational_unit_status_init
     AFTER INSERT

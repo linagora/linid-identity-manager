@@ -76,6 +76,13 @@ Feature: Test Application details page display
       """
     Then I expect status code is 201
     And  I store 'applicationId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.applicationId}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000a001"
+      }
+      """
+    Then I expect status code is 201
 
     When I click on '[data-cy="item_moduleApplicationsPage"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/applications"

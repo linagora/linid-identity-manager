@@ -132,6 +132,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Create a new organizational unit")
     @ApiResponse(responseCode = "201", description = "Organizational unit successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Parent organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -235,6 +237,7 @@ public class OrganizationalUnitController {
     @ApiResponse(responseCode = "201", description = "Account successfully attached")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already attached",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to attach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit, account or role not found",
         content = @Content)
     public ResponseEntity<OrganizationalUnitAccountDTO> attachAccount(
@@ -260,6 +263,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Update the relationship between an account and an organizational unit")
     @ApiResponse(responseCode = "200", description = "Relationship successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account relationship",
+        content = @Content)
     @ApiResponse(responseCode = "404",
         description = "Organizational unit not found, account not attached or functional role not found",
         content = @Content)
@@ -285,6 +290,7 @@ public class OrganizationalUnitController {
     @DeleteMapping("/{organizationalUnitId}/accounts/{accountId}")
     @Operation(summary = "Detach an account from an organizational unit")
     @ApiResponse(responseCode = "204", description = "Account successfully detached")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to detach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found or account not attached",
         content = @Content)
     public ResponseEntity<Void> detachAccount(
@@ -340,6 +346,7 @@ public class OrganizationalUnitController {
     @ApiResponse(responseCode = "201", description = "Manager successfully added")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to name this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit or account not found",
         content = @Content)
     public ResponseEntity<ManagerDTO> addManager(
@@ -364,6 +371,7 @@ public class OrganizationalUnitController {
     @DeleteMapping("/{organizationalUnitId}/managers/{accountId}")
     @Operation(summary = "Remove a manager from an organizational unit")
     @ApiResponse(responseCode = "204", description = "Manager successfully removed")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to remove this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit or manager not found",
         content = @Content)
     public ResponseEntity<Void> removeManager(
@@ -389,6 +397,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Update the organizational unit")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -411,6 +421,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Suspend an organizational unit (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully suspended")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitViewDTO> suspend(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -434,6 +446,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Reactivate an organizational unit (lifts its suspension)")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully reactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitViewDTO> reactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -455,6 +469,8 @@ public class OrganizationalUnitController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an organizational unit by ID")
     @ApiResponse(responseCode = "204", description = "Organizational unit successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

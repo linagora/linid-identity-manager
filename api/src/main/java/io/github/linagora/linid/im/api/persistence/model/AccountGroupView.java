@@ -152,22 +152,6 @@ public class AccountGroupView extends AbstractViewEntity {
     private String organizationalUnitName;
 
     /**
-     * Identifier of the application associated with the group.
-     */
-    @Column(name = "app_id")
-    @FilterType(type = UUID.class)
-    @QueryFilterField(type = UUID.class, description = "Identifier of the application associated with the group")
-    private UUID applicationId;
-
-    /**
-     * Name of the application associated with the group.
-     */
-    @Column(name = "application_name")
-    @FilterType(type = String.class)
-    @QueryFilterField(type = String.class, description = "Name of the application associated with the group")
-    private String applicationName;
-
-    /**
      * Additional deployment-specific attributes associated with the relationship between the account
      * and the group.
      */

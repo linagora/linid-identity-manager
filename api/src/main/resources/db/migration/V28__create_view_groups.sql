@@ -4,8 +4,6 @@ SELECT g.grp_id,
        parent.name                                                     AS parent_name,
        g.oun_id,
        ou.name                                                         AS organizational_unit_name,
-       g.app_id,
-       app.name                                                        AS application_name,
        g.code,
        g.name,
        g.description,
@@ -18,19 +16,16 @@ SELECT g.grp_id,
 FROM groups g
          LEFT OUTER JOIN groups parent ON parent.grp_id = g.parent_id
          LEFT OUTER JOIN organizational_units ou ON ou.oun_id = g.oun_id
-         LEFT OUTER JOIN applications app ON app.app_id = g.app_id
          LEFT OUTER JOIN accounts creator ON creator.act_id = g.created_by
          LEFT OUTER JOIN accounts updater ON updater.act_id = g.updated_by;
 
-COMMENT ON VIEW groups_view IS 'Read-only view exposing group records with the name of the parent group, the name of the associated organizational unit and application, and createdBy/updatedBy resolved to the full name (firstname + lastname) of the referenced account.';
+COMMENT ON VIEW groups_view IS 'Read-only view exposing group records with the name of the parent group, the name of the associated organizational unit, and createdBy/updatedBy resolved to the full name (firstname + lastname) of the referenced account.';
 
 COMMENT ON COLUMN groups_view.grp_id IS 'Group unique identifier (UUID).';
 COMMENT ON COLUMN groups_view.parent_id IS 'Optional identifier of the parent group.';
 COMMENT ON COLUMN groups_view.parent_name IS 'Name of the parent group. Resolved via LEFT OUTER JOIN on groups.grp_id; NULL when the group has no parent.';
 COMMENT ON COLUMN groups_view.oun_id IS 'Optional identifier of the organizational unit associated with the group.';
 COMMENT ON COLUMN groups_view.organizational_unit_name IS 'Name of the associated organizational unit. Resolved via LEFT OUTER JOIN on organizational_units.oun_id; NULL when the group has no organizational unit.';
-COMMENT ON COLUMN groups_view.app_id IS 'Optional identifier of the application associated with the group.';
-COMMENT ON COLUMN groups_view.application_name IS 'Name of the associated application. Resolved via LEFT OUTER JOIN on applications.app_id; NULL when the group has no application.';
 COMMENT ON COLUMN groups_view.code IS 'Functional unique identifier of the group.';
 COMMENT ON COLUMN groups_view.name IS 'Human-readable name of the group.';
 COMMENT ON COLUMN groups_view.description IS 'Optional free-text description of the group.';

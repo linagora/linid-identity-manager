@@ -571,18 +571,6 @@
             "afterDate": "The date must be after today."
           }
         }
-      },
-      "organizationalUnit": {
-        "label": "Organizational unit *",
-        "validation": {
-          "required": "This field is required."
-        }
-      },
-      "roleId": {
-        "label": "Functional role *",
-        "validation": {
-          "required": "This field is required."
-        }
       }
     }
   },

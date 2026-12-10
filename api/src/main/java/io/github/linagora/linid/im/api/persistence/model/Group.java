@@ -50,7 +50,7 @@ import org.hibernate.type.SqlTypes;
  * Represents a group within the system.
  *
  * <p>A group is identified by a unique functional code and may optionally belong to a parent group and be
- * associated with an organizational unit and an application.</p>
+ * associated with an organizational unit.</p>
  *
  * <p>This entity is mapped to the {@code groups} database table. UUID identifiers are automatically generated
  * and dynamic inserts are enabled to allow database-level default values when applicable.</p>
@@ -122,13 +122,6 @@ public class Group extends AbstractEntity {
     @Column(name = "oun_id")
     @FilterType(type = UUID.class)
     private UUID organizationalUnitId;
-
-    /**
-     * Optional identifier of the application associated with the group.
-     */
-    @Column(name = "app_id")
-    @FilterType(type = UUID.class)
-    private UUID applicationId;
 
     /**
      * Additional deployment-specific attributes stored as JSON.

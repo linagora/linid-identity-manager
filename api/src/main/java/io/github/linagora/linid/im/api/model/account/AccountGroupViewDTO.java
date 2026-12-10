@@ -101,20 +101,6 @@ public class AccountGroupViewDTO {
     private String organizationalUnitName;
 
     /**
-     * Identifier of the application associated with the group.
-     */
-    @Schema(description = "Identifier of the application associated with the group",
-        example = "550e8400-e29b-41d4-a716-446655440000")
-    private UUID applicationId;
-
-    /**
-     * Name of the application associated with the group.
-     */
-    @Schema(description = "Name of the application associated with the group",
-        example = "LINID - Identity Manager")
-    private String applicationName;
-
-    /**
      * Additional deployment-specific attributes associated with the relationship between the account
      * and the group.
      */

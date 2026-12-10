@@ -27,6 +27,7 @@
   "error.account.status.validity_period_start_required": "Account {id} status cannot be updated: validity period start date is required.",
   "error.account.creation.validity_period_start_required": "Account for {email} cannot be created: validity period start date is required.",
   "error.account.creation.validity_period_start_in_past": "Account for {email} cannot be created: the validity period start date ({start}) must be greater than or equal to today.",
+  "error.account.creation.role_without_organizational_unit": "Account for {email} cannot be created: a functional role is given without an organizational unit.",
   "error.organizational.unit.root": "The organizational unit name/type 'root' is reserved for system use.",
   "error.organizational.unit.root.delete": "The 'root' organizational unit cannot be deleted.",
   "error.organizational.unit.root.update": "The 'root' organizational unit cannot be updated.",

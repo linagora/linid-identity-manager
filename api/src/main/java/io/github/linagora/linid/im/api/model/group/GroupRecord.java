@@ -43,7 +43,6 @@ import java.util.UUID;
  * @param description          optional free-text description of the group
  * @param email                optional email address of the group
  * @param organizationalUnitId optional identifier of the organizational unit associated with the group
- * @param applicationId        optional identifier of the application associated with the group
  * @param extraParameters      additional deployment-specific attributes stored as JSON
  */
 @Schema(description = "Request payload for creating or updating a group")
@@ -73,10 +72,6 @@ public record GroupRecord(
     @Schema(description = "Identifier of the organizational unit associated with the group",
         example = "550e8400-e29b-41d4-a716-446655440000")
     UUID organizationalUnitId,
-
-    @Schema(description = "Identifier of the application associated with the group",
-        example = "550e8400-e29b-41d4-a716-446655440000")
-    UUID applicationId,
 
     @Schema(description = "Additional deployment-specific attributes stored as JSON")
     Map<String, Object> extraParameters

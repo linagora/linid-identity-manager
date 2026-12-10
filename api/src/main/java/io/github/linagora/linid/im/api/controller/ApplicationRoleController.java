@@ -97,6 +97,8 @@ public class ApplicationRoleController {
     @Operation(summary = "Create a new application role")
     @ApiResponse(responseCode = "201", description = "Application role successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create a role for this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     public ResponseEntity<ApplicationRoleDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -171,6 +173,8 @@ public class ApplicationRoleController {
     @Operation(summary = "Update an application role")
     @ApiResponse(responseCode = "200", description = "Application role successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this application role",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application role not found", content = @Content)
     public ResponseEntity<ApplicationRoleDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -194,6 +198,8 @@ public class ApplicationRoleController {
     @DeleteMapping("/{roleId}")
     @Operation(summary = "Delete an application role by ID")
     @ApiResponse(responseCode = "204", description = "Application role successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this application role",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application role not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

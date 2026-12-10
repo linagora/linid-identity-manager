@@ -129,8 +129,9 @@ public class GroupController {
     @Operation(summary = "Create a new group")
     @ApiResponse(responseCode = "201", description = "Group successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Referenced parent group, organizational unit or application"
-        + " not found", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create this group", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Referenced parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @Valid @RequestBody final GroupRecord group) {
@@ -225,6 +226,7 @@ public class GroupController {
     @ApiResponse(responseCode = "201", description = "Account successfully attached")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already attached",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to attach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group or account not found", content = @Content)
     public ResponseEntity<GroupAccountDTO> attachAccount(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -247,6 +249,7 @@ public class GroupController {
     @DeleteMapping("/{groupId}/accounts/{accountId}")
     @Operation(summary = "Detach an account from a group")
     @ApiResponse(responseCode = "204", description = "Account successfully detached")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to detach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group not found or account not attached", content = @Content)
     public ResponseEntity<Void> detachAccount(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -299,6 +302,7 @@ public class GroupController {
     @ApiResponse(responseCode = "201", description = "Manager successfully added")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to name this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group or account not found", content = @Content)
     public ResponseEntity<ManagerDTO> addManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -321,6 +325,7 @@ public class GroupController {
     @DeleteMapping("/{groupId}/managers/{accountId}")
     @Operation(summary = "Remove a manager from a group")
     @ApiResponse(responseCode = "204", description = "Manager successfully removed")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to remove this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group or manager not found", content = @Content)
     public ResponseEntity<Void> removeManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -344,8 +349,9 @@ public class GroupController {
     @Operation(summary = "Update a group")
     @ApiResponse(responseCode = "200", description = "Group successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Group, parent group, organizational unit or application not"
-        + " found", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this group", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Group, parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id,
@@ -365,6 +371,7 @@ public class GroupController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a group by ID")
     @ApiResponse(responseCode = "204", description = "Group successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this group", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

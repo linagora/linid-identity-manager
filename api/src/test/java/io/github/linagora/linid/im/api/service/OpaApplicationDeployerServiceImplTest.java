@@ -140,9 +140,10 @@ class OpaApplicationDeployerServiceImplTest {
         verify(applicationService).findById(userPrincipal, id);
         verify(opaService).publish(application);
         verify(applicationRepository).save(any());
-        var inOrder = inOrder(rlsInterceptor, applicationService);
+        var inOrder = inOrder(rlsInterceptor, applicationService, applicationRepository, opaService);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         inOrder.verify(applicationService).findById(userPrincipal, id);
+        inOrder.verify(opaService).publish(application);
         // The deployment requested by a user must keep the user's RLS context, never a full access.
         verify(rlsInterceptor, never()).securizeAsSystem();
     }

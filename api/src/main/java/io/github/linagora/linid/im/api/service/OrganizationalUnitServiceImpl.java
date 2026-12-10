@@ -63,6 +63,7 @@ import io.github.zorin95670.specification.SpringQueryFilterSpecification;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -77,6 +78,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
 
 /**
  * Default implementation of {@link OrganizationalUnitService}.
@@ -228,18 +232,22 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
 
         if (organizationalUnitRepository.findByNameAndType(organizationalUnit.name(), organizationalUnit.type())
             .isPresent()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of(
-                    "error.organizational.unit.already_exists",
-                    Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
-                )
-            );
+            throw alreadyExists(organizationalUnit);
         }
 
         var entity = mapper.toEntity(organizationalUnit, userPrincipal);
 
-        entity = organizationalUnitRepository.save(entity);
+        // The check above only finds the organizational units that the caller can read, while the unique constraint
+        // covers all of them; a concurrent request can also take the name and type after the check.
+        try {
+            entity = organizationalUnitRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw alreadyExists(organizationalUnit);
+            }
+
+            throw e;
+        }
 
         var relation = relationMapper.toEntity(entity, parent, userPrincipal);
 
@@ -468,13 +476,7 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         ));
 
         if (!organizationalUnitRepository.findAll(specifications).isEmpty()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of(
-                    "error.organizational.unit.already_exists",
-                    Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
-                )
-            );
+            throw alreadyExists(organizationalUnit);
         }
 
         var entity = findById(userPrincipal, id);
@@ -486,7 +488,33 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
             entity.setExtraParameters(organizationalUnit.extraParameters());
         }
 
-        return organizationalUnitRepository.save(entity);
+        // The check above only finds the organizational units that the caller can read, while the unique constraint
+        // covers all of them; a concurrent request can also take the name and type after the check.
+        try {
+            return organizationalUnitRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw alreadyExists(organizationalUnit);
+            }
+
+            throw e;
+        }
+    }
+
+    /**
+     * Builds the error of a name and type already used by another organizational unit.
+     *
+     * @param organizationalUnit the organizational unit whose name and type are already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException alreadyExists(final OrganizationalUnitRecord organizationalUnit) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of(
+                "error.organizational.unit.already_exists",
+                Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
+            )
+        );
     }
 
     @Override

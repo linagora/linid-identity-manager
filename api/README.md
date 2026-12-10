@@ -94,15 +94,15 @@ The SUPER_ADMIN is declared by configuration, never stored in the database: the 
 
 ### Database
 
-| Variable                  | Description                                                                                                                                                | Required |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                            | Yes      |
-| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                            | Yes      |
-| `DATABASE_NAME`           | Database name                                                                                                                                              | Yes      |
-| `DATABASE_USER`           | Application database user, which must not be a superuser, own the tables or have the `BYPASSRLS` attribute (see [Row-Level Security](#row-level-security)) | Yes      |
-| `DATABASE_PASSWORD`       | Application database password                                                                                                                              | Yes      |
-| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                           | Yes      |
-| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                       | Yes      |
+| Variable                  | Description                                                                                                                                                                                              | Required |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                                                                          | Yes      |
+| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                                                                          | Yes      |
+| `DATABASE_NAME`           | Database name                                                                                                                                                                                            | Yes      |
+| `DATABASE_USER`           | Application database user, which must not be a superuser, own the tables or have the `BYPASSRLS` attribute, and must be a member of `linid_runtime_role` (see [Row-Level Security](#row-level-security)) | Yes      |
+| `DATABASE_PASSWORD`       | Application database password                                                                                                                                                                            | Yes      |
+| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                                                                         | Yes      |
+| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                                                                     | Yes      |
 
 ### Authentication
 
@@ -263,22 +263,32 @@ not see:
 - `managed_organizational_units()`: the organizational units managed by the caller, with their descendants
 - `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
   descendants
+- `managed_applications()`: the applications managed by the caller
+- `applications_with_accounts()`: the applications on which an account has computed rights, without exposing these
+  rights
+
+`DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: these
+functions and `parents_of_managed_groups()` revoke `EXECUTE` from `PUBLIC` and grant it to this role only, so that no
+other database account reads through them what the policies hide.
 
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
 
-| Caller                                                                           | Read                                    | Create | Update                                                | Delete        |
-| -------------------------------------------------------------------------------- | --------------------------------------- | ------ | ----------------------------------------------------- | ------------- |
-| SUPER_ADMIN                                                                      | All                                     | All    | All                                                   | All           |
-| `ACCOUNTS_ADMIN`                                                                 | All                                     | All    | Not protected                                         | Not protected |
-| `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                                     | -      | -                                                     | -             |
-| Manager of an organizational unit                                                | Attached to a managed unit              | -      | Attached to a managed unit, not protected             | -             |
-| `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group                     | -      | -                                                     | -             |
-| Manager of a group                                                               | Attached to a managed group             | -      | -                                                     | -             |
-| Any user                                                                         | Own account                             | -      | -                                                     | -             |
+| Caller                                                                           | Read                        | Create            | Update                                    | Delete        |
+| -------------------------------------------------------------------------------- | --------------------------- | ----------------- | ----------------------------------------- | ------------- |
+| SUPER_ADMIN                                                                      | All                         | All               | All                                       | All           |
+| `ACCOUNTS_ADMIN`                                                                 | All                         | All               | Not protected                             | Not protected |
+| `ACCOUNTS_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR` | All                         | -                 | -                                         | -             |
+| Manager of an organizational unit                                                | Attached to a managed unit  | -                 | Attached to a managed unit, not protected | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                 | Attached to a group         | -                 | -                                         | -             |
+| Manager of a group                                                               | Attached to a managed group | -                 | -                                         | -             |
+| Any user                                                                         | Own account                 | -                 | -                                         | -             |
 
 - `accounts` follows this table. One attachment to a managed organizational unit is enough, whatever the other
   attachments of the account, and detaching the account takes the right away.
+- The organizational unit and the functional role of a new account are optional. When an organizational unit is given,
+  the API creates the account with its attachment to the unit. A functional role given without organizational unit
+  answers `400 Bad Request`.
 - `account_status` is read like the account. It is created and updated (suspension, deactivation, reactivation) like
   the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
 - `account_payloads` has no policy: only `sync-api` reads and writes it.
@@ -286,6 +296,127 @@ does not allow is denied, and a table with RLS returns no row when no context is
   API locks the account for update before calling `sync-api`, and answers `403 Forbidden` to a caller who can only
   read it.
 
-An account the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
-row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in
-the database for lack of privilege: the API answers `403 Forbidden` too, with the same key.
+`V39__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
+command:
+
+| Caller                                                   | Read `organizational_units`                       | Create, delete | Update, change the status | Attach accounts | Name managers |
+| -------------------------------------------------------- | ------------------------------------------------- | -------------- | ------------------------- | --------------- | ------------- |
+| SUPER_ADMIN                                              | All                                               | All            | All                       | All             | All           |
+| `ORGANIZATIONAL_UNITS_ADMIN`                             | All                                               | All            | -                         | -               | All           |
+| `ORGANIZATIONAL_UNITS_AUDITOR`                           | All                                               | -              | -                         | -               | -             |
+| Manager of an organizational unit                        | Managed units                                     | -              | Managed units             | Managed units   | Managed units |
+| `ACCOUNTS_ADMIN`                                         | Units holding accounts                            | -              | -                         | All             | -             |
+| `ACCOUNTS_AUDITOR`                                       | Units holding accounts                            | -              | -                         | -               | -             |
+| `ROLES_ADMIN`, `ROLES_AUDITOR`                           | Units giving a functional role to an account      | -              | -                         | -               | -             |
+| `GROUPS_ADMIN`, `GROUPS_AUDITOR`, manager of a group     | Units of the groups they can read                 | -              | -                         | -               | -             |
+| Any user                                                 | Units they belong to                              | -              | -                         | -               | -             |
+
+- A managed unit is a unit the caller manages, or one of its descendants.
+- An OU administrator does not update a unit, change its status or attach accounts to it through this global role, but
+  can name themselves manager of the unit, or of one of its ancestors, to get these rights.
+- `organizational_unit_status` is read like the unit. Its initial status is created by the `SECURITY DEFINER` trigger
+  `f_init_organizational_unit_status()`, so that an OU administrator creates a unit with its status.
+- `organizational_unit_relations`, which holds the hierarchy, is read like its child unit and changed only by the
+  SUPER_ADMIN and the OU administrators. The closure functions of the hierarchy are `SECURITY DEFINER`, so that the
+  paths are computed from every relation, whatever the caller can read.
+- `organizational_unit_closures`, which decides the scope of the managers, is read by every user and written only by
+  these closure functions: its single policy is a `SELECT` policy.
+- `organizational_unit_accounts` is read by the OU, accounts and roles administrators and auditors, by the managers of
+  the unit and by the attached account. The roles administrators and auditors read it so that `roles_view.deletable`
+  counts every account holding a role. The SUPER_ADMIN, the accounts administrators and the managers of the unit attach
+  an account to it, so that an accounts administrator creates an account in any unit; only the SUPER_ADMIN and the
+  managers of the unit change or remove the attachment.
+- The managers of a unit, in the `managers` table, are read by the OU administrators and auditors, by the managers of
+  the unit and by the manager themselves. A manager can remove themselves, and the last manager of a unit can be
+  removed. `V40__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
+  rights of the organizational units, groups and applications.
+
+`V41__create_policies_groups.sql` enables RLS on the group tables, with one policy per command:
+
+| Caller                               | Read `groups`                              | Create                     | Update, change members and managers | Delete                     |
+| ------------------------------------ | ------------------------------------------ | -------------------------- | ----------------------------------- | -------------------------- |
+| SUPER_ADMIN, `GROUPS_ADMIN`          | All                                        | All                        | All                                 | All                        |
+| `GROUPS_AUDITOR`                     | All                                        | -                          | -                                   | -                          |
+| Manager of an organizational unit    | Groups of managed units, and their parents | In managed units           | Groups of managed units             | Groups of managed units    |
+| Manager of a group                   | Managed groups, and their parents          | Children of managed groups | Managed groups                      | Children of managed groups |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR` | Groups holding accounts                    | -                          | -                                   | -                          |
+| Any user                             | Groups they belong to                      | -                          | -                                   | -                          |
+
+- A managed group is a group the caller manages, or a group of a managed unit, or one of their descendants. A group
+  manager therefore deletes the children of the groups they manage, but not these groups themselves.
+- A groups administrator has every right on every group, and does not need to name themselves manager, unlike the OU
+  and applications administrators. They create or move a group only in an organizational unit they read, that is a
+  unit already holding a group.
+- A manager reads the parent of each group they manage, through the `SECURITY DEFINER` function
+  `parents_of_managed_groups()`, without changing it: the API checks that the caller reads the parent of the group it
+  updates.
+- Only the SUPER_ADMIN, the groups administrators and the OU managers change the organizational unit or the parent of
+  a group. An OU manager moves a group of a unit they manage, or under a group of such a unit, such as a subgroup
+  without unit, to a unit or under a group they manage, without leaving their scope; a group manager updates the
+  groups they manage but does not move them: the trigger `tg_groups_check_move` rejects the other moves, and the API
+  answers `403 Forbidden`. Deleting a parent group or an organizational unit still sets `parent_id` or `oun_id` of its
+  groups to `NULL`.
+- A manager creates a group in a unit they manage, under a group they manage, or both, and the API answers
+  `403 Forbidden` otherwise: a group manager creates subgroups of the groups they manage, without organizational unit
+  unless they also manage it.
+- The closure functions of the group hierarchy are `SECURITY DEFINER`, so that the paths are computed from every group,
+  whatever the caller can read. `group_closures`, which decides the scope of the managers, is read by every user and
+  written only by these functions: its single policy is a `SELECT` policy.
+- A group only references an organizational unit and a parent that its author can read, whatever the policies allow:
+  the API answers `404 Not Found` otherwise.
+- `group_accounts` is read by the groups and accounts administrators and auditors, by the managers of the group and by
+  the member. The managers of a group, in `managers`, are read by the groups administrators and auditors, by the
+  managers of the group and by the manager themselves. A manager can remove themselves, and the last manager of a group
+  can be removed.
+
+`V42__create_policies_roles.sql` enables RLS on `roles`, with one policy per command:
+
+| Caller                                                                                                           | Read                     | Create, update, delete |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------- |
+| SUPER_ADMIN, `ROLES_ADMIN`                                                                                       | All                      | All                    |
+| `ROLES_AUDITOR`, `ORGANIZATIONAL_UNITS_ADMIN`, `ORGANIZATIONAL_UNITS_AUDITOR`, manager of an organizational unit | All                      | -                      |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR`                                                                             | Roles held by an account | -                      |
+| Any user                                                                                                         | Roles they hold          | -                      |
+
+The foreign key of `organizational_unit_accounts` still refuses to delete a role held by an account, whatever the
+caller can read: the API answers `400 Bad Request`, with the key `error.role.in_use`.
+
+`V43__create_policies_applications.sql` enables RLS on the application tables, with one policy per command:
+
+| Caller                               | Read `applications`                                  | Create, delete | Update               | Rules, application roles | Managers             |
+| ------------------------------------ | ---------------------------------------------------- | -------------- | -------------------- | ------------------------ | -------------------- |
+| SUPER_ADMIN                          | All                                                  | All            | All                  | All                      | All                  |
+| `APPLICATIONS_ADMIN`                 | All                                                  | All            | All                  | Read                     | All                  |
+| `APPLICATIONS_AUDITOR`               | All                                                  | -              | -                    | Read                     | Read                 |
+| Manager of an application            | Managed applications                                 | -              | Managed applications | Managed applications     | Managed applications |
+| `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR` | Applications on which an account has computed rights | -              | -                    | -                        | -                    |
+| Any user                             | Applications on which they have computed rights      | -              | -                    | -                        | Own rows             |
+
+- Only the SUPER_ADMIN and the managers of an application manage its rules and its application roles: the
+  applications administrator creates, updates and deletes the applications and names their managers, but only reads
+  their rules and roles. They can name themselves manager of an application to manage its rules and roles.
+- `computed_rights` is written only by `sync-api`, which has the `BYPASSRLS` attribute. Each user reads only their own
+  computed rights, the SUPER_ADMIN all of them, whatever the other global roles. No endpoint returns the computed rights
+  themselves: this policy limits the direct reads of the database user.
+- Deleting an application still deletes its rules, application roles, managers and computed rights. The OPA deployment
+  scheduler reads the pending applications in a system context.
+- Deploying an application (`POST /applications/{id}/deploy`) and recomputing its rights
+  (`POST /applications/{id}/recompute-rights`) require the right to update it: the API locks the application for
+  update before publishing its policy on OPA or calling `sync-api`, and answers `403 Forbidden` to a caller who can
+  only read it.
+
+`V44__create_policies_global_roles.sql` enables RLS on `global_roles`, with one policy per command:
+
+| Caller                   | Read      | Grant, revoke | Update |
+| ------------------------ | --------- | ------------- | ------ |
+| SUPER_ADMIN              | All       | All           | All    |
+| `ADMINISTRATORS_MANAGER` | All       | All           | -      |
+| Any user                 | Own roles | -             | -      |
+
+`has_global_role()` and `holds_administrator_role()` are `SECURITY DEFINER`: the other policies keep reading every
+global role, whatever the caller can read. An administrators manager grants and revokes the roles of the accounts that
+the accounts policies let them read.
+
+A row that the caller cannot read answers `404 Not Found`. An update or a deletion that a policy forbids matches no
+row: the API answers `403 Forbidden`, with the key `error.access.denied`. A creation that a policy rejects fails in the
+database for lack of privilege: the API answers `403 Forbidden` too, with the same key.

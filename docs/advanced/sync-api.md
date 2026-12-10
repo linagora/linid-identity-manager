@@ -49,8 +49,8 @@ linid-api relays the recompute buttons and the status of the cycle to `sync-api`
 | `GET /cycle`                               | `{ "running": true }` while a cycle runs, on any instance       |
 
 * The endpoint answers at once `202` `{ "alreadyRunning": false }`, and the job runs in the background.
-* The recomputation of an account is started only by a caller who can change the account: a caller who cannot read
-  the account gets `404`, the others `403`.
+* The recomputation of an account or of an application is started only by a caller who can change it: a caller who
+  cannot read it gets `404`, the others `403`.
 * Only one recomputation per account or application runs at a time: a second request answers
   `{ "alreadyRunning": true }`.
 * As in the cycle, only the pairs whose payload, policy or claims template changed are computed.

@@ -30,10 +30,18 @@ The LinId database needs the following PostgreSQL roles:
 | `DATABASE_ADMIN_USER` | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
 | `DATABASE_USER`       | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
 | `audit_trigger_role`  | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
+| `linid_runtime_role`  | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions of the Row-Level Security policies        |
 
 `DATABASE_USER` must not be a superuser, own the tables or have the `BYPASSRLS` attribute, since PostgreSQL then
 ignores the Row-Level Security policies (see [Row-Level Security](../../api/README.md#row-level-security)). It must
-therefore differ from `DATABASE_ADMIN_USER`, which creates the tables and so owns them.
+therefore differ from `DATABASE_ADMIN_USER`, which creates the tables and so owns them. It must also be a member of
+`linid_runtime_role`, the only role allowed to run the `SECURITY DEFINER` functions of the API that read what the
+policies hide. The migrations create this role when it does not exist, but do not know `DATABASE_USER`:
+
+```sql
+CREATE ROLE linid_runtime_role NOLOGIN;
+GRANT linid_runtime_role TO <DATABASE_USER>;
+```
 
 `audit_trigger_role` can be created in one of two ways:
 

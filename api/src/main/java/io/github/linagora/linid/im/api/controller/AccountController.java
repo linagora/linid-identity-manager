@@ -143,7 +143,9 @@ public class AccountController {
         @Valid @RequestBody final AccountRecord account) {
         log.info("[{}] Received POST request to create account with {}", userPrincipal.getEmail(),
             account);
-        organizationalUnitService.existsById(userPrincipal, account.organizationalUnit());
+        if (account.organizationalUnit() != null) {
+            organizationalUnitService.existsById(userPrincipal, account.organizationalUnit());
+        }
         var entity = accountService.create(userPrincipal, account);
         return ResponseEntity.status(HttpStatus.CREATED).body(accountMapper.toDTO(entity));
     }

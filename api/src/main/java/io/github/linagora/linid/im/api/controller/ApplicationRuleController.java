@@ -104,6 +104,8 @@ public class ApplicationRuleController {
     @Operation(summary = "Create a new application rule")
     @ApiResponse(responseCode = "201", description = "Application rule successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create a rule for this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     public ResponseEntity<ApplicationRuleDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -179,6 +181,7 @@ public class ApplicationRuleController {
     @Operation(summary = "Update an application rule")
     @ApiResponse(responseCode = "200", description = "Application rule successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this rule", content = @Content)
     @ApiResponse(responseCode = "404", description = "Application rule not found", content = @Content)
     public ResponseEntity<ApplicationRuleDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -203,6 +206,7 @@ public class ApplicationRuleController {
     @DeleteMapping("/{ruleId}")
     @Operation(summary = "Delete an application rule by ID")
     @ApiResponse(responseCode = "204", description = "Application rule successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this rule", content = @Content)
     @ApiResponse(responseCode = "404", description = "Application rule not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

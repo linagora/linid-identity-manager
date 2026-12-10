@@ -121,6 +121,10 @@ sync_api_linid_user
 `scripts/init_sync_api_linid_user.sql`. It has the `BYPASSRLS` attribute, so that `sync-api` reads every row whatever
 the Row-Level Security policies of the `linid` tables: the API migrations do not know the name of this account.
 
+`linid_user`, the account of the API, is a member of the `linid_runtime_role` role, created here so that it can be
+granted before the migrations: only the members of this role can run the `SECURITY DEFINER` functions of the API
+migrations that read what the Row-Level Security policies hide.
+
 Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
 `sync_api_user` cannot create tables in it.
 
@@ -236,13 +240,15 @@ The `account_status` table is also populated for the regular test users.
 The `admin` account intentionally does not receive an initial status entry. This allows specific application behavior, such as testing a missing account-status resource.
 
 `admin`, the account of most E2E scenarios, holds every global role, so that the Row-Level Security policies let it
-call every endpoint. It is not the SUPER_ADMIN, so its calls go through the policies, and its `*_ADMIN` roles make it
-a protected account, which only the SUPER_ADMIN updates.
+call every endpoint. It also manages the root organizational unit, and so every organizational unit, since no global
+role lets it update an organizational unit, change its status or attach accounts to it, and the seeded applications,
+since no global role lets it manage the rules and the roles of an application. It is not the SUPER_ADMIN, so its calls
+go through the policies, and its `*_ADMIN` roles make it a protected account, which only the SUPER_ADMIN updates.
 
 ### Row-level security test accounts
 
-For the Row-Level Security scenarios, the script creates one account per global role and two managers, with a status
-and fixed UUIDs, attached to no organizational unit and to no group:
+For the Row-Level Security scenarios, the script creates one account per global role and three managers, with a
+status and fixed UUIDs, attached to no organizational unit and to no group:
 
 | Account                      | UUID                                   | Global role                                          |
 | ---------------------------- | -------------------------------------- | ---------------------------------------------------- |
@@ -259,10 +265,10 @@ and fixed UUIDs, attached to no organizational unit and to no group:
 | `rls-administrators-manager` | `00000000-0000-4000-8000-00000000c00b` | `ADMINISTRATORS_MANAGER`                             |
 | `rls-ou-manager`             | `00000000-0000-4000-8000-00000000c00c` | None, manager of the organizational unit `Company B` |
 | `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
+| `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
 
-All of them but the roles and applications ones, and `rls-administrators-manager`, have a LemonLDAP::NG account (see
-[`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the scenarios of `RowLevelSecurityAccounts.feature`
-call the API.
+All of them have a LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the
+`RowLevelSecurity*.feature` scenarios call the API.
 
 `superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
 `LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
@@ -444,6 +450,12 @@ rls-ou-manager
 rls-groups-admin
 rls-groups-auditor
 rls-group-manager
+rls-application-manager
+rls-roles-admin
+rls-roles-auditor
+rls-applications-admin
+rls-applications-auditor
+rls-administrators-manager
 superadmin
 noaccount
 impostor

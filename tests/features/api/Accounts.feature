@@ -19,8 +19,10 @@ Feature: Test API Account endpoints
   ## 206 Should return 400 when validity period start is before current date
   ## 207 Should create an account link with an organizational unit
   ## 208 Should create an account with empty extra parameters when they are omitted
-  ## 209 Should return 400 when the functional role is missing
+  ## 209 Should create an account attached to an organizational unit without functional role
   ## 210 Should return 404 when the functional role does not exist
+  ## 211 Should create an account without organizational unit
+  ## 212 Should return 400 when the functional role is given without organizational unit
 
   ################## Find All (GET /accounts) #############
   ## 301 Should return paginated list of accounts
@@ -394,7 +396,7 @@ Feature: Test API Account endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account208Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-  Scenario: 209 - Should return 400 when the functional role is missing
+  Scenario: 209 - Should create an account attached to an organizational unit without functional role
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
@@ -410,8 +412,16 @@ Feature: Test API Account endpoints
         "extraParameters": {}
       }
       """
-    Then I expect status code is 400
-    And  I expect '{{response.body.errorKey}}' is 'error.validation'
+    Then I expect status code is 201
+    And  I store 'account209Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-4000-8000-00000000000a/accounts?email=john209@example.com' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.content.length}}' is '1'
+    And  I expect '{{response.body.content[0].roleId}}' is empty
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account209Id}}' with method 'DELETE'
+    Then I expect status code is 204
 
   Scenario: 210 - Should return 404 when the functional role does not exist
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -434,6 +444,54 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.role.not_found'
 
     When I request '{{env.E2E_API_URL}}/accounts?email=john210@example.com' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+  Scenario: 211 - Should create an account without organizational unit
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-211",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john211@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'account211Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account211Id}}/organizational-units' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account211Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 212 - Should return 400 when the functional role is given without organizational unit
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-212",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john212@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 400
+    And  I expect '{{response.body.errorKey}}' is 'error.account.creation.role_without_organizational_unit'
+
+    When I request '{{env.E2E_API_URL}}/accounts?email=john212@example.com' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 

@@ -19,6 +19,12 @@ INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rl
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-admin', 'password', 'rls-groups-admin name', 'rls-groups-admin@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-groups-auditor', 'password', 'rls-groups-auditor name', 'rls-groups-auditor@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-group-manager', 'password', 'rls-group-manager name', 'rls-group-manager@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-application-manager', 'password', 'rls-application-manager name', 'rls-application-manager@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-roles-admin', 'password', 'rls-roles-admin name', 'rls-roles-admin@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-roles-auditor', 'password', 'rls-roles-auditor name', 'rls-roles-auditor@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-applications-admin', 'password', 'rls-applications-admin name', 'rls-applications-admin@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-applications-auditor', 'password', 'rls-applications-auditor name', 'rls-applications-auditor@example.com', 'user');
+INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('rls-administrators-manager', 'password', 'rls-administrators-manager name', 'rls-administrators-manager@example.com', 'user');
 -- Declared SUPER_ADMIN by LINID_SUPER_ADMIN_SUB in the E2E environment.
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('superadmin', 'password', 'superadmin name', 'superadmin@example.com', 'user');
 INSERT INTO lemonldap_accounts (username, password, cn, mail, roles) VALUES ('noaccount', 'password', 'noaccount name', 'noaccount@example.com', 'user');

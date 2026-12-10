@@ -1,7 +1,7 @@
 Feature: Test API Group endpoints
 
   # Note: Background handles authentication before each Scenario
-  #       and stores the root organizational unit and LINID application IDs in context.
+  #       and stores the root organizational unit ID in context.
   # Endpoint authorization behavior is covered by a dedicated authorization feature.
 
   ################## Create (POST /groups) ###########################
@@ -63,10 +63,6 @@ Feature: Test API Group endpoints
     Then I expect status code is 200
     And  I store 'rootId' as '{{response.body.content[0].id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/applications?code=LINID' with method 'GET'
-    Then I expect status code is 200
-    And  I store 'linidId' as '{{response.body.content[0].id}}' in context
-
   ####################################################
   ################## Create (POST /groups) ###########
   ####################################################
@@ -92,7 +88,6 @@ Feature: Test API Group endpoints
         "description": "A group for tests",
         "email": "grp-101@example.com",
         "organizationalUnitId": "{{ctx.rootId}}",
-        "applicationId": "{{ctx.linidId}}",
         "extraParameters": { "test": "test" }
       }
       """
@@ -104,7 +99,6 @@ Feature: Test API Group endpoints
     And  I expect '{{response.body.description}}' is 'A group for tests'
     And  I expect '{{response.body.email}}' is 'grp-101@example.com'
     And  I expect '{{response.body.organizationalUnitId}}' is '{{ctx.rootId}}'
-    And  I expect '{{response.body.applicationId}}' is '{{ctx.linidId}}'
     And  I expect '{{response.body.extraParameters | dump}}' is '{"test":"test"}'
     And  I expect '{{response.body.createdBy}}' is not empty
     And  I expect '{{response.body.updatedBy}}' is not empty
@@ -189,7 +183,6 @@ Feature: Test API Group endpoints
         "name": "Group 105",
         "parentId": <parentId>,
         "organizationalUnitId": <organizationalUnitId>,
-        "applicationId": <applicationId>,
         "extraParameters": {}
       }
       """
@@ -197,10 +190,9 @@ Feature: Test API Group endpoints
     And  I expect '{{response.body.errorKey}}' is '<errorKey>'
 
     Examples:
-      | reference           | parentId                               | organizationalUnitId                   | applicationId                          | errorKey                            |
-      | parent group        | "00000000-0000-0000-0000-000000000000" | null                                   | null                                   | error.group.not_found               |
-      | organizational unit | null                                   | "00000000-0000-0000-0000-000000000000" | null                                   | error.organizational.unit.not_found |
-      | application         | null                                   | null                                   | "00000000-0000-0000-0000-000000000000" | error.application.not_found         |
+      | reference           | parentId                               | organizationalUnitId                   | errorKey                            |
+      | parent group        | "00000000-0000-0000-0000-000000000000" | null                                   | error.group.not_found               |
+      | organizational unit | null                                   | "00000000-0000-0000-0000-000000000000" | error.organizational.unit.not_found |
 
   Scenario: 106 - Should create a group with empty extra parameters when they are omitted
     When I request '{{env.E2E_API_URL}}/groups' with method 'POST' with body:
@@ -244,7 +236,6 @@ Feature: Test API Group endpoints
         "name": "Group 201",
         "parentId": "{{ctx.grp201ParentId}}",
         "organizationalUnitId": "{{ctx.rootId}}",
-        "applicationId": "{{ctx.linidId}}",
         "extraParameters": {}
       }
       """
@@ -261,8 +252,6 @@ Feature: Test API Group endpoints
     And  I expect '{{response.body.content[0].parentName}}' is 'Group 201 parent'
     And  I expect '{{response.body.content[0].organizationalUnitId}}' is '{{ctx.rootId}}'
     And  I expect '{{response.body.content[0].organizationalUnitName}}' is 'root'
-    And  I expect '{{response.body.content[0].applicationId}}' is '{{ctx.linidId}}'
-    And  I expect '{{response.body.content[0].applicationName}}' is 'LINID - Identity Manager'
     And  I expect '{{response.body.content[0].extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
 
@@ -305,7 +294,6 @@ Feature: Test API Group endpoints
     And  I expect '{{response.body.description}}' is 'A group for tests'
     And  I expect '{{response.body.email}}' is 'grp-301@example.com'
     And  I expect '{{response.body.organizationalUnitId}}' is empty
-    And  I expect '{{response.body.applicationId}}' is empty
     And  I expect '{{response.body.extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.createdBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.updatedBy}}' is 'admin_fn admin_ln'
@@ -416,7 +404,6 @@ Feature: Test API Group endpoints
         "description": "Updated description",
         "email": "grp-501@example.com",
         "organizationalUnitId": "{{ctx.rootId}}",
-        "applicationId": "{{ctx.linidId}}",
         "extraParameters": { "test": "test" }
       }
       """
@@ -433,8 +420,6 @@ Feature: Test API Group endpoints
     And  I expect '{{response.body.email}}' is 'grp-501@example.com'
     And  I expect '{{response.body.organizationalUnitId}}' is '{{ctx.rootId}}'
     And  I expect '{{response.body.organizationalUnitName}}' is 'root'
-    And  I expect '{{response.body.applicationId}}' is '{{ctx.linidId}}'
-    And  I expect '{{response.body.applicationName}}' is 'LINID - Identity Manager'
     And  I expect '{{response.body.extraParameters | dump}}' is '{"test":"test"}'
     And  I expect '{{response.body.insertDate}}' is "{{ctx.lastInsertDate}}"
     And  I expect '{{response.body.updateDate}}' is not empty

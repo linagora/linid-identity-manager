@@ -17,8 +17,7 @@
           "parentName",
           "email",
           "description",
-          "organizationalUnitName",
-          "applicationName"
+          "organizationalUnitName"
         ],
         "avatarOptions": {
           "seed": ["{{ entity.code }}"],
@@ -42,7 +41,6 @@
           "description": "{{ entity.description }}",
           "email": "{{ entity.email }}",
           "organizationalUnitId": "{{ entity.organizationalUnitId }}",
-          "applicationId": "{{ entity.applicationId }}",
           "extraParameters": "{{ entity.extraParameters }}"
         },
         "formFields": [
@@ -79,16 +77,6 @@
             "input": "DynamicList",
             "inputSettings": {
               "route": "/organizational-units",
-              "optionLabel": "{{ name }}",
-              "optionValue": "{{ id }}",
-              "size": 50
-            }
-          },
-          {
-            "name": "applicationId",
-            "input": "DynamicList",
-            "inputSettings": {
-              "route": "/applications",
               "optionLabel": "{{ name }}",
               "optionValue": "{{ id }}",
               "size": 50

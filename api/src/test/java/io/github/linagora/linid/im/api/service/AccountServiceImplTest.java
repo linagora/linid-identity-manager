@@ -353,6 +353,54 @@ class AccountServiceImplTest {
     }
 
     @Test
+    @DisplayName("create should neither check a functional role nor attach the account without organizational unit")
+    void testCreate_shouldNotAttachAccountWithoutOrganizationalUnit() {
+        var request = new AccountRecord("ext-008", "Doe", "John", "john8@example.com",
+            new PeriodRecord(START, null), null, null, Map.of());
+        Account createdAccount = new Account();
+        createdAccount.setId(UUID.randomUUID());
+
+        when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
+        when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
+        when(accountStatusMapper.toAccountStatus(
+            any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new AccountStatus());
+
+        Account result = accountService.create(userPrincipal, request);
+
+        assertEquals(createdAccount, result);
+        verify(accountStatusRepository).save(any(AccountStatus.class));
+        verify(roleRepository, never()).existsById(any());
+        verify(organizationalUnitAccountRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create should attach the account without functional role when only the organizational unit is given")
+    void testCreate_shouldAttachAccountWithoutFunctionalRole() {
+        UUID ouId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        var request = new AccountRecord("ext-009", "Doe", "John", "john9@example.com",
+            new PeriodRecord(START, null), ouId, null, Map.of());
+        Account createdAccount = new Account();
+        createdAccount.setId(accountId);
+
+        when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
+        when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
+        when(accountStatusMapper.toAccountStatus(
+            any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new AccountStatus());
+
+        accountService.create(userPrincipal, request);
+
+        verify(roleRepository, never()).existsById(any());
+        verify(organizationalUnitAccountRepository).save(argThat(ouAccount ->
+            ouAccount.getOrganizationalUnitId().equals(ouId)
+                && ouAccount.getAccountId().equals(accountId)
+                && ouAccount.getRoleId() == null
+        ));
+    }
+
+    @Test
     @DisplayName("create should respect order: validate, persist account, map status, persist status, then create OU link")
     void testCreate_shouldRespectOrderIncludingOULinkCreation() {
         UUID ouId = UUID.randomUUID();

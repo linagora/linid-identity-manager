@@ -105,12 +105,20 @@ COMMENT ON COLUMN organizational_unit_closures.ancestor_id IS 'Ancestor node ID 
 COMMENT ON COLUMN organizational_unit_closures.descendant_id IS 'Descendant node ID in the hierarchy.';
 COMMENT ON COLUMN organizational_unit_closures.depth IS 'Distance between ancestor and descendant (0 = self, 1 = direct relation).';
 
+-- The closure functions run with the rights of their owner (SECURITY DEFINER): the row-level security of the caller
+-- must hide no relation from them, otherwise the paths would be wrong. By default, PUBLIC can execute a function: any
+-- database account could attach them to its own table, or call them, and forge closure rows. Creating a trigger needs
+-- this privilege, firing it does not: the triggers created by the migrations keep maintaining the closures.
+
 -- =========================================================
 -- 1. SELF CLOSURE (depth = 0)
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_self_closures()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     INSERT INTO organizational_unit_closures (ancestor_id, descendant_id, depth)
@@ -120,6 +128,8 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION organizational_unit_self_closures() FROM PUBLIC;
 
 CREATE TRIGGER trg_ou_self_closure
     AFTER INSERT ON organizational_units
@@ -131,7 +141,10 @@ EXECUTE FUNCTION organizational_unit_self_closures();
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_insert()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- trg_ou_relation_hierarchy_lock holds the lock of the organizational unit hierarchy: each statement below reads
@@ -169,6 +182,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+REVOKE EXECUTE ON FUNCTION organizational_unit_closures_insert() FROM PUBLIC;
+
 CREATE TRIGGER trg_ou_relation_insert
     AFTER INSERT ON organizational_unit_relations
     FOR EACH ROW
@@ -179,7 +194,10 @@ EXECUTE FUNCTION organizational_unit_closures_insert();
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_rebuild(organizational_unit_ids UUID[])
-    RETURNS VOID AS
+    RETURNS VOID
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     DELETE FROM organizational_unit_closures
@@ -208,6 +226,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+REVOKE EXECUTE ON FUNCTION organizational_unit_closures_rebuild(UUID[]) FROM PUBLIC;
+
 COMMENT ON FUNCTION organizational_unit_closures_rebuild(UUID[]) IS 'Recomputes from organizational_unit_relations every ancestor path of the given organizational units, keeping the shortest depth when several paths join the same ancestor.';
 
 -- =========================================================
@@ -215,7 +235,10 @@ COMMENT ON FUNCTION organizational_unit_closures_rebuild(UUID[]) IS 'Recomputes 
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION organizational_unit_closures_delete()
-    RETURNS TRIGGER AS
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
 $$
 BEGIN
     -- Under the same lock as organizational_unit_closures_insert(), also taken by trg_ou_hierarchy_lock when the
@@ -231,6 +254,8 @@ BEGIN
     RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION organizational_unit_closures_delete() FROM PUBLIC;
 
 COMMENT ON FUNCTION organizational_unit_closures_delete() IS 'Trigger function that rebuilds the ancestor paths of the child organizational unit and of its descendants after a relation is deleted, keeping the paths still supported by another parent, under the lock of the organizational unit hierarchy.';
 

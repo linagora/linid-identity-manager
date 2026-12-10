@@ -56,16 +56,6 @@
             }
           },
           {
-            "name": "applicationId",
-            "input": "DynamicList",
-            "inputSettings": {
-              "route": "/applications",
-              "optionLabel": "{{ name }}",
-              "optionValue": "{{ id }}",
-              "size": 50
-            }
-          },
-          {
             "name": "email",
             "input": "Email"
           }

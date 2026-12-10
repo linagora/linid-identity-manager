@@ -143,6 +143,7 @@ public class GlobalRoleController {
     @ApiResponse(responseCode = "400",
         description = "Unknown role (SUPER_ADMIN included) or role already assigned to the account",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to grant this global role", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<GlobalRoleDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -166,6 +167,8 @@ public class GlobalRoleController {
     @Operation(summary = "Remove a global role from an account")
     @ApiResponse(responseCode = "204", description = "Global role successfully removed")
     @ApiResponse(responseCode = "400", description = "Unknown role (SUPER_ADMIN included)", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to revoke this global role",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found or role not assigned to the account",
         content = @Content)
     public ResponseEntity<Void> delete(

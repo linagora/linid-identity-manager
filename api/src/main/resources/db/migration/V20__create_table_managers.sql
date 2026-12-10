@@ -63,10 +63,13 @@ COMMENT ON INDEX idx_managers_app_id IS 'Partial index on application identifier
 COMMENT ON TRIGGER tg_managers_set_update_date ON managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_managers_audit ON managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on managers to record the change, with the related organizational unit, group or application and account, in the audit table. The two resources that are not set appear as null in the payload.';
 
+-- ROWS 10: without it, PostgreSQL estimates 1000 rows for each of these functions, and the policies that call them make
+-- every list query look costly enough to be JIT-compiled, which takes far longer than the query itself.
 CREATE OR REPLACE FUNCTION managed_organizational_units()
     RETURNS SETOF UUID
     STABLE
     SECURITY DEFINER
+    ROWS 10
     SET search_path = public, pg_temp
 AS
 $$
@@ -78,10 +81,16 @@ $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION managed_organizational_units() IS 'Returns the ids of the organizational units managed by the account calling the API, with all their descendants; none when no context is set. An organizational unit reached through several managed ancestors is returned once per ancestor. Used by the row-level security policies.';
 
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_organizational_units() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_organizational_units() TO linid_runtime_role;
+
 CREATE OR REPLACE FUNCTION managed_groups()
     RETURNS SETOF UUID
     STABLE
     SECURITY DEFINER
+    ROWS 10
     SET search_path = public, pg_temp
 AS
 $$
@@ -98,3 +107,52 @@ WHERE c.ancestor_id IN (SELECT grp_id
 $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION managed_groups() IS 'Returns the ids of the groups managed by the account calling the API, directly or through a managed organizational unit, with all their descendants; none when no context is set. A group reached through several managed ancestors is returned once per ancestor. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_groups() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_groups() TO linid_runtime_role;
+
+-- The parents of the managed groups are read, without being changed, so that a manager updates a group whose parent
+-- they do not manage: the API checks that the caller reads the parent of the group it saves.
+CREATE OR REPLACE FUNCTION parents_of_managed_groups()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    ROWS 10
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT g.parent_id
+FROM groups g
+WHERE g.grp_id IN (SELECT managed_groups())
+  AND g.parent_id IS NOT NULL
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION parents_of_managed_groups() IS 'Returns the ids of the parents of the groups managed by the account calling the API; none when no context is set. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION parents_of_managed_groups() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parents_of_managed_groups() TO linid_runtime_role;
+
+CREATE OR REPLACE FUNCTION managed_applications()
+    RETURNS SETOF UUID
+    STABLE
+    SECURITY DEFINER
+    ROWS 10
+    SET search_path = public, pg_temp
+AS
+$$
+SELECT app_id
+FROM managers
+WHERE act_id = current_account_id()
+  AND app_id IS NOT NULL
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION managed_applications() IS 'Returns the ids of the applications managed by the account calling the API; none when no context is set. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION managed_applications() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION managed_applications() TO linid_runtime_role;

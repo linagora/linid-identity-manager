@@ -44,11 +44,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
 
 /**
  * Default implementation of {@link ApplicationService}.
@@ -108,16 +112,23 @@ public class ApplicationServiceImpl implements ApplicationService {
         rlsInterceptor.securize(userPrincipal);
 
         if (applicationRepository.findByCode(application.code()).isPresent()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of("error.application.code.already_exists", Map.of("code", application.code()))
-            );
+            throw codeAlreadyExists(application.code());
         }
 
         var entity = mapper.toEntity(application, userPrincipal);
         entity.setClaimsTemplateChecksum(checksumService.compute(application.claimsTemplate()));
 
-        return applicationRepository.save(entity);
+        // The check above only finds the applications that the caller can read, while the unique constraint covers
+        // all of them; a concurrent request can also take the code after the check.
+        try {
+            return applicationRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw codeAlreadyExists(application.code());
+            }
+
+            throw e;
+        }
     }
 
     @Override
@@ -158,6 +169,17 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
+    public void ensureChangeable(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        existsById(userPrincipal, id);
+
+        if (applicationRepository.findForUpdateById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public ApplicationView findViewById(final UserPrincipal userPrincipal, final UUID id) {
         rlsInterceptor.securize(userPrincipal);
@@ -184,10 +206,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         ));
 
         if (!applicationRepository.findAll(specifications).isEmpty()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of("error.application.code.already_exists", Map.of("code", application.code()))
-            );
+            throw codeAlreadyExists(application.code());
         }
 
         var claimsTemplateChecksum = checksumService.compute(application.claimsTemplate());
@@ -209,7 +228,30 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         entity.setUpdatedBy(userPrincipal.getId());
 
-        return applicationRepository.save(entity);
+        // The check above only finds the applications that the caller can read, while the unique constraint covers
+        // all of them; a concurrent request can also take the code after the check.
+        try {
+            return applicationRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw codeAlreadyExists(application.code());
+            }
+
+            throw e;
+        }
+    }
+
+    /**
+     * Builds the error of a code already used by another application.
+     *
+     * @param code the code already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException codeAlreadyExists(final String code) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of("error.application.code.already_exists", Map.of("code", code))
+        );
     }
 
     @Override
@@ -246,6 +288,17 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         // TODO: replace once updatePolicy (raw script string) is reworked — workaround for stale @Version +
         //  @Generated updateDate after a prior operation in the same session
-        applicationRepository.updatePolicy(applicationId, script, checksum);
+        // An update that matches no row is forbidden by the policies when the application is still there; otherwise a
+        // concurrent request deleted it after the lookup above.
+        if (applicationRepository.updatePolicy(applicationId, script, checksum) == 0) {
+            if (applicationRepository.existsById(applicationId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+            }
+
+            throw new ApiException(
+                HttpStatus.NOT_FOUND.value(),
+                I18nMessage.of("error.application.not_found", Map.of("id", applicationId.toString()))
+            );
+        }
     }
 }

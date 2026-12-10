@@ -84,6 +84,17 @@ public interface ApplicationService {
     void existsById(UserPrincipal userPrincipal, UUID id);
 
     /**
+     * Checks that the caller can change the application, before an operation that the database cannot refuse itself,
+     * such as a recomputation of its rights by sync-api.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the application UUID
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 404} when the caller cannot
+     *     read the application, and {@code 403} when they cannot change it
+     */
+    void ensureChangeable(UserPrincipal userPrincipal, UUID id);
+
+    /**
      * Retrieves an application view by its unique identifier.
      *
      * @param userPrincipal the authenticated user

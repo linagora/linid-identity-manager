@@ -140,6 +140,7 @@ public class ApplicationController {
     @Operation(summary = "Create a new application")
     @ApiResponse(responseCode = "201", description = "Application successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create an application", content = @Content)
     public ResponseEntity<ApplicationDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @Valid @RequestBody final ApplicationRecord application) {
@@ -202,6 +203,8 @@ public class ApplicationController {
     @Operation(summary = "Update an application")
     @ApiResponse(responseCode = "200", description = "Application successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     public ResponseEntity<ApplicationDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -223,6 +226,8 @@ public class ApplicationController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an application by ID")
     @ApiResponse(responseCode = "204", description = "Application successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -244,6 +249,8 @@ public class ApplicationController {
     @PostMapping("/{id}/deploy")
     @Operation(summary = "Trigger deployment of an application's OPA policy")
     @ApiResponse(responseCode = "201", description = "Application deployment triggered/updated")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to deploy this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     public ResponseEntity<ApplicationDTO> deploy(
             @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -256,6 +263,9 @@ public class ApplicationController {
             final boolean force) {
         log.info("[{}] Received POST request to deploy application {} with force={}", userPrincipal.getEmail(), id,
                 force);
+        // Checked in its own transaction, before the publication: a caller who can read the application but not change
+        // it publishes nothing, and the lock is not held while OPA answers.
+        applicationService.ensureChangeable(userPrincipal, id);
         var application = opaApplicationDeployerService.deploy(userPrincipal, id, force);
         return ResponseEntity.status(HttpStatus.OK).body(applicationMapper.toDTO(application));
     }
@@ -265,8 +275,8 @@ public class ApplicationController {
      * which rebuilds the payloads of all the accounts then computes the rights on the application of the accounts whose
      * pair changed, in the background.
      *
-     * <p>The application must have a script and a non-null {@code deployedAt}: sync-api would otherwise find no pair to
-     * compute.</p>
+     * <p>Only a caller who can change the application starts it. The application must have a script and a non-null
+     * {@code deployedAt}: sync-api would otherwise find no pair to compute.</p>
      *
      * @param userPrincipal the authenticated user
      * @param id            the application UUID
@@ -277,6 +287,8 @@ public class ApplicationController {
     @Operation(summary = "Recompute the rights of all the accounts on an application")
     @ApiResponse(responseCode = "202", description = "Recomputation started, or already running for this application")
     @ApiResponse(responseCode = "400", description = "Application without script or not deployed", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this application",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
     @ApiResponse(responseCode = "502", description = "Error answered by sync-api", content = @Content)
     @ApiResponse(responseCode = "503", description = "sync-api unreachable, or too many recomputations already waiting",
@@ -285,6 +297,7 @@ public class ApplicationController {
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id) {
         log.info("[{}] Received POST request to recompute the rights of application {}", userPrincipal.getEmail(), id);
+        applicationService.ensureChangeable(userPrincipal, id);
         var entity = applicationService.findViewById(userPrincipal, id);
 
         if (!entity.getHasScript() || entity.getDeployedAt() == null) {
@@ -384,6 +397,7 @@ public class ApplicationController {
     @ApiResponse(responseCode = "201", description = "Manager successfully added")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to name this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Application or account not found", content = @Content)
     public ResponseEntity<ManagerDTO> addManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -406,6 +420,7 @@ public class ApplicationController {
     @DeleteMapping("/{applicationId}/managers/{accountId}")
     @Operation(summary = "Remove a manager from an application")
     @ApiResponse(responseCode = "204", description = "Manager successfully removed")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to remove this manager", content = @Content)
     @ApiResponse(responseCode = "404", description = "Application or manager not found", content = @Content)
     public ResponseEntity<Void> removeManager(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

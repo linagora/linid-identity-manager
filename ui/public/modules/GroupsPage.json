@@ -46,10 +46,6 @@
         }
       },
       {
-        "name": "applicationName",
-        "type": "text"
-      },
-      {
         "name": "email",
         "type": "text"
       }
@@ -80,13 +76,6 @@
         "label": "columns.organizationalUnitName",
         "name": "organizationalUnitName",
         "field": "organizationalUnitName",
-        "sortable": true,
-        "align": "left"
-      },
-      {
-        "label": "columns.applicationName",
-        "name": "applicationName",
-        "field": "applicationName",
         "sortable": true,
         "align": "left"
       },

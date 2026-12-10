@@ -217,6 +217,22 @@ class AccountControllerTest {
     }
 
     @Test
+    @DisplayName("Should create an account without organizational unit, without checking any organizational unit")
+    void testCreate_shouldNotCheckOrganizationalUnitWhenAbsent() {
+        var request = new AccountRecord("ext-001", "Doe", "John", "john@example.com", new PeriodRecord(START, null),
+            null, null, Map.of());
+        var entity = createSampleEntity();
+        when(accountService.create(userPrincipal, request)).thenReturn(entity);
+        when(accountMapper.toDTO(entity)).thenReturn(createSampleDTO(entity));
+
+        ResponseEntity<AccountDTO> response = accountController.create(userPrincipal, request);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        verify(organizationalUnitService, never()).existsById(any(), any());
+        verify(accountService).create(userPrincipal, request);
+    }
+
+    @Test
     @DisplayName("Should return paginated accounts with mapped DTOs")
     @SuppressWarnings("unchecked")
     void testFindAll_shouldReturnPaginatedAccountDTOs() {

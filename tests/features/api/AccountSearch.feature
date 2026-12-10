@@ -12,8 +12,9 @@ Feature: Test the search of accounts and the existence checks of the accounts th
   ## 101 Should return the identity of user8 only when <caller> searches it
   ## 102 Should return 403 when <caller> searches accounts
   ## 103 Should return 400 when the term is <case>
-  ## 104 Should return at most 50 accounts sorted by last name, first name, then email
+  ## 104 Should return the accounts page by page, sorted by last name, first name, then email, whatever the sort asked
   ## 105 Should match the term literally, case ignored, in the first name, the last name or the email
+  ## 106 Should return every account when the term is <case>
 
   ################## Identity in the global roles and managers lists ##################
   ## 201 Should return the identity of the managers of Intranet to rls-applications-auditor
@@ -43,7 +44,7 @@ Feature: Test the search of accounts and the existence checks of the accounts th
 
     When  I request '{{env.E2E_API_URL}}/accounts/search?term=USER8_l' with method 'GET'
     Then  I expect status code is 200
-    And   I expect '{{response.body | json}}' is '[{"id": "00000000-0000-4000-8000-00000000a009", "firstname": "user8_fn", "lastname": "user8_ln", "email": "user8@example.com"}]' as 'json'
+    And   I expect '{{response.body.content | json}}' is '[{"id": "00000000-0000-4000-8000-00000000a009", "firstname": "user8_fn", "lastname": "user8_ln", "email": "user8@example.com"}]' as 'json'
 
     Examples:
       | caller                     |
@@ -99,13 +100,12 @@ Feature: Test the search of accounts and the existence checks of the accounts th
 
     Examples:
       | case                         | query                                                                                                       | key                                         |
-      | missing                      |                                                                                                             | error.account.search.term_length            |
-      | empty                        | ?term=                                                                                                      | error.account.search.term_length            |
       | one character between spaces | ?term=%20a%20                                                                                               | error.account.search.term_length            |
       | 101 characters               | ?term=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | error.account.search.term_length            |
       | a NUL character              | ?term=ab%00                                                                                                 | error.account.search.term_control_character |
+      | only a tab and a line break  | ?term=%09%0A                                                                                                | error.account.search.term_control_character |
 
-  Scenario: 104 - Should return at most 50 accounts sorted by last name, first name, then email
+  Scenario: 104 - Should return the accounts page by page, sorted by last name, first name, then email, whatever the sort asked
     # 57 accounts match the term: the last names search-104-01 to search-104-55, first name f, and two more
     # search-104-01 whose first name, a, comes first, ordered between them by their emails search-104-0@ and
     # search-104-56@. They are inserted and deleted in SQL as the database administrator.
@@ -123,15 +123,23 @@ Feature: Test the search of accounts and the existence checks of the accounts th
     And   I store 'token' as '{{response.body.access_token}}' in context
     And   I set http header 'Authorization' with 'Bearer {{ctx.token}}'
 
-    When  I request '{{env.E2E_API_URL}}/accounts/search?term=search-104-' with method 'GET'
-    Then  I expect status code is 200
-    And   I expect '{{response.body.length}}' is '50'
-    And   I expect '{{response.body[0].email}}' is 'search-104-0@example.com'
-    And   I expect '{{response.body[1].email}}' is 'search-104-56@example.com'
-    And   I expect '{{response.body[2].lastname}}' is 'search-104-01'
-    And   I expect '{{response.body[2].firstname}}' is 'f'
-    And   I expect '{{response.body[3].lastname}}' is 'search-104-02'
-    And   I expect '{{response.body[49].lastname}}' is 'search-104-48'
+    # The sort asked is ignored: the accounts stay sorted by last name, first name, then email
+    When  I request '{{env.E2E_API_URL}}/accounts/search?term=search-104-&size=50&sort=email,desc' with method 'GET'
+    Then  I expect status code is 206
+    And   I expect '{{response.body.totalElements}}' is '57'
+    And   I expect '{{response.body.content.length}}' is '50'
+    And   I expect '{{response.body.content[0].email}}' is 'search-104-0@example.com'
+    And   I expect '{{response.body.content[1].email}}' is 'search-104-56@example.com'
+    And   I expect '{{response.body.content[2].lastname}}' is 'search-104-01'
+    And   I expect '{{response.body.content[2].firstname}}' is 'f'
+    And   I expect '{{response.body.content[3].lastname}}' is 'search-104-02'
+    And   I expect '{{response.body.content[49].lastname}}' is 'search-104-48'
+
+    When  I request '{{env.E2E_API_URL}}/accounts/search?term=search-104-&size=50&page=1' with method 'GET'
+    Then  I expect status code is 206
+    And   I expect '{{response.body.content.length}}' is '7'
+    And   I expect '{{response.body.content[0].lastname}}' is 'search-104-49'
+    And   I expect '{{response.body.content[6].lastname}}' is 'search-104-55'
 
     When  I execute sql request "DELETE FROM accounts WHERE external_id LIKE 'ext-search-104-%'"
 
@@ -149,19 +157,45 @@ Feature: Test the search of accounts and the existence checks of the accounts th
     # First name
     When  I request '{{env.E2E_API_URL}}/accounts/search?term=USER8_FN' with method 'GET'
     Then  I expect status code is 200
-    And   I expect '{{response.body.length}}' is '1'
-    And   I expect '{{response.body[0].id}}' is '00000000-0000-4000-8000-00000000a009'
+    And   I expect '{{response.body.content.length}}' is '1'
+    And   I expect '{{response.body.content[0].id}}' is '00000000-0000-4000-8000-00000000a009'
 
     # Email
     When  I request '{{env.E2E_API_URL}}/accounts/search?term=user8%40example' with method 'GET'
     Then  I expect status code is 200
-    And   I expect '{{response.body.length}}' is '1'
-    And   I expect '{{response.body[0].id}}' is '00000000-0000-4000-8000-00000000a009'
+    And   I expect '{{response.body.content.length}}' is '1'
+    And   I expect '{{response.body.content[0].id}}' is '00000000-0000-4000-8000-00000000a009'
 
     # % and _ are not wildcards: no account holds %_ in its name or email
     When  I request '{{env.E2E_API_URL}}/accounts/search?term=%25_' with method 'GET'
     Then  I expect status code is 200
-    And   I expect '{{response.body.length}}' is '0'
+    And   I expect '{{response.body.totalElements}}' is '0'
+
+  Scenario Outline: 106 - Should return every account when the term is <case>
+    # The SUPER_ADMIN reads every account through /accounts: the search without term returns as many.
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=superadmin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'token' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.token}}'
+
+    When  I request '{{env.E2E_API_URL}}/accounts?size=1' with method 'GET'
+    Then  I store 'accountCount' as '{{response.body.totalElements}}' in context
+
+    When  I request '{{env.E2E_API_URL}}/accounts/search<query>' with method 'GET'
+    Then  I expect status code is 206
+    And   I expect '{{response.body.totalElements}}' is '{{ctx.accountCount}}'
+    And   I expect '{{response.body.content.length}}' is '10'
+
+    Examples:
+      | case     | query      |
+      | missing  |            |
+      | empty    | ?term=     |
+      | blank    | ?term=%20  |
 
   ######## Identity in the global roles and managers lists ########
 

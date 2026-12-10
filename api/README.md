@@ -433,14 +433,15 @@ the same key.
 RLS filters rows, not columns. So that the callers for whom `can_search_accounts()` is true can find any account to
 attach it or name it manager, without reading the rest of the account:
 
-- `GET /accounts/search?term=...` calls `search_accounts()`, and returns the `id`, `firstname`, `lastname` and `email`
-  of at most 50 accounts, among all of them, whose first name, last name or email contains the term, case ignored and
-  matched literally (`%` and `_` are not wildcards), sorted by last name, first name, then email. The term holds 2 to
-  100 characters once trimmed, otherwise the API answers `400 Bad Request` with the key
-  `error.account.search.term_length`, and no control character, otherwise with the key
-  `error.account.search.term_control_character`. The roles administrators, the auditors and the users without role get
-  `403 Forbidden`, decided from their permissions (those of `GET /me/permissions`) before any search. There is no
-  pagination: the caller refines the term to find the other accounts.
+- `GET /accounts/search?term=...` calls `search_accounts()`, and returns a page (`page`, `size`, at most 50) of the
+  `id`, `firstname`, `lastname` and `email` of the accounts, among all of them, whose first name, last name or email
+  contains the term, case ignored and matched literally (`%` and `_` are not wildcards), sorted by last name, first
+  name, then email, whatever the `sort` asked. Without term, or with an empty term or only spaces, it returns every
+  account, so that a list can be scrolled page by page. A term holds 2 to 100 characters once trimmed, otherwise the
+  API answers `400 Bad Request` with the key `error.account.search.term_length`, and no control character, even at its
+  ends, otherwise with the key `error.account.search.term_control_character`. The roles administrators, the auditors
+  and the users without role get `403 Forbidden`, decided from their permissions (those of `GET /me/permissions`)
+  before any search.
 - Attaching an account to an organizational unit or a group, naming it manager of an organizational unit, a group or
   an application, and granting, listing or removing its global roles check that the account exists with
   `account_exists()` when the RLS hides it from the caller. These callers then reach any account; the others still

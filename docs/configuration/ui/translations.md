@@ -51,7 +51,8 @@ Translation configuration is defined in the **`config.json`** file:
       "applications.json",
       "organizational-units.json",
       "roles.json",
-      "groups.json"
+      "groups.json",
+      "administrations.json"
     ]
   }
 }
@@ -77,14 +78,16 @@ resources/i18n/
 │   ├── applications.json
 │   ├── organizational-units.json
 │   ├── roles.json
-│   └── groups.json
+│   ├── groups.json
+│   └── administrations.json
 ├── en-US/
 │   ├── common.json
 │   ├── accounts.json
 │   ├── applications.json
 │   ├── organizational-units.json
 │   ├── roles.json
-│   └── groups.json
+│   ├── groups.json
+│   └── administrations.json
 ```
 
 **File purposes:**
@@ -97,6 +100,7 @@ resources/i18n/
 | `organizational-units.json` | Organizational unit management                                       |
 | `roles.json`                | Functional role management                                           |
 | `groups.json`               | Group management                                                     |
+| `administrations.json`      | Global roles (Administrations tab) and their labels (`StatusBadge`)  |
 
 **How files are loaded:**
 

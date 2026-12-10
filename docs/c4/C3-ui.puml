@@ -53,7 +53,7 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   Component(banners_texts, "Banners & info texts", "Banner / Info Text", "Account and OU suspended, deactivated, not-activated banners and info texts.")
 
   ' --- Module config files (dynamic routes) -------------------------------
-  Component(module_configs, "Module config files", "JSON Config", "/modules/*.json: one file per page (list, creation, details) of accounts, OUs, groups, roles and applications. Drive the dynamic routes and the LinPulsar pages.")
+  Component(module_configs, "Module config files", "JSON Config", "/modules/*.json: one file per page (list, creation, details) of accounts, OUs, groups, roles and applications, plus the administrations page listing, granting and revoking the global roles. Drive the dynamic routes and the LinPulsar pages.")
 }
 
 ' --- LinOpenFactory: Module Federation remote -------------------------------

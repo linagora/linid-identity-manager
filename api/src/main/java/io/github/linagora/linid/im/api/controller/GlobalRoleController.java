@@ -89,7 +89,8 @@ public class GlobalRoleController {
      * @return a page of global role view DTOs
      */
     @GetMapping("/global-roles")
-    @Operation(summary = "Get all global roles with pagination and filtering")
+    @Operation(summary = "Get all global roles with pagination and filtering",
+        description = "Sorts the global roles as asked, then by last name, first name, email and identifier.")
     @ApiResponse(responseCode = "200", description = "Full list of global roles")
     @ApiResponse(responseCode = "206", description = "Partial list of global roles (more pages available)")
     public ResponseEntity<Page<GlobalRoleViewDTO>> findAll(
@@ -112,7 +113,8 @@ public class GlobalRoleController {
      * @return a page of global role view DTOs
      */
     @GetMapping("/accounts/{accountId}/global-roles")
-    @Operation(summary = "Get all global roles of an account with pagination and filtering")
+    @Operation(summary = "Get all global roles of an account with pagination and filtering",
+        description = "Sorts the global roles as asked, then by last name, first name, email and identifier.")
     @ApiResponse(responseCode = "200", description = "Full list of the account global roles")
     @ApiResponse(responseCode = "206",
         description = "Partial list of the account global roles (more pages available)")

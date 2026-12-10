@@ -46,7 +46,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
@@ -194,6 +196,24 @@ class GlobalRoleServiceImplTest {
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         inOrder.verify(globalRoleViewRepository).findAll(
             ArgumentMatchers.<Specification<GlobalRoleView>>any(), ArgumentMatchers.any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAll should sort the holders of the same value by last name, first name, email, then identifier")
+    void testFindAll_shouldAppendTheTieBreakSort() {
+        service.findAll(userPrincipal, new GlobalRoleViewQueryFilterDto(), PageRequest.of(1, 10, Sort.by("role")));
+
+        verify(globalRoleViewRepository).findAll(ArgumentMatchers.<Specification<GlobalRoleView>>any(),
+            ArgumentMatchers.eq(PageRequest.of(1, 10, Sort.by("role", "lastname", "firstname", "email", "id"))));
+    }
+
+    @Test
+    @DisplayName("findAll should sort an unpaged request by last name, first name, email, then identifier")
+    void testFindAll_shouldAppendTheTieBreakSortWhenUnpaged() {
+        service.findAll(userPrincipal, new GlobalRoleViewQueryFilterDto(), Pageable.unpaged());
+
+        verify(globalRoleViewRepository).findAll(ArgumentMatchers.<Specification<GlobalRoleView>>any(),
+            ArgumentMatchers.eq(Pageable.unpaged(Sort.by("lastname", "firstname", "email", "id"))));
     }
 
     @Test

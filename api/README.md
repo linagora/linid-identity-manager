@@ -94,15 +94,15 @@ The SUPER_ADMIN is declared by configuration, never stored in the database: the 
 
 ### Database
 
-| Variable                  | Description                                                                                                                                                | Required |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                            | Yes      |
-| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                            | Yes      |
-| `DATABASE_NAME`           | Database name                                                                                                                                              | Yes      |
-| `DATABASE_USER`           | Application database user, which must not be a superuser, own the tables or have the `BYPASSRLS` attribute (see [Row-Level Security](#row-level-security)) | Yes      |
-| `DATABASE_PASSWORD`       | Application database password                                                                                                                              | Yes      |
-| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                           | Yes      |
-| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                       | Yes      |
+| Variable                  | Description                                                                                                                                                                                              | Required |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `DATABASE_HOST`           | PostgreSQL host                                                                                                                                                                                          | Yes      |
+| `DATABASE_PORT`           | PostgreSQL port                                                                                                                                                                                          | Yes      |
+| `DATABASE_NAME`           | Database name                                                                                                                                                                                            | Yes      |
+| `DATABASE_USER`           | Application database user, which must not be a superuser, own the tables or have the `BYPASSRLS` attribute, and must be a member of `linid_runtime_role` (see [Row-Level Security](#row-level-security)) | Yes      |
+| `DATABASE_PASSWORD`       | Application database password                                                                                                                                                                            | Yes      |
+| `DATABASE_ADMIN_USER`     | Admin user for Flyway migrations                                                                                                                                                                         | Yes      |
+| `DATABASE_ADMIN_PASSWORD` | Admin password for Flyway migrations                                                                                                                                                                     | Yes      |
 
 ### Authentication
 
@@ -266,6 +266,10 @@ not see:
 - `managed_applications()`: the applications managed by the caller
 - `applications_with_accounts()`: the applications on which an account has computed rights, without exposing these
   rights
+
+`DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: these
+functions and `parents_of_managed_groups()` revoke `EXECUTE` from `PUBLIC` and grant it to this role only, so that no
+other database account reads through them what the policies hide.
 
 `V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:

@@ -121,6 +121,10 @@ sync_api_linid_user
 `scripts/init_sync_api_linid_user.sql`. It has the `BYPASSRLS` attribute, so that `sync-api` reads every row whatever
 the Row-Level Security policies of the `linid` tables: the API migrations do not know the name of this account.
 
+`linid_user`, the account of the API, is a member of the `linid_runtime_role` role, created here so that it can be
+granted before the migrations: only the members of this role can run the `SECURITY DEFINER` functions of the API
+migrations that read what the Row-Level Security policies hide.
+
 Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
 `sync_api_user` cannot create tables in it.
 

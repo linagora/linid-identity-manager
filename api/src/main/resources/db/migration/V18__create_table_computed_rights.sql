@@ -80,3 +80,8 @@ WHERE EXISTS (SELECT 1
 $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION applications_with_accounts() IS 'Returns the ids of the applications on which at least one account has computed rights, without exposing the computed_rights rows. Used by the row-level security policies.';
+
+-- By default, PUBLIC can execute a function: any database account could read through this SECURITY DEFINER function
+-- what the row-level security policies hide. Only the API database user, a member of linid_runtime_role, needs it.
+REVOKE EXECUTE ON FUNCTION applications_with_accounts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION applications_with_accounts() TO linid_runtime_role;

@@ -8,9 +8,10 @@ Feature: Test the access control of the interface
   ## 201 Should show the create button of a tab only to the users who can create
   ## 202 Should show the actions of a details page only to the users who can use them
   ## 203 Should show the rule toggle of an application read-only to the users who do not manage it
-  ## 204 Should show the row actions of the roles only to the roles administrator
+  ## 204 Should show the actions column of the roles only to the roles administrator
   ## 205 Should show the see button of an account to an OU manager only when they can open it
   ## 206 Should offer every account to the users who attach one to an organizational unit or a group
+  ## 207 Should show the managers card of a details page only to the users who can read its managers
 
   ################## Redirections ##################
   ## 301 Should redirect a refused page to the landing page
@@ -120,40 +121,40 @@ Feature: Test the access control of the interface
     And   I click on "button.btn-success"
     Then  I expect current url is "{{ env.E2E_FRONT_URL }}<page>"
     And   I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "<name>"
-    And   I expect the HTML element '[data-cy="<container>"]' to be visible
-    And   I expect the HTML element '[data-cy="<container>"] [data-cy="<element>"]' <state>
+    And   I expect the HTML element '<container>' to be visible
+    And   I expect the HTML element '<container> [data-cy="<element>"]' <state>
 
     Examples:
-      | user                     | page                                                       | name              | action | element                                 | container                   | state      |
-      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-ou-manager           | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-accounts-auditor     | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | confirm-dialog-button                   | account-lifecycle-actions   | exists     |
-      | rls-accounts-auditor     | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | hide   | confirm-dialog-button                   | account-lifecycle-actions   | not exists |
-      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a001             | admin_fn admin_ln | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | superadmin               | /accounts/00000000-0000-4000-8000-00000000a001             | admin_fn admin_ln | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | organizational-unit-create-child-button | entity-profile-panel        | exists     |
-      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | generic-editable-table-card_add-button  | generic-editable-table-card | not exists |
-      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | organizational-unit-create-child-button | entity-profile-panel        | not exists |
-      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | generic-editable-table-card_add-button  | generic-editable-table-card | exists     |
-      | rls-ou-auditor           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | rls-ou-auditor           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | generic-editable-table-card_add-button  | generic-editable-table-card | not exists |
-      | rls-groups-admin         | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-group-manager        | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-group-manager        | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | generic-editable-table-card_add-button  | generic-editable-table-card | exists     |
-      | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | hide   | generic-editable-table-card_add-button  | generic-editable-table-card | not exists |
-      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | entity-profile-panel_edit-button        | entity-profile-panel        | exists     |
-      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | generic-editable-table-card_add-button  | generic-editable-table-card | not exists |
-      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | generic-sortable-list-card_add-button   | generic-sortable-list-card  | not exists |
-      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | confirm-dialog-button                   | generic-sortable-list-card  | exists     |
-      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | generic-editable-table-card_add-button  | generic-editable-table-card | exists     |
-      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | generic-sortable-list-card_add-button   | generic-sortable-list-card  | exists     |
-      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | confirm-dialog-button                   | generic-sortable-list-card  | exists     |
-      | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | entity-profile-panel_edit-button        | entity-profile-panel        | not exists |
-      | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | confirm-dialog-button                   | generic-sortable-list-card  | not exists |
+      | user                     | page                                                       | name              | action | element                                 | container                                     | state      |
+      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-ou-manager           | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-accounts-auditor     | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | show   | confirm-dialog-button                   | [data-cy="account-lifecycle-actions"]         | exists     |
+      | rls-accounts-auditor     | /accounts/00000000-0000-4000-8000-00000000a003             | user2_fn user2_ln | hide   | confirm-dialog-button                   | [data-cy="account-lifecycle-actions"]         | not exists |
+      | rls-accounts-admin       | /accounts/00000000-0000-4000-8000-00000000a001             | admin_fn admin_ln | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | superadmin               | /accounts/00000000-0000-4000-8000-00000000a001             | admin_fn admin_ln | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | organizational-unit-create-child-button | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-ou-admin             | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | not exists |
+      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | organizational-unit-create-child-button | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-ou-manager           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | show   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | exists     |
+      | rls-ou-auditor           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-ou-auditor           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B         | hide   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | not exists |
+      | rls-groups-admin         | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-group-manager        | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-group-manager        | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | show   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | exists     |
+      | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009002               | IT Department     | hide   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | not exists |
+      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | exists     |
+      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | not exists |
+      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | generic-sortable-list-card_add-button   | [data-cy="generic-sortable-list-card"]        | not exists |
+      | rls-applications-admin   | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | confirm-dialog-button                   | [data-cy="generic-sortable-list-card"]        | exists     |
+      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | generic-editable-table-card_add-button  | [data-cy="generic-editable-table-card"]:eq(0) | exists     |
+      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | generic-sortable-list-card_add-button   | [data-cy="generic-sortable-list-card"]        | exists     |
+      | rls-application-manager  | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | show   | confirm-dialog-button                   | [data-cy="generic-sortable-list-card"]        | exists     |
+      | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | entity-profile-panel_edit-button        | [data-cy="entity-profile-panel"]              | not exists |
+      | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet          | hide   | confirm-dialog-button                   | [data-cy="generic-sortable-list-card"]        | not exists |
 
   Scenario Outline: 203 - Should show the rule toggle of an application <mode> to <user>
     Given I set the viewport size to 1920 px by 1080 px
@@ -254,7 +255,7 @@ Feature: Test the access control of the interface
     And   I click on "button.btn-success"
     Then  I expect current url is "{{ env.E2E_FRONT_URL }}<page>"
     And   I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "<name>"
-    When  I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When  I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then  I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When  I click on '[data-cy="field_accountId"]'
     Then  I expect the HTML element '.q-menu' contains "sync-api@example.com"
@@ -264,6 +265,26 @@ Feature: Test the access control of the interface
       | rls-ou-manager    | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B     |
       | rls-group-manager | /groups/00000000-0000-4000-8000-000000009002               | IT Department |
       | rls-groups-admin  | /groups/00000000-0000-4000-8000-000000009002               | IT Department |
+
+  Scenario Outline: 207 - Should <action> the managers card of <name> to <user>
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}<page>'
+    When  I set the text "<user>" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}<page>"
+    And   I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "<name>"
+    And   I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0)' to be visible
+    And   I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1)' <state>
+
+    Examples:
+      | user                     | page                                                       | name      | action | state      |
+      | rls-ou-auditor           | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B | show   | exists     |
+      | rls-accounts-auditor     | /organizational-units/00000000-0000-4000-8000-00000000000b | Company B | hide   | not exists |
+      | rls-groups-admin         | /organizational-units/00000000-0000-4000-8000-00000000000a | Company A | hide   | not exists |
+      | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009001               | All Staff | show   | exists     |
+      | rls-accounts-admin       | /groups/00000000-0000-4000-8000-000000009001               | All Staff | hide   | not exists |
+      | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet  | show   | exists     |
 
   ####################################################
   ################## Redirections ####################
@@ -357,7 +378,7 @@ Feature: Test the access control of the interface
     When I click on '[data-cy="see-button_{{ctx.groupId}}"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/groups/{{ctx.groupId}}"
     And  I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "E2E ACL Reload"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-editable-table-card_add-button"]' to be visible
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]' to be visible
 
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204

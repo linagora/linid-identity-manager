@@ -147,6 +147,9 @@ task start:demo
 
 > ⚠️ These credentials are public development values: never use them in a real deployment.
 
+`admin` holds every global role and sees every tab of the interface. `user1` and `user2` hold no role: the interface
+only shows them their own account.
+
 ---
 
 ### 📝 Notes

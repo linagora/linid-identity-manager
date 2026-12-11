@@ -137,6 +137,55 @@
         },
         "acl": ["canManageGroup", "{{ entity.id }}"]
       }
+    },
+    {
+      "zone": "moduleGroupDetailsPage.content.after",
+      "plugin": "LinPulsar/GenericEditableTableCard",
+      "props": {
+        "rowKey": "accountId",
+        "i18nScope": "moduleGroupDetailsPage.managers",
+        "uiNamespace": "moduleGroupDetailsPage.managers",
+        "acl": ["canManageGroup", "{{ entity.id }}"],
+        "columns": [
+          {
+            "name": "lastname",
+            "label": "columns.lastname",
+            "field": "lastname",
+            "align": "left"
+          },
+          {
+            "name": "firstname",
+            "label": "columns.firstname",
+            "field": "firstname",
+            "align": "left"
+          },
+          {
+            "name": "email",
+            "label": "columns.email",
+            "field": "email",
+            "align": "left"
+          }
+        ],
+        "formFields": [
+          {
+            "name": "accountId",
+            "type": "String",
+            "input": "DynamicList",
+            "required": true,
+            "inputSettings": {
+              "route": "/accounts/search",
+              "optionLabel": "{{ lastname }} {{ firstname }} ({{ email }})",
+              "optionValue": "{{ id }}",
+              "size": 50
+            }
+          }
+        ],
+        "endpoints": {
+          "find": "/groups/{{ entity.id }}/managers",
+          "create": "/groups/{{ entity.id }}/managers",
+          "delete": "/groups/{{ entity.id }}/managers/{{ item.accountId }}"
+        }
+      }
     }
   ],
   "options": {

@@ -9,7 +9,8 @@
       "applications.json",
       "organizational-units.json",
       "roles.json",
-      "groups.json"
+      "groups.json",
+      "administrations.json"
     ]
   },
   "immediateActionDelay": 60,
@@ -45,7 +46,8 @@
     "/modules/RoleCreationPage.json",
     "/modules/ApplicationsPage.json",
     "/modules/ApplicationCreationPage.json",
-    "/modules/ApplicationDetailsPage.json"
+    "/modules/ApplicationDetailsPage.json",
+    "/modules/AdministrationsPage.json"
   ],
   "extraZones": [],
   "designFiles": [
@@ -69,7 +71,8 @@
     "design/role-creation.json",
     "design/groups-page.json",
     "design/group-creation.json",
-    "design/group-details.json"
+    "design/group-details.json",
+    "design/administrations-page.json"
   ],
   "accountLifecycleFields": {
     "suspension.immediate": [

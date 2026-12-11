@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
   (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
   `DELETE /accounts/{accountId}/global-roles/{role}`). The Row-Level Security of the global roles restricts these
-  endpoints.
+  endpoints. The lists sort the global roles as asked, then by last name, first name, email and identifier.
 - Added the **managers of an organizational unit**, stored in the `managers` table, and the endpoints to list
   (`GET /organizational-units/{id}/managers`), add (`POST /organizational-units/{id}/managers`) and remove
   (`DELETE /organizational-units/{id}/managers/{accountId}`) a manager. A manager does not need to be attached to the
@@ -56,12 +56,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `applicationIds` of the caller only, without pagination. It is open to every authenticated user, and a user without
   any role gets empty lists.
 - Added the **search of the accounts** for the callers who name accounts: the endpoint `GET /accounts/search?term=...`
-  returns the `id`, `firstname`, `lastname` and `email` of at most 50 accounts, among all of them, whose first name,
-  last name or email contains the term (2 to 100 characters once trimmed, case ignored), sorted by last name, first
-  name, then email. It is open to the SUPER_ADMIN, the administrators manager, the accounts, organizational units,
-  groups and applications administrators and any manager of an organizational unit, a group or an application; the roles
-  administrators, the auditors and the users without role get `403 Forbidden`. A term holding a control character gets
-  `400 Bad Request`.
+  returns a page of the `id`, `firstname`, `lastname` and `email` of the accounts, among all of them, whose first name,
+  last name or email contains the term (2 to 100 characters once trimmed, case ignored), or of every account without
+  term, sorted by last name, first name, then email. It is open to the SUPER_ADMIN, the administrators manager, the
+  accounts, organizational units, groups and applications administrators and any manager of an organizational unit, a
+  group or an application; the roles administrators, the auditors and the users without role get `403 Forbidden`. A
+  term holding a control character gets `400 Bad Request`.
+
+#### Frontend
+
+- Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
+  role, filters on the role, the last name and the email, and lets the user grant a role to any account, found with
+  an account picker based on `GET /accounts/search`, and revoke it after a confirmation. The tab is shown to every
+  user for now.
 
 ### Changed
 
@@ -190,6 +197,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the **creation and update of an application with a code already used** by an application that the caller
   cannot read, or taken by a concurrent request after the check: the API now answers `400 Bad Request`, with the key
   `error.application.code.already_exists`, instead of `500 Internal Server Error`.
+
+#### Frontend
+
+- Fixed the **colours of the e2e and demo pages**: their configurations kept the default colours instead of those of
+  the design, and lacked its `background` and `background-search-bar` theme variables.
 
 ## [0.12.3] - 2026-12-07
 

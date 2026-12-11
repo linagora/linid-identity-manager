@@ -176,35 +176,38 @@ public class AccountController {
     }
 
     /**
-     * Searches, among all the accounts, those whose first name, last name or email contains the term, so that the
-     * caller can attach them or name them manager. Only their identity is returned.
+     * Searches, among all the accounts, those whose first name, last name or email contains the term, or all of them
+     * without term, so that the caller can attach them or name them manager. Only their identity is returned.
      *
      * @param userPrincipal the authenticated user
-     * @param term          the text to find, case ignored, from 2 to 100 characters once trimmed
-     * @return at most 50 accounts, sorted by last name, first name, then email
+     * @param term          the text to find, case ignored, from 2 to 100 characters once trimmed; missing, empty or
+     *                      only spaces to find every account
+     * @param pageable      pagination parameters; the sort is ignored
+     * @return a page of accounts, sorted by last name, first name, then email
      */
     @GetMapping("/search")
     @Operation(summary = "Search any account by first name, last name or email, returning its identity only",
         description = "Searches all the accounts, row-level security aside, for the SUPER_ADMIN, the administrators "
             + "manager, the accounts, organizational units, groups and applications administrators, and any "
-            + "organizational unit, group or application manager. Returns at most 50 accounts, sorted by last name, "
-            + "first name, then email; refine the term to find the others.")
-    @ApiResponse(responseCode = "200", description = "Accounts found, possibly none")
-    @ApiResponse(responseCode = "400", description = "Term missing, holding fewer than 2 or more than 100 "
-        + "characters once trimmed, or holding a control character", content = @Content)
+            + "organizational unit, group or application manager. Without term, returns every account. Returns a page "
+            + "of accounts, sorted by last name, first name, then email, whatever the sort asked.")
+    @ApiResponse(responseCode = "200", description = "Full list of the accounts found, possibly none")
+    @ApiResponse(responseCode = "206", description = "Partial list of the accounts found (more pages available)")
+    @ApiResponse(responseCode = "400", description = "Term holding a single character, or more than 100 "
+        + "characters, once trimmed, or holding a control character", content = @Content)
     @ApiResponse(responseCode = "403", description = "Caller neither SUPER_ADMIN, administrators manager, "
         + "accounts, organizational units, groups or applications administrator nor manager", content = @Content)
-    public ResponseEntity<List<AccountSearchResultDTO>> search(
+    public ResponseEntity<Page<AccountSearchResultDTO>> search(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        // Not required for Spring: the service answers a missing term with the same 400 as a term too short.
-        @Parameter(required = true, description = "Text to find in the first name, last name or email, case ignored "
-            + "and matched literally, from 2 to 100 characters once trimmed, without control characters",
-            example = "doe")
-        @RequestParam(required = false) final String term) {
+        @Parameter(description = "Text to find in the first name, last name or email, case ignored and matched "
+            + "literally, from 2 to 100 characters once trimmed, without control characters; missing, empty or only "
+            + "spaces to find every account", example = "doe")
+        @RequestParam(required = false) final String term,
+        final Pageable pageable) {
         // The term is not logged: it is not validated yet and may hold line breaks, names or emails.
-        log.info("[{}] Received GET request to search accounts", userPrincipal.getEmail());
-        var results = accountService.search(userPrincipal, term).stream().map(accountMapper::toDTO).toList();
-        return ResponseEntity.ok(results);
+        log.info("[{}] Received GET request to search accounts with pageable {}", userPrincipal.getEmail(), pageable);
+        var page = accountService.search(userPrincipal, term, pageable).map(accountMapper::toDTO);
+        return pagedResponseStatusResolver.resolve(page);
     }
 
     /**

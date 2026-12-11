@@ -1,0 +1,191 @@
+{
+  "StatusBadge": {
+    "ADMINISTRATORS_MANAGER": "Administrators manager",
+    "ACCOUNTS_ADMIN": "Accounts administrator",
+    "ACCOUNTS_AUDITOR": "Accounts auditor",
+    "ORGANIZATIONAL_UNITS_ADMIN": "Organizational units administrator",
+    "ORGANIZATIONAL_UNITS_AUDITOR": "Organizational units auditor",
+    "GROUPS_ADMIN": "Groups administrator",
+    "GROUPS_AUDITOR": "Groups auditor",
+    "ROLES_ADMIN": "Roles administrator",
+    "ROLES_AUDITOR": "Roles auditor",
+    "APPLICATIONS_ADMIN": "Applications administrator",
+    "APPLICATIONS_AUDITOR": "Applications auditor"
+  },
+  "moduleAdministrationsPage": {
+    "NavigationMenu": {
+      "label": "Administrations"
+    },
+    "ButtonsCard": {
+      "create": "Grant a role",
+      "FormDialogButton": {
+        "title": "Grant a role",
+        "submitSuccess": "The role has been granted.",
+        "submitError": "Unable to grant the role: this account may already hold it. Please check and try again.",
+        "FormDialog": {
+          "title": "Grant a role",
+          "fields": {
+            "accountId": {
+              "label": "Account *",
+              "validation": {
+                "required": "This field is required.",
+                "dynamicList": {
+                  "fetchError": "Unable to load the accounts."
+                }
+              }
+            },
+            "role": {
+              "label": "Role *",
+              "validation": {
+                "required": "This field is required."
+              }
+            }
+          },
+          "ButtonsCard": {
+            "cancel": "Cancel",
+            "confirm": "Grant",
+            "confirmLoading": "Granting..."
+          }
+        }
+      }
+    },
+    "ConfirmDialogButton": {
+      "title": "Revoke",
+      "submitSuccess": "The role has been revoked.",
+      "submitError": "Unable to revoke the role. Please try again later.",
+      "ConfirmationDialog": {
+        "title": "Revoke the role",
+        "content": "Do you really want to revoke this role from {firstname} {lastname}?",
+        "ButtonsCard": {
+          "cancel": "Cancel",
+          "confirm": "Revoke",
+          "confirmLoading": "Revoking..."
+        }
+      }
+    },
+    "columns": {
+      "role": "Role",
+      "lastname": "Last name",
+      "firstname": "First name",
+      "email": "Email",
+      "actions": "Actions"
+    },
+    "error": "Unable to load the administrations. Please try again later.",
+    "RemoveFavoriteNotifyMessage": "The favorite '{name}' has been removed.",
+    "CreateFavoriteNotifyMessage": "The favorite '{name}' has been created.",
+    "OverrideFavoriteNotifyMessage": "The favorite '{name}' has been overwritten.",
+    "GenericEntityTable": {
+      "noData": "No data available",
+      "rowsPerPage": "Rows per page:",
+      "paginationLabel": "{start}-{end} of {total}"
+    },
+    "DeleteFavoriteDialog": {
+      "title": "Delete a favorite?",
+      "content": "Confirm deleting favorite \"{label}\"?",
+      "ButtonsCard": {
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "confirmLoading": "Deleting..."
+      }
+    },
+    "OverrideFavoriteDialog": {
+      "title": "Override the favorite?",
+      "content": "Confirm overriding favorite \"{label}\" with the current search?",
+      "ButtonsCard": {
+        "cancel": "Cancel",
+        "confirm": "Override",
+        "confirmLoading": "Overriding..."
+      }
+    },
+    "CreateFavoriteDialog": {
+      "title": "Create a favorite?",
+      "content": "Create favorite from current search.",
+      "fields": {
+        "favoriteName": {
+          "label": "Favorite's name *",
+          "validation": {
+            "required": "This field is required."
+          }
+        }
+      },
+      "ButtonsCard": {
+        "cancel": "Cancel",
+        "confirm": "Create",
+        "confirmLoading": "Creating..."
+      }
+    },
+    "RenameFavoriteDialog": {
+      "title": "Rename a favorite?",
+      "content": "Rename the favorite with a new name.",
+      "duplicateName": "The favorite '{name}' already exists.",
+      "fields": {
+        "favoriteName": {
+          "label": "Favorite's name *",
+          "validation": {
+            "required": "This field is required."
+          }
+        }
+      },
+      "ButtonsCard": {
+        "cancel": "Cancel",
+        "confirm": "Rename",
+        "confirmLoading": "Renaming..."
+      }
+    },
+    "RenameFavoriteNotifyMessage": "The favorite '{name}' has been renamed.",
+    "LinPulsarSmartFilter": {
+      "label": "Current search filter",
+      "hint": "Enter your filter",
+      "prefix": "",
+      "suffix": "",
+      "LinPulsarFilterChip": {
+        "role": {
+          "type": "Role",
+          "separator": "or"
+        },
+        "lastname": {
+          "type": "Last name",
+          "separator": "or"
+        },
+        "email": {
+          "type": "Email",
+          "separator": "or"
+        }
+      },
+      "LinPulsarFilterPanel": {
+        "title": "Filter by:",
+        "columnFilter": {
+          "role": "Role",
+          "lastname": "Last name",
+          "email": "Email"
+        }
+      },
+      "LinPulsarFavoritePanel": {
+        "title": "Favorites",
+        "noData": "No favorite available",
+        "createFavorite": "Create a favorite",
+        "overrideFavorite": "Override a favorite",
+        "deleteButton": ""
+      },
+      "TextSearchFilterPanel": {
+        "inputLabel": "Filter by text",
+        "inputHint": "Enter a text to search",
+        "negateLabel": "Negate",
+        "searchButton": "Search",
+        "operators": {
+          "contains": "Contains",
+          "startsWith": "Starts with",
+          "endsWith": "Ends with",
+          "equals": "Equal to",
+          "notContains": "Does not contain",
+          "notStartsWith": "Does not start with",
+          "notEndsWith": "Does not end with",
+          "notEquals": "Not equal to"
+        }
+      },
+      "ListSearchFilterPanel": {
+        "searchButton": "Search"
+      }
+    }
+  }
+}

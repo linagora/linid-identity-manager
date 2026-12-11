@@ -44,7 +44,9 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class GlobalRoleServiceImpl implements GlobalRoleService {
+
+    /**
+     * Order appended to the sort asked by the caller, so that the global roles always come in the same order.
+     */
+    private static final Sort TIE_BREAK_SORT = Sort.by("lastname", "firstname", "email", "id");
 
     /**
      * Repository for global role persistence.
@@ -146,8 +153,16 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
         rlsInterceptor.securize(userPrincipal);
 
         var specification = new SpringQueryFilterSpecification<>(GlobalRoleView.class, filters);
+        // The holders of the same role, or of any same sorted value, come in a fixed order: the pages neither repeat
+        // nor skip a row.
+        var sort = pageable.getSort().and(TIE_BREAK_SORT);
+        Pageable sorted = Pageable.unpaged(sort);
 
-        return globalRoleViewRepository.findAll(specification, pageable);
+        if (pageable.isPaged()) {
+            sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        }
+
+        return globalRoleViewRepository.findAll(specification, sorted);
     }
 
     @Override

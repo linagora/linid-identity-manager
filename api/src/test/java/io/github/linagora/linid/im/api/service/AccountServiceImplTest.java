@@ -87,6 +87,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -606,18 +607,44 @@ class AccountServiceImplTest {
     }
 
     @Test
-    @DisplayName("search should trim the term, check that the caller can search, then return the accounts found")
+    @DisplayName("search should trim the term, check that the caller can search, then return the page of accounts "
+        + "found")
     void testSearch_shouldReturnTheAccountsFound() {
-        var result = mock(AccountSearchResultProjection.class);
+        var pageable = PageRequest.of(1, 20);
+        Page<AccountSearchResultProjection> page = new PageImpl<>(List.of(mock(AccountSearchResultProjection.class)));
         allowSearch();
-        when(accountRepository.search("doe")).thenReturn(List.of(result));
+        when(accountRepository.search("doe", pageable)).thenReturn(page);
 
-        assertEquals(List.of(result), accountService.search(userPrincipal, "  doe "));
+        assertEquals(page, accountService.search(userPrincipal, "  doe ", pageable));
 
         var inOrder = inOrder(userPermissionService, rlsInterceptor, accountRepository);
         inOrder.verify(userPermissionService).findByUser(userPrincipal);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).search("doe");
+        inOrder.verify(accountRepository).search("doe", pageable);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    @DisplayName("search should search all the accounts when the term is missing, empty or only spaces")
+    void testSearch_shouldSearchAllTheAccountsWithoutTerm(final String term) {
+        var pageable = PageRequest.of(0, 10);
+        allowSearch();
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, term, pageable));
+
+        verify(accountRepository).search(null, pageable);
+    }
+
+    @Test
+    @DisplayName("search should ignore the sort asked by the caller: the accounts are always sorted by last name, "
+        + "first name, then email")
+    void testSearch_shouldIgnoreTheSortOfTheCaller() {
+        allowSearch();
+
+        accountService.search(userPrincipal, "doe", PageRequest.of(2, 5, Sort.by("email")));
+
+        verify(accountRepository).search("doe", PageRequest.of(2, 5));
     }
 
     @ParameterizedTest
@@ -627,9 +654,9 @@ class AccountServiceImplTest {
     void testSearch_shouldLetTheCallersWhoNameAccountsSearch(final UserPermissionsDTO permissions) {
         when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
 
-        assertDoesNotThrow(() -> accountService.search(userPrincipal, "doe"));
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, "doe", PageRequest.of(0, 10)));
 
-        verify(accountRepository).search("doe");
+        verify(accountRepository).search("doe", PageRequest.of(0, 10));
     }
 
     static Stream<UserPermissionsDTO> searchingPermissions() {
@@ -668,18 +695,17 @@ class AccountServiceImplTest {
         var term = "a".repeat(length);
         allowSearch();
 
-        assertDoesNotThrow(() -> accountService.search(userPrincipal, " " + term + " "));
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, " " + term + " ", PageRequest.of(0, 10)));
 
-        verify(accountRepository).search(term);
+        verify(accountRepository).search(term, PageRequest.of(0, 10));
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"", "   ", "a", " a "})
-    @DisplayName("search should throw 400, before any query, when the term holds fewer than 2 characters once "
-        + "trimmed")
-    void testSearch_shouldThrow400WhenTheTermIsOutOfBounds(final String term) {
-        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, term));
+    @ValueSource(strings = {"a", " a "})
+    @DisplayName("search should throw 400, before any query, when the term holds a single character once trimmed")
+    void testSearch_shouldThrow400WhenTheTermIsTooShort(final String term) {
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, term, PageRequest.of(0, 10)));
 
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.account.search.term_length", exception.getError().key());
@@ -691,7 +717,7 @@ class AccountServiceImplTest {
     @DisplayName("search should throw 400, before any query, when the trimmed term holds 101 characters")
     void testSearch_shouldThrow400WhenTheTermIsTooLong() {
         var exception = assertThrows(ApiException.class,
-            () -> accountService.search(userPrincipal, " " + "a".repeat(101) + " "));
+            () -> accountService.search(userPrincipal, " " + "a".repeat(101) + " ", PageRequest.of(0, 10)));
 
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.account.search.term_length", exception.getError().key());
@@ -699,10 +725,11 @@ class AccountServiceImplTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ab\u0000", "a\tb", "a\u007fb"})
+    @ValueSource(strings = {"ab\u0000", "a\tb", "a\u007fb", "\t\n", "ab\n"})
     @DisplayName("search should throw 400, before any query, when the term holds a control character")
     void testSearch_shouldThrow400WhenTheTermHoldsAControlCharacter(final String term) {
-        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, term));
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, term, PageRequest.of(0, 10)));
 
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.account.search.term_control_character", exception.getError().key());
@@ -713,12 +740,13 @@ class AccountServiceImplTest {
     @DisplayName("search should count the characters of the term, not their UTF-16 units")
     void testSearch_shouldCountCharactersNotUtf16Units() {
         var emoji = "\uD83D\uDE00";
-        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, emoji));
+        var pageable = PageRequest.of(0, 10);
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, emoji, pageable));
         assertEquals("error.account.search.term_length", exception.getError().key());
 
         allowSearch();
-        assertDoesNotThrow(() -> accountService.search(userPrincipal, emoji.repeat(100)));
-        verify(accountRepository).search(emoji.repeat(100));
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, emoji.repeat(100), pageable));
+        verify(accountRepository).search(emoji.repeat(100), pageable);
     }
 
     @ParameterizedTest
@@ -729,11 +757,12 @@ class AccountServiceImplTest {
     void testSearch_shouldThrow403WhenTheCallerCannotSearch(final UserPermissionsDTO permissions) {
         when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
 
-        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, "doe"));
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, "doe", PageRequest.of(0, 10)));
 
         assertEquals(403, exception.getStatusCode());
         assertEquals("error.access.denied", exception.getError().key());
-        verify(accountRepository, never()).search(any());
+        verify(accountRepository, never()).search(any(), any());
     }
 
     @Test

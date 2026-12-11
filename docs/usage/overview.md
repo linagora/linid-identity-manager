@@ -93,6 +93,28 @@ Roles are the bridge between users and permissions.
 
 ---
 
+## 🛡️ Managing Administrations
+
+The **Administrations** tab lists the global roles held by the accounts: the administrators manager, and the
+administrator and the auditor of the accounts, the organizational units, the groups, the roles and the applications.
+
+### What you can do:
+
+* Filter the holders by role, last name or email
+* Grant a role to any account with **Grant a role**: the account picker lists every account, page by page, even those
+  the administrators manager cannot read in the Accounts tab
+* Revoke a role from its row, after a confirmation
+
+The SUPER_ADMIN, declared by configuration, and the managers of the organizational units, groups and applications are
+not managed here. Granting a role the account already holds is refused with an error message, and the list stays
+unchanged.
+
+> For now, the tab is shown to every user: hiding it from the users who are neither the SUPER_ADMIN nor an
+> administrators manager comes with the access control of the front. The row-level security of the global roles
+> already lets only them grant and revoke a role: the other users only see their own roles in the list.
+
+---
+
 ## 🔐 Configuring Authentication
 
 LinId uses OIDC to authenticate users.

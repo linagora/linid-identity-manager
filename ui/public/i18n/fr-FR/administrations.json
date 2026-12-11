@@ -1,0 +1,191 @@
+{
+  "StatusBadge": {
+    "ADMINISTRATORS_MANAGER": "Gestionnaire des administrateurs",
+    "ACCOUNTS_ADMIN": "Administrateur des comptes",
+    "ACCOUNTS_AUDITOR": "Auditeur des comptes",
+    "ORGANIZATIONAL_UNITS_ADMIN": "Administrateur des unités organisationnelles",
+    "ORGANIZATIONAL_UNITS_AUDITOR": "Auditeur des unités organisationnelles",
+    "GROUPS_ADMIN": "Administrateur des groupes",
+    "GROUPS_AUDITOR": "Auditeur des groupes",
+    "ROLES_ADMIN": "Administrateur des rôles",
+    "ROLES_AUDITOR": "Auditeur des rôles",
+    "APPLICATIONS_ADMIN": "Administrateur des applications",
+    "APPLICATIONS_AUDITOR": "Auditeur des applications"
+  },
+  "moduleAdministrationsPage": {
+    "NavigationMenu": {
+      "label": "Administrations"
+    },
+    "ButtonsCard": {
+      "create": "Attribuer un rôle",
+      "FormDialogButton": {
+        "title": "Attribuer un rôle",
+        "submitSuccess": "Le rôle a été attribué.",
+        "submitError": "Impossible d'attribuer le rôle : ce compte le détient peut-être déjà. Veuillez vérifier puis réessayer.",
+        "FormDialog": {
+          "title": "Attribuer un rôle",
+          "fields": {
+            "accountId": {
+              "label": "Compte *",
+              "validation": {
+                "required": "Ce champ est requis.",
+                "dynamicList": {
+                  "fetchError": "Impossible de charger les comptes."
+                }
+              }
+            },
+            "role": {
+              "label": "Rôle *",
+              "validation": {
+                "required": "Ce champ est requis."
+              }
+            }
+          },
+          "ButtonsCard": {
+            "cancel": "Annuler",
+            "confirm": "Attribuer",
+            "confirmLoading": "Attribution..."
+          }
+        }
+      }
+    },
+    "ConfirmDialogButton": {
+      "title": "Retirer",
+      "submitSuccess": "Le rôle a été retiré.",
+      "submitError": "Impossible de retirer le rôle. Veuillez réessayer plus tard.",
+      "ConfirmationDialog": {
+        "title": "Retirer le rôle",
+        "content": "Voulez-vous vraiment retirer ce rôle à {firstname} {lastname} ?",
+        "ButtonsCard": {
+          "cancel": "Annuler",
+          "confirm": "Retirer",
+          "confirmLoading": "Retrait..."
+        }
+      }
+    },
+    "columns": {
+      "role": "Rôle",
+      "lastname": "Nom",
+      "firstname": "Prénom",
+      "email": "E-mail",
+      "actions": "Actions"
+    },
+    "error": "Impossible de charger les administrations. Veuillez réessayer plus tard.",
+    "RemoveFavoriteNotifyMessage": "Le favori '{name}' a été supprimé.",
+    "CreateFavoriteNotifyMessage": "Le favori '{name}' a été créé.",
+    "OverrideFavoriteNotifyMessage": "Le favori '{name}' a été remplacé.",
+    "GenericEntityTable": {
+      "noData": "Aucune donnée disponible",
+      "rowsPerPage": "Éléments par page :",
+      "paginationLabel": "{start}-{end} sur {total}"
+    },
+    "DeleteFavoriteDialog": {
+      "title": "Supprimer un favori ?",
+      "content": "Confirmer la suppression du favori \"{label}\" ?",
+      "ButtonsCard": {
+        "cancel": "Annuler",
+        "confirm": "Confirmer",
+        "confirmLoading": "Suppression..."
+      }
+    },
+    "OverrideFavoriteDialog": {
+      "title": "Remplacer le favori ?",
+      "content": "Confirmer le remplacement du favori \"{label}\" par la recherche actuelle ?",
+      "ButtonsCard": {
+        "cancel": "Annuler",
+        "confirm": "Remplacer",
+        "confirmLoading": "Remplacement..."
+      }
+    },
+    "CreateFavoriteDialog": {
+      "title": "Créer un favori ?",
+      "content": "Créer un favori à partir de la recherche actuelle.",
+      "fields": {
+        "favoriteName": {
+          "label": "Nom du favori *",
+          "validation": {
+            "required": "Ce champ est requis."
+          }
+        }
+      },
+      "ButtonsCard": {
+        "cancel": "Annuler",
+        "confirm": "Créer",
+        "confirmLoading": "Création..."
+      }
+    },
+    "RenameFavoriteDialog": {
+      "title": "Renommer un favori ?",
+      "content": "Renommer le favori avec un nouveau nom.",
+      "duplicateName": "Le favori '{name}' existe déjà.",
+      "fields": {
+        "favoriteName": {
+          "label": "Nom du favori *",
+          "validation": {
+            "required": "Ce champ est requis."
+          }
+        }
+      },
+      "ButtonsCard": {
+        "cancel": "Annuler",
+        "confirm": "Renommer",
+        "confirmLoading": "Renommage..."
+      }
+    },
+    "RenameFavoriteNotifyMessage": "Le favori '{name}' a été renommé.",
+    "LinPulsarSmartFilter": {
+      "label": "Filtre(s) de recherche",
+      "hint": "Saisissez votre filtre",
+      "prefix": "",
+      "suffix": "",
+      "LinPulsarFilterChip": {
+        "role": {
+          "type": "Rôle",
+          "separator": "ou"
+        },
+        "lastname": {
+          "type": "Nom",
+          "separator": "ou"
+        },
+        "email": {
+          "type": "E-mail",
+          "separator": "ou"
+        }
+      },
+      "LinPulsarFilterPanel": {
+        "title": "Filtrer par :",
+        "columnFilter": {
+          "role": "Rôle",
+          "lastname": "Nom",
+          "email": "E-mail"
+        }
+      },
+      "LinPulsarFavoritePanel": {
+        "title": "Favoris",
+        "noData": "Aucun favori disponible",
+        "createFavorite": "Créer un favori",
+        "overrideFavorite": "Remplacer un favori",
+        "deleteButton": ""
+      },
+      "TextSearchFilterPanel": {
+        "inputLabel": "Filtrage par texte",
+        "inputHint": "Entrer un texte à rechercher",
+        "negateLabel": "Négation",
+        "searchButton": "Rechercher",
+        "operators": {
+          "contains": "Contient",
+          "startsWith": "Commence par",
+          "endsWith": "Finit par",
+          "equals": "Strictement égal à",
+          "notContains": "Ne contient pas",
+          "notStartsWith": "Ne commence pas par",
+          "notEndsWith": "Ne finit pas par",
+          "notEquals": "Strictement différent de"
+        }
+      },
+      "ListSearchFilterPanel": {
+        "searchButton": "Rechercher"
+      }
+    }
+  }
+}

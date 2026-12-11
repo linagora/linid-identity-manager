@@ -29,13 +29,14 @@ package io.github.linagora.linid.im.api.persistence.repository;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -77,14 +78,20 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
     Optional<Account> findForUpdateById(@Param("id") UUID id);
 
     /**
-     * Finds, among all the accounts, at most 50 whose first name, last name or email contains the term, case ignored,
-     * sorted by last name, first name, then email. Returns none when the caller may not search accounts.
+     * Finds a page of the accounts, among all of them, whose first name, last name or email contains the term, case
+     * ignored, or of all the accounts when the term is null, sorted by last name, first name, email, then identifier.
+     * Returns none when the caller may not search accounts.
      *
-     * @param term the text to find, matched literally
-     * @return the identity of the accounts found
+     * @param term     the text to find, matched literally, or null to find every account
+     * @param pageable the page to return; its sort must be empty, the query fixing the order
+     * @return a page of the identity of the accounts found
      */
-    @Query(value = "SELECT act_id AS id, firstname, lastname, email FROM search_accounts(:term)", nativeQuery = true)
-    List<AccountSearchResultProjection> search(@Param("term") String term);
+    // CAST: a null parameter is bound without type, which matches no signature of search_accounts().
+    @Query(value = "SELECT act_id AS id, firstname, lastname, email FROM search_accounts(CAST(:term AS TEXT)) "
+        + "ORDER BY lastname, firstname, email, act_id",
+        countQuery = "SELECT count(*) FROM search_accounts(CAST(:term AS TEXT))",
+        nativeQuery = true)
+    Page<AccountSearchResultProjection> search(@Param("term") String term, Pageable pageable);
 
     /**
      * Tells whether an account exists, whether or not row-level security lets the caller read it, when the caller may

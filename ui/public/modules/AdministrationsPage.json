@@ -1,0 +1,185 @@
+{
+  "instanceId": "moduleAdministrationsPage",
+  "remoteName": "LinPulsar",
+  "entity": "global-roles",
+  "lifecycleRemote": "LinPulsar/PageLifecycle",
+  "routesRemote": "LinPulsar/PageRoutes",
+  "i18nRemote": "LinPulsar/EmptyI18n",
+  "apiEndpoint": "global-roles",
+  "basePath": "/administrations",
+  "zones": [
+    {
+      "zone": "moduleAdministrationsPage.header.actions",
+      "plugin": "LinPulsar/FormDialogButton",
+      "props": {
+        "url": "/accounts/{{ entity.accountId }}/global-roles/{{ entity.role }}",
+        "method": "POST",
+        "formFields": [
+          {
+            "name": "accountId",
+            "type": "String",
+            "input": "DynamicList",
+            "required": true,
+            "inputSettings": {
+              "route": "/accounts/search",
+              "optionLabel": "{{ lastname }} {{ firstname }} ({{ email }})",
+              "optionValue": "{{ id }}",
+              "size": 50
+            }
+          },
+          {
+            "name": "role",
+            "type": "String",
+            "input": "List",
+            "required": true,
+            "inputSettings": {
+              "values": [
+                "ADMINISTRATORS_MANAGER",
+                "ACCOUNTS_ADMIN",
+                "ACCOUNTS_AUDITOR",
+                "ORGANIZATIONAL_UNITS_ADMIN",
+                "ORGANIZATIONAL_UNITS_AUDITOR",
+                "GROUPS_ADMIN",
+                "GROUPS_AUDITOR",
+                "ROLES_ADMIN",
+                "ROLES_AUDITOR",
+                "APPLICATIONS_ADMIN",
+                "APPLICATIONS_AUDITOR"
+              ]
+            }
+          }
+        ],
+        "emitOnSubmit": "global-role-granted"
+      }
+    },
+    {
+      "zone": "moduleAdministrationsPage.columns.role",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "role"
+      }
+    },
+    {
+      "zone": "moduleAdministrationsPage.row-actions",
+      "plugin": "LinPulsar/ConfirmDialogButton",
+      "props": {
+        "url": "/accounts/{{ entity.accountId }}/global-roles/{{ entity.role }}",
+        "method": "DELETE",
+        "emitOnSubmit": "global-role-revoked"
+      }
+    }
+  ],
+  "options": {
+    "layout": "LinPulsar/BaseLayout",
+    "addNavigationMenu": true,
+    "page": "LinPulsar/GenericTablePage",
+    "pagePath": "",
+    "idKey": "id",
+    "enableActions": true,
+    "enableSeeButton": false,
+    "defaultSort": {
+      "sortBy": "role",
+      "descending": false
+    },
+    "reloadTableOn": ["global-role-granted", "global-role-revoked"],
+    "filters": [
+      {
+        "name": "role",
+        "type": "list",
+        "options": {
+          "items": [
+            {
+              "label": "ADMINISTRATORS_MANAGER",
+              "value": "ADMINISTRATORS_MANAGER"
+            },
+            {
+              "label": "ACCOUNTS_ADMIN",
+              "value": "ACCOUNTS_ADMIN"
+            },
+            {
+              "label": "ACCOUNTS_AUDITOR",
+              "value": "ACCOUNTS_AUDITOR"
+            },
+            {
+              "label": "ORGANIZATIONAL_UNITS_ADMIN",
+              "value": "ORGANIZATIONAL_UNITS_ADMIN"
+            },
+            {
+              "label": "ORGANIZATIONAL_UNITS_AUDITOR",
+              "value": "ORGANIZATIONAL_UNITS_AUDITOR"
+            },
+            {
+              "label": "GROUPS_ADMIN",
+              "value": "GROUPS_ADMIN"
+            },
+            {
+              "label": "GROUPS_AUDITOR",
+              "value": "GROUPS_AUDITOR"
+            },
+            {
+              "label": "ROLES_ADMIN",
+              "value": "ROLES_ADMIN"
+            },
+            {
+              "label": "ROLES_AUDITOR",
+              "value": "ROLES_AUDITOR"
+            },
+            {
+              "label": "APPLICATIONS_ADMIN",
+              "value": "APPLICATIONS_ADMIN"
+            },
+            {
+              "label": "APPLICATIONS_AUDITOR",
+              "value": "APPLICATIONS_AUDITOR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "lastname",
+        "type": "text"
+      },
+      {
+        "name": "email",
+        "type": "text"
+      }
+    ],
+    "columns": [
+      {
+        "label": "columns.role",
+        "name": "role",
+        "field": "role",
+        "sortable": true,
+        "align": "left"
+      },
+      {
+        "label": "columns.lastname",
+        "name": "lastname",
+        "field": "lastname",
+        "sortable": true,
+        "align": "left"
+      },
+      {
+        "label": "columns.firstname",
+        "name": "firstname",
+        "field": "firstname",
+        "sortable": true,
+        "align": "left"
+      },
+      {
+        "label": "columns.email",
+        "name": "email",
+        "field": "email",
+        "sortable": true,
+        "align": "left"
+      },
+      {
+        "label": "columns.actions",
+        "name": "table_actions",
+        "field": "",
+        "sortable": false,
+        "align": "center"
+      }
+    ]
+  }
+}

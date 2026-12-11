@@ -83,19 +83,27 @@ LinId uses **Quasar** as the frontend framework. The UI can be themed globally o
 ```json id="theme-example"
 {
   "themeVariables": {
-    "primary": "#1976d2",
-    "secondary": "#26a69a",
-    "accent": "#9c27b0",
-    "dark": "#1d1d1d",
-    "positive": "#21ba45",
-    "negative": "#c10015",
-    "info": "#31ccec",
-    "warning": "#f2c037"
+    "primary": "#0A84FF",
+    "secondary": "#64748B",
+    "accent": "#6E56CF",
+    "dark": "#0F1B33",
+    "positive": "#12B76A",
+    "negative": "#F04438",
+    "info": "#0BA5EC",
+    "warning": "#F79009",
+    "background": "#F3F6FB",
+    "background-search-bar": "#EEF3FA"
   }
 }
 ```
 
+The default palette follows the Twake identity: the Twake blue as primary color, on a light blue-grey background.
+Besides the Quasar colors, `background` paints the pages and `background-search-bar` the fields. Each entry becomes
+the CSS variable `--q-<name>`.
+
 > ⚠️ Colors defined here are referenced in design files via the `color` property.
+> The build-time fallbacks of these colors in `ui/src/css/quasar.variables.scss` follow the same palette: keep both in
+> sync.
 
 ---
 
@@ -107,6 +115,27 @@ LinId uses **Quasar** as the frontend framework. The UI can be themed globally o
   - Custom fonts
   - Margins/paddings adjustments
   - Custom animations or transitions
+
+The default `theme-style.css` starts with **design tokens**, CSS variables prefixed with `--lid-`, that the rest of
+the file uses. Overriding them is enough to adapt the theme without rewriting the rules:
+
+| Token                                                                       | Purpose                                                    |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `--lid-header-gradient`                                                     | Background of the header                                   |
+| `--lid-header-glass`, `--lid-header-glass-*`                                | Translucent pills of the header (version, profile, tabs)   |
+| `--lid-text`, `--lid-text-muted`, `--lid-text-subtle`                       | Text colors, from the strongest to the faintest            |
+| `--lid-surface`, `--lid-border`, `--lid-border-strong`                      | Cards and their borders                                    |
+| `--lid-row-hover`, `--lid-primary-soft`                                     | Tinted backgrounds (hovered rows, badges, outline buttons) |
+| `--lid-radius-sm`, `--lid-radius`, `--lid-radius-lg`, `--lid-radius-pill`   | Corner radii                                               |
+| `--lid-shadow-sm`, `--lid-shadow`, `--lid-shadow-lg`, `--lid-shadow-header` | Elevations                                                 |
+| `--lid-focus-ring`                                                          | Focus outline of the fields and buttons                    |
+
+```css
+:root {
+  --lid-header-gradient: linear-gradient(115deg, #3a0b4d 0%, #7a1fa2 100%);
+  --lid-radius: 0.25rem;
+}
+```
 
 ---
 
@@ -120,8 +149,8 @@ LinId uses **Quasar** as the frontend framework. The UI can be themed globally o
 ```json
 {
   "themeVariables": {
-    "primary": "#1976d2",
-    "secondary": "#26a69a"
+    "primary": "#0A84FF",
+    "secondary": "#64748B"
     // ... other colors
   },
   "designFiles": [

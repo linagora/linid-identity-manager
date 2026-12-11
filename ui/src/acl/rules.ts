@@ -31,7 +31,8 @@ import type { Router } from 'vue-router';
 
 /**
  * ACL rules of LinID, from the rights model of the RLS: the tabs of each role, the creation rights, and the actions
- * depending on the object. They read the permissions loaded at boot in the user attributes (see `boot/auth.ts`).
+ * depending on the object. They read the permissions of the user attributes, loaded at boot (see `boot/auth.ts`) and
+ * reloaded before each change of page (see `acl/permissions.ts`).
  *
  * They only decide what the interface shows: the API and the row-level security still enforce the rights.
  */

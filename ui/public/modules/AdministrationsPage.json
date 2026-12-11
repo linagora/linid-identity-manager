@@ -88,6 +88,20 @@
       }
     },
     {
+      "zone": "moduleAdministrationsPage.header.after",
+      "plugin": "LinPulsar/ColorLegend",
+      "props": {
+        "items": [
+          "ADMINISTRATORS",
+          "ACCOUNTS",
+          "ORGANIZATIONAL_UNITS",
+          "GROUPS",
+          "ROLES",
+          "APPLICATIONS"
+        ]
+      }
+    },
+    {
       "zone": "moduleAdministrationsPage.columns.role",
       "plugin": "LinPulsar/StatusBadge",
       "props": {

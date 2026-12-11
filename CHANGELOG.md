@@ -88,6 +88,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `notFoundOrAccessDenied`. The attach dialogs of the organizational units and the groups list every account through
   `GET /accounts/search`, so that their managers and the groups administrators can attach an account they cannot read.
   The lifecycle actions are not restricted yet.
+- Added a **Managers card** to the organizational unit, group and application details pages, to list, add and remove
+  their managers. A manager can remove themselves, and the last manager can be removed. The add and remove buttons are
+  only shown to the SUPER_ADMIN, the administrator of the domain (`ORGANIZATIONAL_UNITS_ADMIN`, `GROUPS_ADMIN` or
+  `APPLICATIONS_ADMIN`) and the managers of the object: the other users who can read the managers, such as the
+  auditors, see the card without them. Its account picker is based on `GET /accounts/search`: it lists every account,
+  with its last name, first name and email only, even those the user cannot read in the Accounts tab.
 
 #### Documentation
 

@@ -109,9 +109,9 @@ The SUPER_ADMIN, declared by configuration, and the managers of the organization
 not managed here. Granting a role the account already holds is refused with an error message, and the list stays
 unchanged.
 
-> For now, the tab is shown to every user: hiding it from the users who are neither the SUPER_ADMIN nor an
-> administrators manager comes with the access control of the front. The row-level security of the global roles
-> already lets only them grant and revoke a role: the other users only see their own roles in the list.
+> The tab is shown to the SUPER_ADMIN and the administrators manager only (see the
+> [access control of the interface](../configuration/ui/access-control.md)): the row-level security of the global roles
+> lets only them read the roles of every account, and grant and revoke one.
 
 ---
 

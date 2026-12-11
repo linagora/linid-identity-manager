@@ -23,7 +23,7 @@ Person(enduser, "End user", "Logs in, manages preferences, views dashboards")
 
 ' --- Left: LinOpenFactory & SSO ---------------------------------------------
 System_Boundary(lof, "LinOpenFactory") {
-  Container_Ext(lin_pulsar, "LinPulsar", "Vue 3, Quasar, Module Federation remote (v0.3.15)", "Shared UI components: layouts, generic pages, forms, dialogs, filters, Superset widget.")
+  Container_Ext(lin_pulsar, "LinPulsar", "Vue 3, Quasar, Module Federation remote (v0.3.17)", "Shared UI components: layouts, generic pages, forms, dialogs, filters, Superset widget.")
 }
 
 System_Boundary(sso, "SSO / Identity") {

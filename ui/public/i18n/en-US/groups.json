@@ -382,6 +382,54 @@
         "rowsPerPage": "Rows per page:",
         "paginationLabel": "{start}-{end} of {total}"
       }
+    },
+    "managers": {
+      "GenericEditableTableCard": {
+        "title": "Managers",
+        "deleteButton": "Remove",
+        "loadError": "Unable to load the group managers. Please try again later.",
+        "createSuccess": "Manager successfully added.",
+        "createError": "Unable to add the manager. Please try again later.",
+        "deleteSuccess": "Manager successfully removed.",
+        "deleteError": "Unable to remove the manager. Please try again later.",
+        "columns": {
+          "lastname": "Last name",
+          "firstname": "First name",
+          "email": "Email"
+        },
+        "ButtonsCard": {
+          "add": "Add a manager"
+        },
+        "CreateFormDialog": {
+          "title": "Add a manager",
+          "ButtonsCard": {
+            "confirm": "Add",
+            "confirmLoading": "Adding...",
+            "cancel": "Cancel"
+          },
+          "fields": {
+            "accountId": {
+              "label": "Account *",
+              "validation": {
+                "required": "This field is required."
+              }
+            }
+          }
+        },
+        "DeleteConfirmationDialog": {
+          "title": "Remove manager {lastname} {firstname}",
+          "content": "Do you really want to remove {lastname} {firstname} from the managers of this group?",
+          "ButtonsCard": {
+            "confirm": "Remove",
+            "cancel": "Cancel"
+          }
+        },
+        "GenericEntityTable": {
+          "noData": "No manager for this group.",
+          "rowsPerPage": "Rows per page:",
+          "paginationLabel": "{start}-{end} of {total}"
+        }
+      }
     }
   }
 }

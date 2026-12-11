@@ -194,13 +194,18 @@ export const linidAclFunctions: Record<string, AclFunction> = {
   canManageOrganizationalUnit: ({ user }, id) =>
     permissionsOf(user).superAdmin ||
     permissionsOf(user).organizationalUnitIds.includes(id),
+  // Managers of an organizational unit: also the OU administrator, who names the managers of every organizational unit
+  canManageOrganizationalUnitManagers: ({ user }, id) =>
+    hasAnyRole(permissionsOf(user), 'ORGANIZATIONAL_UNITS_ADMIN') ||
+    permissionsOf(user).organizationalUnitIds.includes(id),
   canManageGroup: ({ user }, id) =>
     hasAnyRole(permissionsOf(user), 'GROUPS_ADMIN') ||
     permissionsOf(user).groupIds.includes(id),
   canManageApplication: ({ user }, id) =>
     hasAnyRole(permissionsOf(user), 'APPLICATIONS_ADMIN') ||
     permissionsOf(user).applicationIds.includes(id),
-  // Links: clickable only when the user can open the target
+  // Links: clickable only when the user can open the target. Managers cards: shown to the same users, those that the
+  // managers policy of the RLS lets read the managers of the object
   canSeeOrganizationalUnit: ({ user }, id) =>
     hasAnyRole(
       permissionsOf(user),

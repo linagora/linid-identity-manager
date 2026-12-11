@@ -226,6 +226,7 @@
   },
   "moduleApplicationDetailsPage": {
     "error": "Impossible de charger l'application. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Application introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{name}",
       "subtitle": "{code}",

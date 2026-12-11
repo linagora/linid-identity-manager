@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleAccountsPage",
+  "acl": ["canAccessAccountTab"],
   "remoteName": "LinPulsar",
   "entity": "accounts",
   "lifecycleRemote": "LinPulsar/PageLifecycle",
@@ -11,6 +12,10 @@
     "layout": "LinPulsar/BaseLayout",
     "addNavigationMenu": true,
     "page": "LinPulsar/GenericTablePage",
+    "acl": {
+      "create": ["canCreateAccount"],
+      "see": ["canSeeAccount"]
+    },
     "pagePath": "",
     "idKey": "id",
     "enableActions": true,

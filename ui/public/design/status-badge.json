@@ -23,6 +23,72 @@
         "color": "grey",
         "align": "middle"
       }
+    },
+    "ADMINISTRATORS_MANAGER": {
+      "q-badge": {
+        "color": "deep-purple-6",
+        "align": "middle"
+      }
+    },
+    "ACCOUNTS_ADMIN": {
+      "q-badge": {
+        "color": "light-blue-8",
+        "align": "middle"
+      }
+    },
+    "ACCOUNTS_AUDITOR": {
+      "q-badge": {
+        "color": "light-blue-8",
+        "align": "middle"
+      }
+    },
+    "ORGANIZATIONAL_UNITS_ADMIN": {
+      "q-badge": {
+        "color": "teal-7",
+        "align": "middle"
+      }
+    },
+    "ORGANIZATIONAL_UNITS_AUDITOR": {
+      "q-badge": {
+        "color": "teal-7",
+        "align": "middle"
+      }
+    },
+    "GROUPS_ADMIN": {
+      "q-badge": {
+        "color": "orange-8",
+        "align": "middle"
+      }
+    },
+    "GROUPS_AUDITOR": {
+      "q-badge": {
+        "color": "orange-8",
+        "align": "middle"
+      }
+    },
+    "ROLES_ADMIN": {
+      "q-badge": {
+        "color": "pink-6",
+        "align": "middle"
+      }
+    },
+    "ROLES_AUDITOR": {
+      "q-badge": {
+        "color": "pink-6",
+        "align": "middle"
+      }
+    },
+    "APPLICATIONS_ADMIN": {
+      "q-badge": {
+        "color": "green-7",
+        "align": "middle"
+      }
+    },
+    "APPLICATIONS_AUDITOR": {
+      "q-badge": {
+        "color": "green-7",
+        "align": "middle"
+      }
     }
   }
 }

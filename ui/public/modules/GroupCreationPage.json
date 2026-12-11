@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleGroupCreationPage",
+  "acl": ["canCreateGroup"],
   "remoteName": "LinPulsar",
   "entity": "groups",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

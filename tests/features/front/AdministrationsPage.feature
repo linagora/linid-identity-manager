@@ -75,12 +75,13 @@ Feature: Test Administrations page
     ## 102 Should filter the global roles by role and by last name
     When I click on ".lin-pulsar-smart-filter"
     And  I click on '[data-cy="lin-pulsar-filter-panel_item-role"]'
-    And  I click on '.list-search-filter-panel--list .q-item:contains("ADMINISTRATORS_MANAGER") .q-checkbox'
+    And  I click on '.list-search-filter-panel--list .q-item:contains("Gestionnaire des administrateurs") .q-checkbox'
     And  I click on '[data-cy="list-search-filter-panel_search"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 2 times on screen
     And  I expect the HTML element '.generic-entity-table' contains "rls-administrators-manager@example.com"
     And  I expect the HTML element '.generic-entity-table' contains "admin@example.com"
     And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_role"]' to be visible
+    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_role"]' contains "Gestionnaire des administrateurs"
 
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 10 times on screen
@@ -106,7 +107,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -118,7 +119,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_AUDITOR")'
+    And  I click on '.q-menu .q-item:contains("Auditeur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -141,7 +142,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '.q-notification__message' contains "Impossible d'attribuer le rôle : ce compte le détient peut-être déjà."
     And  I expect the HTML element '[data-cy="form-dialog"]' to be visible
@@ -206,7 +207,7 @@ Feature: Test Administrations page
     ## 203 Should grant an administrator role, then an auditor role, list them, then revoke them
     When I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("GROUPS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des groupes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -218,7 +219,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("GROUPS_AUDITOR")'
+    And  I click on '.q-menu .q-item:contains("Auditeur des groupes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."

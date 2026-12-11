@@ -44,21 +44,33 @@ export function createEmptyPermissions(): UserPermissions {
 }
 
 /**
- * Returns the permissions of the current user.
+ * Loads the permissions of the current user from the API.
  *
  * The request does not use the API client of `boot/axios`: the API answers `401` to a user without LinID account, and
- * the interceptor of that client would send them back to the login in a loop. On any error, the user gets empty
- * permissions, so that the interface shows them no page instead of failing to start.
+ * the interceptor of that client would send them back to the login in a loop.
+ *
+ * @param timeout The timeout of the request, in milliseconds.
+ * @returns The permissions of the current user.
+ * @throws {AxiosError} The error of the request.
+ */
+export async function fetchUserPermissions(
+  timeout = 30000
+): Promise<UserPermissions> {
+  const { data } = await axios.get<UserPermissions>('/backend/me/permissions', {
+    timeout,
+  });
+  return data;
+}
+
+/**
+ * Returns the permissions of the current user, loaded at boot. On any error, the user gets empty permissions, so that
+ * the interface shows them no page instead of failing to start.
  *
  * @returns The permissions of the current user, or empty permissions when they cannot be loaded.
  */
 export async function getUserPermissions(): Promise<UserPermissions> {
   try {
-    const { data } = await axios.get<UserPermissions>(
-      '/backend/me/permissions',
-      { timeout: 30000 }
-    );
-    return data;
+    return await fetchUserPermissions();
   } catch (error) {
     console.error(
       'Error during loading the permissions of the current user',

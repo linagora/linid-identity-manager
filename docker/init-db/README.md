@@ -126,7 +126,9 @@ granted before the migrations: only the members of this role can run the `SECURI
 migrations that read what the Row-Level Security policies hide.
 
 Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
-`sync_api_user` cannot create tables in it.
+`sync_api_user` cannot create tables in it. Only `linid_user` and `sync_api_linid_user` connect to `linid`, besides the
+administrator: a second barrier besides the migrations, which already revoke `EXECUTE` from `PUBLIC` on the
+`SECURITY DEFINER` functions of the API, such as `search_accounts()`.
 
 This provides logical separation between applications and avoids using the PostgreSQL superuser from application containers.
 
@@ -268,7 +270,7 @@ status and fixed UUIDs, attached to no organizational unit and to no group:
 | `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
 
 All of them have a LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the
-`RowLevelSecurity*.feature` scenarios call the API.
+`RowLevelSecurity*.feature` and `AccountSearch.feature` scenarios call the API.
 
 `superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
 `LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any

@@ -37,6 +37,7 @@ import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Account;
@@ -45,9 +46,11 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountView;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.GlobalRoleEnum;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.repository.AccountDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountGroupViewRepository;
@@ -68,8 +71,11 @@ import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -110,6 +116,29 @@ import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.ha
 @RequiredArgsConstructor
 @Transactional
 public class AccountServiceImpl implements AccountService {
+
+    /**
+     * Fewest characters of a search term, once trimmed.
+     */
+    private static final int SEARCH_TERM_MIN_LENGTH = 2;
+
+    /**
+     * Most characters of a search term, once trimmed.
+     */
+    private static final int SEARCH_TERM_MAX_LENGTH = 100;
+
+    /**
+     * Global roles whose holders name other accounts, and so may search any of them: the administrators manager and
+     * the accounts, organizational units, groups and applications administrators. The roles administrators and the
+     * auditors name nobody. Matches the roles of the can_search_accounts() database function.
+     */
+    private static final Set<String> SEARCHING_GLOBAL_ROLES = Set.of(
+        GlobalRoleEnum.ADMINISTRATORS_MANAGER.name(),
+        GlobalRoleEnum.ACCOUNTS_ADMIN.name(),
+        GlobalRoleEnum.ORGANIZATIONAL_UNITS_ADMIN.name(),
+        GlobalRoleEnum.GROUPS_ADMIN.name(),
+        GlobalRoleEnum.APPLICATIONS_ADMIN.name()
+    );
 
     /**
      * Repository for account persistence operations.
@@ -207,6 +236,11 @@ public class AccountServiceImpl implements AccountService {
      */
     private final RlsInterceptor rlsInterceptor;
 
+    /**
+     * Service reading the permissions of the caller, to tell whether they may search accounts.
+     */
+    private final UserPermissionService userPermissionService;
+
     @Override
     public Account create(final UserPrincipal userPrincipal, final AccountRecord account) {
         rlsInterceptor.securize(userPrincipal);
@@ -300,10 +334,71 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AccountSearchResultProjection> search(final UserPrincipal userPrincipal, final String term) {
+        var trimmed = Objects.requireNonNullElse(term, "").strip();
+        // Counts characters, not UTF-16 units: an emoji is one character.
+        var length = trimmed.codePointCount(0, trimmed.length());
+
+        if (length < SEARCH_TERM_MIN_LENGTH || length > SEARCH_TERM_MAX_LENGTH) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.search.term_length",
+                    Map.of("min", SEARCH_TERM_MIN_LENGTH, "max", SEARCH_TERM_MAX_LENGTH))
+            );
+        }
+
+        // PostgreSQL rejects a NUL character with an error: refuse every control character as a bad request instead.
+        if (trimmed.chars().anyMatch(Character::isISOControl)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.search.term_control_character"));
+        }
+
+        if (!canSearchAccounts(userPermissionService.findByUser(userPrincipal))) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+
+        rlsInterceptor.securize(userPrincipal);
+
+        return accountRepository.search(trimmed);
+    }
+
+    /**
+     * Tells whether the caller names other accounts, and so may search any of them: the SUPER_ADMIN, the
+     * administrators manager, the accounts, organizational units, groups and applications administrators, and the
+     * managers of an organizational unit, a group or an application.
+     *
+     * @param permissions the permissions of the caller
+     * @return true when the caller may search accounts
+     */
+    private static boolean canSearchAccounts(final UserPermissionsDTO permissions) {
+        return permissions.isSuperAdmin()
+            || permissions.getGlobalRoles().stream().anyMatch(SEARCHING_GLOBAL_ROLES::contains)
+            || !permissions.getOrganizationalUnitIds().isEmpty()
+            || !permissions.getGroupIds().isEmpty()
+            || !permissions.getApplicationIds().isEmpty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void existsById(final UserPrincipal userPrincipal, final UUID id) {
         rlsInterceptor.securize(userPrincipal);
 
         if (accountRepository.existsById(id)) {
+            return;
+        }
+
+        throw new ApiException(
+            HttpStatus.NOT_FOUND.value(),
+            I18nMessage.of("error.account.not_found", Map.of("id", id.toString()))
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void existsAsReference(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        if (accountRepository.existsById(id) || accountRepository.accountExists(id)) {
             return;
         }
 

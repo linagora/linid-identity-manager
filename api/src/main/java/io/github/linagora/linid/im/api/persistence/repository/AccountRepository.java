@@ -27,6 +27,7 @@
 package io.github.linagora.linid.im.api.persistence.repository;
 
 import io.github.linagora.linid.im.api.persistence.model.Account;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -34,6 +35,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,4 +75,25 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.id = :id")
     Optional<Account> findForUpdateById(@Param("id") UUID id);
+
+    /**
+     * Finds, among all the accounts, at most 50 whose first name, last name or email contains the term, case ignored,
+     * sorted by last name, first name, then email. Returns none when the caller may not search accounts.
+     *
+     * @param term the text to find, matched literally
+     * @return the identity of the accounts found
+     */
+    @Query(value = "SELECT act_id AS id, firstname, lastname, email FROM search_accounts(:term)", nativeQuery = true)
+    List<AccountSearchResultProjection> search(@Param("term") String term);
+
+    /**
+     * Tells whether an account exists, whether or not row-level security lets the caller read it, when the caller may
+     * search accounts: an account found by a search can then be attached, named manager or given global roles. False
+     * for any other caller.
+     *
+     * @param id the identifier of the account
+     * @return true when the account exists and the caller may search accounts
+     */
+    @Query(value = "SELECT account_exists(:id)", nativeQuery = true)
+    boolean accountExists(@Param("id") UUID id);
 }

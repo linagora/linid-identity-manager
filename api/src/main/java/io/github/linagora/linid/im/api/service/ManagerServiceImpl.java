@@ -137,7 +137,7 @@ public class ManagerServiceImpl implements ManagerService {
         rlsInterceptor.securize(userPrincipal);
 
         resourceExists(userPrincipal, resourceType, resourceId);
-        accountService.existsById(userPrincipal, record.accountId());
+        accountService.existsAsReference(userPrincipal, record.accountId());
 
         var errors = errorsOf(resourceType);
 

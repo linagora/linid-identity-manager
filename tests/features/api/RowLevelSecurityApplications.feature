@@ -6,8 +6,9 @@ Feature: Test the row-level security of the applications through the API
   #   rls-application-manager manages Intranet; user1 and norole are accounts without any global role.
   # - An application, a rule, an application role or a manager the caller cannot read answers 404; an update or a
   #   deletion that the caller cannot make matches no row and answers 403, as a creation that the database rejects.
-  # - The applications administrators and auditors read no account but their own: in scenario 501, they name
-  #   themselves manager.
+  # - The applications administrators and auditors read no account but their own. The applications administrators and
+  #   the managers still reach any account, as they may search accounts: in scenario 501, rls-applications-admin names
+  #   user1 manager, and rls-application-manager gets 403, not 404, as it does not manage the application.
   # superadmin creates the applications that the scenarios change, names their manager, gives computed rights on them
   # to user1 in SQL, and deletes them. In scenarios 104 to 106, 501 and 503, rls-application-manager also has computed
   # rights on the application, which it reads when it does not manage it.
@@ -334,8 +335,8 @@ Feature: Test the row-level security of the applications through the API
     Examples:
       | caller                   | manager                 | managerId            | total |
       | superadmin               | rls-application-manager | applicationManagerId | 1     |
-      | rls-applications-admin   | rls-application-manager | applicationManagerId | 0     |
-      | rls-applications-auditor | rls-application-manager | applicationManagerId | 0     |
+      | rls-applications-admin   | rls-application-manager | applicationManagerId | 1     |
+      | rls-applications-auditor | rls-application-manager | applicationManagerId | 1     |
       | rls-application-manager  | rls-application-manager | applicationManagerId | 1     |
       | rls-application-manager  | norole                  | noroleId             | 0     |
       | rls-accounts-admin       | rls-application-manager | applicationManagerId | 0     |
@@ -968,8 +969,10 @@ Feature: Test the row-level security of the applications through the API
       | caller                   | account | accountId             | status |
       | superadmin               | user1   | user1Id               | 201    |
       | rls-applications-admin   | itself  | applicationsAdminId   | 201    |
+      | rls-applications-admin   | user1   | user1Id               | 201    |
       | rls-applications-auditor | itself  | applicationsAuditorId | 403    |
       | rls-application-manager  | itself  | applicationManagerId  | 403    |
+      | rls-application-manager  | user1   | user1Id               | 403    |
       | rls-accounts-admin       | user1   | user1Id               | 403    |
       | user1                    | user1   | user1Id               | 403    |
 

@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,6 +47,7 @@ import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitMa
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
+import io.github.linagora.linid.im.api.model.account.AccountSearchResultDTO;
 import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
@@ -60,6 +62,7 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AccountService;
 import io.github.linagora.linid.im.api.service.AvatarService;
@@ -397,6 +400,20 @@ class AccountControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(entity.getId(), response.getBody().getId());
+    }
+
+    @Test
+    @DisplayName("Should search accounts and return 200 with their identity only")
+    void testSearch_shouldReturn200WithAccountSearchResultDTOs() {
+        var result = mock(AccountSearchResultProjection.class);
+        var dto = AccountSearchResultDTO.builder().id(UUID.randomUUID()).lastname("Doe").build();
+        when(accountService.search(userPrincipal, "doe")).thenReturn(List.of(result));
+        when(accountMapper.toDTO(result)).thenReturn(dto);
+
+        ResponseEntity<List<AccountSearchResultDTO>> response = accountController.search(userPrincipal, "doe");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(List.of(dto), response.getBody());
     }
 
     @Test

@@ -679,7 +679,7 @@ class GroupServiceImplTest {
         assertEquals(Map.of(), result.getExtraParameters());
         assertEquals(userPrincipal.getId(), result.getCreatedBy());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
-        verify(accountService).existsById(userPrincipal, accountId);
+        verify(accountService).existsAsReference(userPrincipal, accountId);
 
         var inOrder = inOrder(rlsInterceptor, groupRepository);
         inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
@@ -707,7 +707,7 @@ class GroupServiceImplTest {
         var accountId = UUID.randomUUID();
         when(groupRepository.existsById(groupId)).thenReturn(true);
         doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
-            .when(accountService).existsById(userPrincipal, accountId);
+            .when(accountService).existsAsReference(userPrincipal, accountId);
 
         var exception = assertThrows(ApiException.class, () -> service.attachAccount(
             userPrincipal, groupId, new GroupAccountRecord(accountId, Map.of())));

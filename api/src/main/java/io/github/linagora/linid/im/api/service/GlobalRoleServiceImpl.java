@@ -32,7 +32,6 @@ import io.github.linagora.linid.im.api.persistence.model.GlobalRole;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleEnum;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleView;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GlobalRoleRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GlobalRoleViewRepository;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
@@ -69,9 +68,10 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
     private final GlobalRoleViewRepository globalRoleViewRepository;
 
     /**
-     * Repository used to check the existence of the accounts.
+     * Service checking that an account exists, row-level security aside for the callers who may search accounts, so
+     * that the administrators manager reaches the accounts that row-level security hides from them.
      */
-    private final AccountRepository accountRepository;
+    private final AccountService accountService;
 
     /**
      * Interceptor setting the RLS context of the calling user for the current transaction.
@@ -84,7 +84,7 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
 
         var globalRole = toGlobalRole(role);
 
-        checkAccountExists(accountId);
+        accountService.existsAsReference(userPrincipal, accountId);
 
         if (globalRoleRepository.existsByAccountIdAndRole(accountId, globalRole)) {
             throw alreadyAssigned(accountId, globalRole);
@@ -158,7 +158,7 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
                                                    final Pageable pageable) {
         rlsInterceptor.securize(userPrincipal);
 
-        checkAccountExists(accountId);
+        accountService.existsAsReference(userPrincipal, accountId);
         filters.setAccountId(List.of(accountId.toString()));
 
         return findAll(userPrincipal, filters, pageable);
@@ -169,7 +169,7 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
         rlsInterceptor.securize(userPrincipal);
 
         var globalRole = toGlobalRole(role);
-        checkAccountExists(accountId);
+        accountService.existsAsReference(userPrincipal, accountId);
 
         var entity = globalRoleRepository.findByAccountIdAndRole(accountId, globalRole)
             .orElseThrow(() -> new ApiException(
@@ -179,20 +179,5 @@ public class GlobalRoleServiceImpl implements GlobalRoleService {
             ));
 
         globalRoleRepository.delete(entity);
-    }
-
-    /**
-     * Checks that the given account exists.
-     *
-     * @param accountId the account UUID
-     * @throws ApiException with HTTP 404 when the account does not exist
-     */
-    private void checkAccountExists(final UUID accountId) {
-        if (!accountRepository.existsById(accountId)) {
-            throw new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.account.not_found", Map.of("id", accountId.toString()))
-            );
-        }
     }
 }

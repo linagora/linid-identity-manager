@@ -32,10 +32,10 @@ import io.github.linagora.linid.im.api.persistence.model.GlobalRole;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleEnum;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleView;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GlobalRoleRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GlobalRoleViewRepository;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
+import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,6 +56,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -72,7 +73,7 @@ class GlobalRoleServiceImplTest {
     private GlobalRoleViewRepository globalRoleViewRepository;
 
     @Mock
-    private AccountRepository accountRepository;
+    private AccountService accountService;
 
     @Mock
     private RlsInterceptor rlsInterceptor;
@@ -93,7 +94,6 @@ class GlobalRoleServiceImplTest {
     @DisplayName("create should assign the role to the account")
     void testCreate_shouldAssignRole() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleRepository.existsByAccountIdAndRole(accountId, GlobalRoleEnum.ACCOUNTS_ADMIN))
             .thenReturn(false);
         when(globalRoleRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -105,9 +105,9 @@ class GlobalRoleServiceImplTest {
         assertEquals(userPrincipal.getId(), result.getCreatedBy());
         assertEquals(userPrincipal.getId(), result.getUpdatedBy());
 
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        var inOrder = inOrder(rlsInterceptor, accountService);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(accountId);
+        inOrder.verify(accountService).existsAsReference(userPrincipal, accountId);
     }
 
     @Test
@@ -136,7 +136,8 @@ class GlobalRoleServiceImplTest {
     @DisplayName("create should throw a 404 when the account does not exist")
     void testCreate_shouldThrowWhenAccountAbsent() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(false);
+        doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
+            .when(accountService).existsAsReference(userPrincipal, accountId);
 
         var exception = assertThrows(ApiException.class,
             () -> service.create(userPrincipal, accountId, "GROUPS_AUDITOR"));
@@ -150,7 +151,6 @@ class GlobalRoleServiceImplTest {
     @DisplayName("create should throw a 400 when the account already holds the role")
     void testCreate_shouldThrowWhenRoleAlreadyAssigned() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleRepository.existsByAccountIdAndRole(accountId, GlobalRoleEnum.ROLES_ADMIN)).thenReturn(true);
 
         var exception = assertThrows(ApiException.class,
@@ -165,7 +165,6 @@ class GlobalRoleServiceImplTest {
     @DisplayName("create should throw a 400 when a concurrent request assigned the role first")
     void testCreate_shouldThrowWhenRoleAssignedConcurrently() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleRepository.existsByAccountIdAndRole(accountId, GlobalRoleEnum.ROLES_ADMIN)).thenReturn(false);
         when(globalRoleRepository.saveAndFlush(any()))
             .thenThrow(new DataIntegrityViolationException("uk_global_roles_act_id_role"));
@@ -204,7 +203,6 @@ class GlobalRoleServiceImplTest {
         var filters = new GlobalRoleViewQueryFilterDto();
         var entity = GlobalRoleView.builder().id(UUID.randomUUID()).accountId(accountId)
             .role(GlobalRoleEnum.ROLES_AUDITOR).build();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleViewRepository.findAll(
             ArgumentMatchers.<Specification<GlobalRoleView>>any(),
             ArgumentMatchers.any(Pageable.class)))
@@ -216,9 +214,9 @@ class GlobalRoleServiceImplTest {
         assertEquals(1, result.getTotalElements());
         assertEquals(entity.getId(), result.getContent().getFirst().getId());
 
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        var inOrder = inOrder(rlsInterceptor, accountService);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(accountId);
+        inOrder.verify(accountService).existsAsReference(userPrincipal, accountId);
     }
 
     @Test
@@ -226,7 +224,8 @@ class GlobalRoleServiceImplTest {
     void testFindAllByAccountId_shouldThrowWhenAccountAbsent() {
         var accountId = UUID.randomUUID();
         var filters = new GlobalRoleViewQueryFilterDto();
-        when(accountRepository.existsById(accountId)).thenReturn(false);
+        doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
+            .when(accountService).existsAsReference(userPrincipal, accountId);
 
         var exception = assertThrows(ApiException.class,
             () -> service.findAllByAccountId(userPrincipal, accountId, filters, Pageable.unpaged()));
@@ -241,7 +240,6 @@ class GlobalRoleServiceImplTest {
         var accountId = UUID.randomUUID();
         var entity = GlobalRole.builder().id(UUID.randomUUID()).accountId(accountId)
             .role(GlobalRoleEnum.APPLICATIONS_AUDITOR).build();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleRepository.findByAccountIdAndRole(accountId, GlobalRoleEnum.APPLICATIONS_AUDITOR))
             .thenReturn(Optional.of(entity));
 
@@ -249,9 +247,9 @@ class GlobalRoleServiceImplTest {
 
         verify(globalRoleRepository).delete(entity);
 
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        var inOrder = inOrder(rlsInterceptor, accountService);
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(accountId);
+        inOrder.verify(accountService).existsAsReference(userPrincipal, accountId);
     }
 
     @Test
@@ -271,7 +269,8 @@ class GlobalRoleServiceImplTest {
     @DisplayName("delete should throw a 404 when the account does not exist")
     void testDelete_shouldThrowWhenAccountAbsent() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(false);
+        doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
+            .when(accountService).existsAsReference(userPrincipal, accountId);
 
         var exception = assertThrows(ApiException.class,
             () -> service.delete(userPrincipal, accountId, "GROUPS_ADMIN"));
@@ -285,7 +284,6 @@ class GlobalRoleServiceImplTest {
     @DisplayName("delete should throw a 404 when the account does not hold the role")
     void testDelete_shouldThrowWhenRoleNotAssigned() {
         var accountId = UUID.randomUUID();
-        when(accountRepository.existsById(accountId)).thenReturn(true);
         when(globalRoleRepository.findByAccountIdAndRole(accountId, GlobalRoleEnum.GROUPS_ADMIN))
             .thenReturn(Optional.empty());
 

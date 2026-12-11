@@ -187,6 +187,15 @@
       "ListSearchFilterPanel": {
         "searchButton": "Rechercher"
       }
+    },
+    "ColorLegend": {
+      "title": "Catégories des rôles :",
+      "ADMINISTRATORS": { "label": "Administrateurs" },
+      "ACCOUNTS": { "label": "Comptes" },
+      "ORGANIZATIONAL_UNITS": { "label": "Unités organisationnelles" },
+      "GROUPS": { "label": "Groupes" },
+      "ROLES": { "label": "Rôles" },
+      "APPLICATIONS": { "label": "Applications" }
     }
   }
 }

@@ -147,6 +147,10 @@ task start:demo
 
 > ⚠️ These credentials are public development values: never use them in a real deployment.
 
+`admin` holds every global role, but the demo configuration lists no module (`"modules": []` in
+`docker/demo/resources/config.template.json`): the interface shows no tab and `admin` stays on the homepage. `user1`
+and `user2` only exist in LemonLDAP::NG, without LinID account: the API rejects their token.
+
 ---
 
 ### 📝 Notes

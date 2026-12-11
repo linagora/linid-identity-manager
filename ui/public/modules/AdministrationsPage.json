@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleAdministrationsPage",
+  "acl": ["canAccessAdministrationTab"],
   "remoteName": "LinPulsar",
   "entity": "global-roles",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

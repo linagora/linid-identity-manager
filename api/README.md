@@ -260,6 +260,8 @@ not see:
 - `has_global_role(VARIADIC TEXT[])`: whether the caller holds one of the given global roles
 - `holds_administrator_role(UUID)`: whether an account is protected, i.e. is the declared SUPER_ADMIN or holds
   `ADMINISTRATORS_MANAGER` or a `*_ADMIN` global role; auditors are not protected
+- `administrator_accounts()`: the protected accounts, which `accounts_view` reads once per query to fill
+  `has_administrator_role`, instead of calling `holds_administrator_role(UUID)` on each row
 - `managed_organizational_units()`: the organizational units managed by the caller, with their descendants
 - `managed_groups()`: the groups managed by the caller, directly or through a managed organizational unit, with their
   descendants

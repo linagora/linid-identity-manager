@@ -437,31 +437,31 @@ The table contains:
 | `mail`     | Email address                     |
 | `roles`    | Comma-separated development roles |
 
-The script creates the following test accounts:
+The script creates the following test logins, all with the password `password`. The last column tells what each one
+sees in the interface of the development and E2E environments, after the login (see the
+[access control of the interface](../../docs/configuration/ui/access-control.md)). Until the `LifecyclePanel` of
+LinPulsar replaces the two lifecycle panels of LinID, the lifecycle actions (suspend, deactivate, etc.) of an account
+or an organizational unit are shown to every user who opens it, "read-only" users included; the API refuses them to
+the users who cannot change it:
 
-```text
-admin
-user1
-user2
-norole
-rls-accounts-admin
-rls-accounts-auditor
-rls-ou-admin
-rls-ou-auditor
-rls-ou-manager
-rls-groups-admin
-rls-groups-auditor
-rls-group-manager
-rls-application-manager
-rls-roles-admin
-rls-roles-auditor
-rls-applications-admin
-rls-applications-auditor
-rls-administrators-manager
-superadmin
-noaccount
-impostor
-```
+| Login                                        | LinID roles                                                                                                    | Interface                                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `admin`                                      | Every global role, manager of the root organizational unit and of the seeded applications; not the SUPER_ADMIN | Every tab, lands on the accounts                                                  |
+| `superadmin`                                 | SUPER_ADMIN in the E2E environment, no role in the development environment                                     | E2E: every tab; development: their own account, read-only                         |
+| `user1`, `user2`                             | No global role; functional role `MANAGER` in `Company A`, `Company B`                                          | Their own account, read-only                                                      |
+| `norole`                                     | None                                                                                                           | Their own account, read-only                                                      |
+| `rls-accounts-admin`, `rls-accounts-auditor` | `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR`                                                                           | Accounts, read-only for the auditor                                               |
+| `rls-ou-admin`                               | `ORGANIZATIONAL_UNITS_ADMIN`                                                                                   | Organizational units, created but not edited, and the roles read-only             |
+| `rls-ou-auditor`                             | `ORGANIZATIONAL_UNITS_AUDITOR`                                                                                 | Organizational units, read-only                                                   |
+| `rls-groups-admin`, `rls-groups-auditor`     | `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                                               | Groups, read-only for the auditor                                                 |
+| `rls-roles-admin`, `rls-roles-auditor`       | `ROLES_ADMIN`, `ROLES_AUDITOR`                                                                                 | Roles, read-only for the auditor                                                  |
+| `rls-applications-admin`                     | `APPLICATIONS_ADMIN`                                                                                           | Applications, without their rules and roles, changed by their managers only       |
+| `rls-applications-auditor`                   | `APPLICATIONS_AUDITOR`                                                                                         | Applications, read-only                                                           |
+| `rls-administrators-manager`                 | `ADMINISTRATORS_MANAGER`                                                                                       | Administrations                                                                   |
+| `rls-ou-manager`                             | Manager of `Company B`                                                                                         | Accounts, organizational units and groups of `Company B`, and the roles read-only |
+| `rls-group-manager`                          | Manager of `IT Department`                                                                                     | Groups: `IT Department` and its child groups                                      |
+| `rls-application-manager`                    | Manager of `Intranet`                                                                                          | Applications: `Intranet` only                                                     |
+| `noaccount`, `impostor`                      | No LinID account                                                                                               | None: the API rejects their token                                                 |
 
 `noaccount` and `impostor` have no LinID account: the E2E tests check that the API rejects their tokens, even though
 `impostor` carries the email of `admin`.

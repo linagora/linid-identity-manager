@@ -87,7 +87,8 @@
             "input": "Email"
           }
         ],
-        "emitOnUpdate": "group-updated"
+        "emitOnUpdate": "group-updated",
+        "acl": ["canManageGroup", "{{ entity.id }}"]
       }
     },
     {
@@ -133,7 +134,8 @@
           "find": "/groups/{{ entity.id }}/accounts",
           "create": "/groups/{{ entity.id }}/accounts",
           "delete": "/groups/{{ entity.id }}/accounts/{{ item.id }}"
-        }
+        },
+        "acl": ["canManageGroup", "{{ entity.id }}"]
       }
     }
   ],

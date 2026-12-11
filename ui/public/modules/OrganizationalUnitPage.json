@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleOrganizationalUnitsPage",
+  "acl": ["canAccessOrganizationalUnitTab"],
   "remoteName": "LinPulsar",
   "entity": "organizational-units",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

@@ -40,6 +40,7 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -132,6 +133,14 @@ public class AccountView extends AbstractViewEntity {
             + "comma-separated list"
     )
     private String organizationalUnits;
+
+    /**
+     * Identifiers of the organizational units to which the account belongs, ordered by organizational unit name.
+     * Empty when the account belongs to no organizational unit.
+     */
+    @Column(name = "organizational_unit_ids", nullable = false, columnDefinition = "uuid[]")
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    private List<UUID> organizationalUnitIds;
 
     /**
      * Additional deployment-specific attributes stored as JSON.
@@ -243,4 +252,12 @@ public class AccountView extends AbstractViewEntity {
     @FilterType(type = Integer.class)
     @QueryFilterField(type = Integer.class, description = "Days before validity period upper bound")
     private Integer daysBeforeDeactivation;
+
+    /**
+     * Whether the account holds an administrator role (SUPER_ADMIN, ADMINISTRATORS_MANAGER or a {@code *_ADMIN}
+     * global role). Such an account is protected: only the SUPER_ADMIN can update it. {@code null} when the account is
+     * out of the update scope of the caller, as for the auditors.
+     */
+    @Column(name = "has_administrator_role")
+    private Boolean hasAdministratorRole;
 }

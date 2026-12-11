@@ -58,6 +58,7 @@ You want to configure and operate the platform.
 * [configuration/plugins/plugins-overview](configuration/plugins/plugins-overview.md)
 * [configuration/ui/theming](configuration/ui/theming.md)
 * [configuration/ui/translations](configuration/ui/translations.md)
+* [configuration/ui/access-control](configuration/ui/access-control.md)
 
 ---
 

@@ -58,12 +58,14 @@
             "inputSettings": {}
           }
         ],
-        "emitOnUpdate": "account-updated"
+        "emitOnUpdate": "account-updated",
+        "acl": ["canEditAccount"]
       }
     },
     {
       "zone": "moduleAccountDetailsPage.account-lifecycle-panel.actions",
       "plugin": "LinPulsar/ConfirmDialogButton",
+      "acl": ["canEditAccount"],
       "props": {
         "url": "/accounts/{{ entity.id }}/recompute-rights",
         "method": "POST"
@@ -155,6 +157,10 @@
   "options": {
     "layout": "LinPulsar/BaseLayout",
     "page": "LinPulsar/GenericDetailsPage",
+    "acl": {
+      "view": ["canSeeAccount"],
+      "default": ["canEditAccount"]
+    },
     "pagePath": ":id",
     "parentPath": "/accounts",
     "enableActions": false,

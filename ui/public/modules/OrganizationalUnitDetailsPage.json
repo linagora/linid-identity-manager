@@ -10,7 +10,8 @@
   "zones": [
     {
       "zone": "moduleOrganizationalUnitDetailsPage.entity-profile-panel.actions.prepend",
-      "component": "OrganizationalUnitCreateChildBtn"
+      "component": "OrganizationalUnitCreateChildBtn",
+      "acl": ["canCreateOrganizationalUnit"]
     },
     {
       "zone": "moduleOrganizationalUnitDetailsPage.side-left",
@@ -61,7 +62,8 @@
             }
           }
         ],
-        "emitOnUpdate": "organizational-unit-updated"
+        "emitOnUpdate": "organizational-unit-updated",
+        "acl": ["canManageOrganizationalUnit", "{{ entity.id }}"]
       }
     },
     {
@@ -144,7 +146,8 @@
           "create": "/organizational-units/{{ entity.id }}/accounts",
           "delete": "/organizational-units/{{ entity.id }}/accounts/{{ item.id }}",
           "update": "/organizational-units/{{ entity.id }}/accounts/{{ item.id }}"
-        }
+        },
+        "acl": ["canManageOrganizationalUnit", "{{ entity.id }}"]
       }
     }
   ],

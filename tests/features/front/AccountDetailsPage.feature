@@ -5,7 +5,7 @@ Feature: Test Account details page display
   ## 102 Should display all action buttons on detail page
   ## 103 Back button should come back at accounts list page
   ## 104 Remove the account
-  ## 105 Should display a load-error notification when navigating to a non-existent account
+  ## 105 Should redirect to the landing page with a message when navigating to a non-existent account
   ## 106 Should display a generic error notification when navigating to an account with a malformed ID
   ## 107 Lifecycle case 1 - INACTIVE, future validity start
   ## 108 Lifecycle case 2 - INACTIVE, not activated yet
@@ -94,7 +94,7 @@ Feature: Test Account details page display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ####################################################
     ################## Create account  #################
@@ -162,10 +162,10 @@ Feature: Test Account details page display
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
 
-    ## 105 Should display a load-error notification when navigating to a non-existent account
+    ## 105 Should redirect to the landing page with a message when navigating to a non-existent account
     Given I visit the "{{ env.E2E_FRONT_URL }}/accounts/00000000-0000-4000-8000-000000000000"
-    Then  I expect the HTML element '.q-notification__message' contains "Impossible de charger le compte. Veuillez réessayer plus tard."
-    And   I expect current url contains "{{ env.E2E_FRONT_URL }}/accounts"
+    Then  I expect the HTML element '.q-notification__message' contains "Compte introuvable ou accès refusé."
+    And   I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ## 106 Should display a generic error notification when navigating to an account with a malformed ID
     Given I visit the "{{ env.E2E_FRONT_URL }}/accounts/not-a-valid-uuid"

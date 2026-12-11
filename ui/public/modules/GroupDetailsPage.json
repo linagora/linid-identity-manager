@@ -123,7 +123,7 @@
             "input": "DynamicList",
             "required": true,
             "inputSettings": {
-              "route": "/accounts?sort=lastname,asc&sort=firstname,asc&sort=id,asc",
+              "route": "/accounts/search",
               "optionLabel": "{{ lastname }} {{ firstname }} ({{ email }})",
               "optionValue": "{{ id }}",
               "size": 50

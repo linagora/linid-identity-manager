@@ -38,6 +38,12 @@ Feature: Test Application details page display
   ################## Test invalid id ####################
   ## 401 Should redirect to the landing page with a message when navigating to a non-existent application
   ## 402 Should display an error notification when navigating to an application with a malformed ID
+
+  ################## Managers of the application ##################
+  ## 501 Should add a manager from the managers card, then remove them after confirmation
+  ## 502 Should let a manager remove themselves, even as the last manager
+  ## 503 Should display the managers without the add and remove buttons to the auditor
+  ## 504 Should let the applications administrator name a manager among every account, even one they cannot read
   Scenario: Roundtrip about Application Details
     ####################################################
     ################## Authentication ##################
@@ -124,14 +130,14 @@ Feature: Test Application details page display
     ## 103 Should display the roles card with an empty table
     When I click on '[data-cy="see-button_{{ctx.applicationId}}"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/applications/{{ctx.applicationId}}"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"]' to be visible
-    And  I expect the HTML element '[data-cy="generic-editable-table-card_title"]' contains "Rôles"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un rôle"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0)' to be visible
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_title"]' contains "Rôles"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un rôle"
     And  I expect the HTML element '[data-cy="generic-entity-table"]' to be visible
     And  I expect the HTML element '[data-cy="generic-entity-table"]' contains "Aucun rôle pour cette application."
 
     ## 104 Add role dialog should close on cancel without creating a role
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     And  I expect the HTML element '[data-cy="form-dialog_title"]' contains "Ajouter un rôle"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_name"]' contains "Nom *"
@@ -144,7 +150,7 @@ Feature: Test Application details page display
     And  I expect the HTML element '[data-cy="generic-entity-table"]' contains "Aucun rôle pour cette application."
 
     ## 105 Add role dialog should display a required validation error on empty name
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog_field-container_name"]' contains "Ce champ est requis."
@@ -152,7 +158,7 @@ Feature: Test Application details page display
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
 
     ## 106 Should create a role and display it in the table
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When I set the text "auditor" in the HTML element '[data-cy="field_name"]'
     And  I set the text "Accès en lecture seule" in the HTML element '[data-cy="field_description"]'
@@ -171,7 +177,7 @@ Feature: Test Application details page display
     And  I store 'roleId' as '{{response.body.content[0].id}}' in context
 
     ## 108 Should reject a role with an already used name
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When I set the text "auditor" in the HTML element '[data-cy="field_name"]'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
@@ -552,3 +558,317 @@ Feature: Test Application details page display
     When I visit the "{{ env.E2E_FRONT_URL }}/applications/not-a-valid-uuid"
     Then I expect the HTML element '.q-notification__message' contains "Impossible de charger l'application. Veuillez réessayer plus tard."
     And  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+
+  ####################################################
+  ################## Managers of the application #####
+  ####################################################
+  Scenario: 501 - Should add a manager from the managers card, then remove them after confirmation
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM accounts WHERE external_id = 'ext-applications-managers-ui'"
+    And  I execute sql request "DELETE FROM applications WHERE code = 'e2e-application-managers-1'"
+
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "e2e-application-managers-1",
+        "name": "E2E Application Managers 1",
+        "domain": "Security",
+        "type": "OIDC",
+        "claimsTemplate": "{ \"sub\": \"id\" }"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-applications-managers-ui",
+        "lastname": "Aaron",
+        "firstname": "Application",
+        "email": "aaron-applications-managers@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'managerAccountId' as '{{response.body.id}}' in context
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "admin" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/applications/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1)' to be visible
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_title"]' contains "Gestionnaires"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette application."
+
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    And  I expect the HTML element '[data-cy="form-dialog_title"]' contains "Ajouter un gestionnaire"
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_accountId"]' contains "Compte *"
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_confirm"]' contains "Ajouter"
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_cancel"]' contains "Annuler"
+    When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette application."
+
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I click on '[data-cy="field_accountId"]'
+    And  I click on '.q-menu .q-item:contains("Aaron Application (aaron-applications-managers@example.com)")'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire ajouté avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aaron"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Application"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "aaron-applications-managers@example.com"
+    And  I expect the HTML element '[data-cy="delete-button_{{ctx.managerAccountId}}"]' contains "Retirer"
+
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' to be visible
+    And  I expect the HTML element '[data-cy="confirmation_dialog_title"]' contains "Retirer le gestionnaire Aaron Application"
+    And  I expect the HTML element '[data-cy="confirmation_dialog_content"]' contains "Voulez-vous vraiment retirer Aaron Application des gestionnaires de cette application ?"
+    When I click on '[data-cy="confirmation_dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aaron"
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    And  I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette application."
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.managerAccountId}}' with method 'DELETE'
+    Then I expect status code is 204
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 502 - Should let a manager remove themselves, even as the last manager
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM applications WHERE code = 'e2e-application-managers-2'"
+
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "e2e-application-managers-2",
+        "name": "E2E Application Managers 2",
+        "domain": "Security",
+        "type": "OIDC",
+        "claimsTemplate": "{ \"sub\": \"id\" }"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000c00e"
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-application-manager" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/applications/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "rls-application-manager@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    When I click on '[data-cy="delete-button_00000000-0000-4000-8000-00000000c00e"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog_title"]' contains "Retirer le gestionnaire rls-application-manager RLS"
+    When I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}/managers' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 503 - Should display the managers without the add and remove buttons to the auditor
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM applications WHERE code = 'e2e-application-managers-3'"
+
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "e2e-application-managers-3",
+        "name": "E2E Application Managers 3",
+        "domain": "Security",
+        "type": "OIDC",
+        "claimsTemplate": "{ \"sub\": \"id\" }"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000c00e"
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-applications-auditor" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/applications/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_title"]' contains "Gestionnaires"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "rls-application-manager@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' not exists
+    And  I expect the HTML element '[data-cy="delete-button_00000000-0000-4000-8000-00000000c00e"]' not exists
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 504 - Should let the applications administrator name a manager among every account, even one they cannot read
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM accounts WHERE external_id = 'ext-applications-managers-admin-ui'"
+    And  I execute sql request "DELETE FROM applications WHERE code = 'e2e-application-managers-4'"
+
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "e2e-application-managers-4",
+        "name": "E2E Application Managers 4",
+        "domain": "Security",
+        "type": "OIDC",
+        "claimsTemplate": "{ \"sub\": \"id\" }"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-applications-managers-admin-ui",
+        "lastname": "Aaron",
+        "firstname": "Apps Admin",
+        "email": "aaron-applications-admin-managers@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'managerAccountId' as '{{response.body.id}}' in context
+
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-applications-admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.managerAccountId}}' with method 'GET'
+    Then  I expect status code is 404
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-applications-admin" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/applications/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    And  I click on '[data-cy="field_accountId"]'
+    And  I click on '.q-menu .q-item:contains("Aaron Apps Admin (aaron-applications-admin-managers@example.com)")'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire ajouté avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "aaron-applications-admin-managers@example.com"
+
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    And  I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette application."
+
+    Given I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.managerAccountId}}' with method 'DELETE'
+    Then I expect status code is 204
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204

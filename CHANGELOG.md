@@ -82,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   After the login, the user lands on the first tab they can access, or on their own account when they have none; opening
   a refused page redirects to this landing page, and opening an object out of scope too, with the message
   `notFoundOrAccessDenied`. The lifecycle actions are not restricted yet.
+- Added a **Managers card** to the organizational unit, group and application details pages, to list, add and remove
+  their managers. A manager can remove themselves, and the last manager can be removed. The add and remove buttons are
+  only shown to the SUPER_ADMIN, the administrator of the domain (`ORGANIZATIONAL_UNITS_ADMIN`, `GROUPS_ADMIN` or
+  `APPLICATIONS_ADMIN`) and the managers of the object: the other users who can read the managers, such as the
+  auditors, see the card without them. Its account picker is based on `GET /accounts/search`: it lists every account,
+  with its last name, first name and email only, even those the user cannot read in the Accounts tab.
 
 #### Documentation
 
@@ -159,6 +165,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded `@linagora/lin-pulsar-core` to `0.1.16` and the `linagora/lin-pulsar` image to `v0.3.17`, which bring the
   ACL of the pages and components. A details page whose entity is not found (`404`) or refused (`403`) now redirects to
   the landing page with a message, instead of going back.
+- The account picker of the **Attach an account** action of the organizational unit and group details pages is based
+  on `GET /accounts/search` instead of `GET /accounts`: it lists every account, with its last name, first name and
+  email only, even those the user cannot read in the Accounts tab.
 
 ### Removed
 

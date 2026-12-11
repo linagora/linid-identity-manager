@@ -20,6 +20,12 @@ Feature: Test Organizational Unit details panel display
   ## 205 Should detach an account after confirmation
   ## 206 Should edit the functional role of an attached account
 
+  ################## Managers of the organizational unit ##################
+  ## 301 Should add a manager from the managers card, then remove them after confirmation
+  ## 302 Should let a manager remove themselves, even as the last manager
+  ## 303 Should display the managers without the add and remove buttons to the auditor
+  ## 304 Should let the OU administrator add and remove a manager, without editing the organizational unit
+
   Scenario: Roundtrip about Organizational Unit details
 
     Given I set the viewport size to 1920 px by 1080 px
@@ -255,10 +261,10 @@ Feature: Test Organizational Unit details panel display
     Then I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
     When I click on '[data-cy="see-button_{{ctx.ouAccountsId}}"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.ouAccountsId}}"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"]' to be visible
-    And  I expect the HTML element '[data-cy="generic-editable-table-card_title"]' contains "Comptes"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card_add-button"]' contains "Attacher un compte"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Aucun compte rattaché à cette unité organisationnelle."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0)' to be visible
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_title"]' contains "Comptes"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]' contains "Attacher un compte"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Aucun compte rattaché à cette unité organisationnelle."
 
     ## 202 Should display the accounts card with the attached account
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -300,16 +306,16 @@ Feature: Test Organizational Unit details panel display
     Then I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
     When I click on '[data-cy="see-button_{{ctx.ouAccountsId}}"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.ouAccountsId}}"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Martin"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Paul"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "paul-oua@example.com"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Rôle fonctionnel"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' not contains "Aucun compte rattaché à cette unité organisationnelle."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Martin"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Paul"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "paul-oua@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Rôle fonctionnel"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' not contains "Aucun compte rattaché à cette unité organisationnelle."
     And  I expect the HTML element '[data-cy="edit-button_{{ctx.attachedAccountId}}"]' contains "Modifier"
     And  I expect the HTML element '[data-cy="delete-button_{{ctx.attachedAccountId}}"]' contains "Détacher"
 
     ## 203 Attach dialog should close on cancel without attaching an account
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     And  I expect the HTML element '[data-cy="form-dialog_title"]' contains "Attacher un compte"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_accountId"]' contains "Compte"
@@ -339,7 +345,7 @@ Feature: Test Organizational Unit details panel display
     Then I expect status code is 201
     And  I store 'secondAccountId' as '{{response.body.id}}' in context
 
-    When I click on '[data-cy="generic-editable-table-card_add-button"]'
+    When I click on '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-editable-table-card_add-button"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When I click on '[data-cy="field_accountId"]'
     And  I click on '.q-menu .q-item:contains("Durand Alice")'
@@ -348,9 +354,9 @@ Feature: Test Organizational Unit details panel display
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Compte attaché avec succès."
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Durand"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "alice-oua@example.com"
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Role OUA UI"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Durand"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "alice-oua@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Role OUA UI"
 
     ## 205 Should detach an account after confirmation
     When I click on '[data-cy="delete-button_{{ctx.secondAccountId}}"]'
@@ -359,7 +365,7 @@ Feature: Test Organizational Unit details panel display
     And  I expect the HTML element '[data-cy="confirmation_dialog_content"]' contains "Voulez-vous vraiment détacher le compte Durand Alice"
     When I click on '[data-cy="confirmation_dialog"] [data-cy="button_cancel"]'
     Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Durand"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Durand"
     When I click on '[data-cy="delete-button_{{ctx.secondAccountId}}"]'
     And  I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
@@ -373,14 +379,14 @@ Feature: Test Organizational Unit details panel display
     And  I expect the HTML element '.q-field:has([data-cy="field_roleId"])' contains "Member"
     When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Member"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Member"
     When I click on '[data-cy="edit-button_{{ctx.attachedAccountId}}"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
     When I select '.q-menu .q-item:contains("Role OUA UI")' in '[data-cy="field_roleId"]'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Rôle fonctionnel mis à jour avec succès."
-    And  I expect the HTML element '[data-cy="generic-editable-table-card"] [data-cy="generic-entity-table"]' contains "Role OUA UI"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Role OUA UI"
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.secondAccountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -389,4 +395,302 @@ Feature: Test Organizational Unit details panel display
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouAccountsId}}' with method 'DELETE'
     Then I expect status code is 204
     When I request '{{env.E2E_API_URL}}/roles/{{ctx.roleId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  ###########################################################
+  ################## Managers of the organizational unit ####
+  ###########################################################
+  Scenario: 301 - Should add a manager from the managers card, then remove them after confirmation
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM accounts WHERE external_id = 'ext-organizational-units-managers-ui'"
+    And  I execute sql request "DELETE FROM organizational_units WHERE name = 'E2E OU Managers 1'"
+
+    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
+      """
+      {
+        "parent": "{{ctx.rootId}}",
+        "name": "E2E OU Managers 1",
+        "type": "test",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-organizational-units-managers-ui",
+        "lastname": "Aaron",
+        "firstname": "Unit",
+        "email": "aaron-organizational-units-managers@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'managerAccountId' as '{{response.body.id}}' in context
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "admin" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1)' to be visible
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_title"]' contains "Gestionnaires"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette unité organisationnelle."
+
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    And  I expect the HTML element '[data-cy="form-dialog_title"]' contains "Ajouter un gestionnaire"
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_accountId"]' contains "Compte *"
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_confirm"]' contains "Ajouter"
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_cancel"]' contains "Annuler"
+    When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette unité organisationnelle."
+
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I click on '[data-cy="field_accountId"]'
+    And  I click on '.q-menu .q-item:contains("Aaron Unit (aaron-organizational-units-managers@example.com)")'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire ajouté avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aaron"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Unit"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "aaron-organizational-units-managers@example.com"
+    And  I expect the HTML element '[data-cy="delete-button_{{ctx.managerAccountId}}"]' contains "Retirer"
+
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' to be visible
+    And  I expect the HTML element '[data-cy="confirmation_dialog_title"]' contains "Retirer le gestionnaire Aaron Unit"
+    And  I expect the HTML element '[data-cy="confirmation_dialog_content"]' contains "Voulez-vous vraiment retirer Aaron Unit des gestionnaires de cette unité organisationnelle ?"
+    When I click on '[data-cy="confirmation_dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aaron"
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    And  I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette unité organisationnelle."
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.managerAccountId}}' with method 'DELETE'
+    Then I expect status code is 204
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 302 - Should let a manager remove themselves, even as the last manager
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM organizational_units WHERE name = 'E2E OU Managers 2'"
+
+    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
+      """
+      {
+        "parent": "{{ctx.rootId}}",
+        "name": "E2E OU Managers 2",
+        "type": "test",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000c00c"
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-ou-manager" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "rls-ou-manager@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    When I click on '[data-cy="delete-button_00000000-0000-4000-8000-00000000c00c"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog_title"]' contains "Retirer le gestionnaire rls-ou-manager RLS"
+    When I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}/managers' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 303 - Should display the managers without the add and remove buttons to the auditor
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM organizational_units WHERE name = 'E2E OU Managers 3'"
+
+    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
+      """
+      {
+        "parent": "{{ctx.rootId}}",
+        "name": "E2E OU Managers 3",
+        "type": "test",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}/managers' with method 'POST' with body:
+      """
+      {
+        "accountId": "00000000-0000-4000-8000-00000000c00c"
+      }
+      """
+    Then I expect status code is 201
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-ou-auditor" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_title"]' contains "Gestionnaires"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "rls-ou-manager@example.com"
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' not exists
+    And  I expect the HTML element '[data-cy="delete-button_00000000-0000-4000-8000-00000000c00c"]' not exists
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 304 - Should let the OU administrator add and remove a manager, without editing the organizational unit
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I store 'accessToken' as '{{response.body.access_token}}' in context
+    And   I set http header 'Authorization' with 'Bearer {{ctx.accessToken}}'
+    And   I set http header 'Content-Type' with 'application/json'
+
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=root&type=root' with method 'GET'
+    Then I expect status code is 200
+    And  I store 'rootId' as '{{response.body.content[0].id}}' in context
+
+    When I execute sql request "DELETE FROM accounts WHERE external_id = 'ext-organizational-units-managers-admin-ui'"
+    And  I execute sql request "DELETE FROM organizational_units WHERE name = 'E2E OU Managers 4'"
+
+    When I request '{{env.E2E_API_URL}}/organizational-units' with method 'POST' with body:
+      """
+      {
+        "parent": "{{ctx.rootId}}",
+        "name": "E2E OU Managers 4",
+        "type": "test",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'objectId' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-organizational-units-managers-admin-ui",
+        "lastname": "Aaron",
+        "firstname": "OU Admin",
+        "email": "aaron-ou-admin-managers@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "{{ctx.rootId}}",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'managerAccountId' as '{{response.body.id}}' in context
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-ou-admin" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units"
+
+    When I visit the "{{ env.E2E_FRONT_URL }}/organizational-units/{{ctx.objectId}}"
+    Then I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' contains "Ajouter un gestionnaire"
+    When I click on '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]'
+    And  I click on '[data-cy="field_accountId"]'
+    And  I click on '.q-menu .q-item:contains("Aaron OU Admin (aaron-ou-admin-managers@example.com)")'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire ajouté avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "aaron-ou-admin-managers@example.com"
+
+    When I click on '[data-cy="delete-button_{{ctx.managerAccountId}}"]'
+    And  I click on '[data-cy="confirmation_dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="confirmation_dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Gestionnaire retiré avec succès."
+    And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-entity-table"]' contains "Aucun gestionnaire pour cette unité organisationnelle."
+    And  I expect the HTML element '[data-cy="entity-profile-panel_edit-button"]' not exists
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.managerAccountId}}' with method 'DELETE'
+    Then I expect status code is 204
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.objectId}}' with method 'DELETE'
     Then I expect status code is 204

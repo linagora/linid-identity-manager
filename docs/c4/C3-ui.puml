@@ -17,7 +17,8 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   Component(boot_nunjucks, "nunjucks boot", "Boot file", "Configures the Nunjucks templating environment; registers it in lin-pulsar-core.")
   Component(boot_config, "config boot", "Boot file", "Fetches the runtime configuration /config.json (i18n, remotes, modules, theme, design files, lifecycle fields).")
   Component(boot_axios, "axios boot", "Boot file", "Creates the Axios instance (baseURL /backend); redirects to /auth/login on 401; registers it in lin-pulsar-core.")
-  Component(boot_auth, "auth boot", "Boot file", "Reads the user claims from /auth/me; redirects to /auth/login without session; populates the user store & preferences.")
+  Component(boot_auth, "auth boot", "Boot file", "Reads the user claims from /auth/me; redirects to /auth/login without session; populates the user store & preferences; loads the permissions of the user into its attributes.")
+  Component(boot_acl, "acl boot", "Boot file", "Registers the ACL functions of LinID and the fallback redirect in lin-pulsar-core; installs the route guards reloading the permissions and redirecting the landing page.")
   Component(boot_i18n, "i18n boot", "Boot file", "Loads API translations (/backend/i18n/{lang}.json) and static files (/i18n/{lang}/*.json); merges them; creates Vue I18n.")
   Component(boot_lifecycle, "module-lifecycle boot", "Boot file", "Calls linPulsarModuleFederation.init: registers remotes, module configs, extra zones and host-local components; runs the lifecycle phases.")
   Component(boot_theme, "theme boot", "Boot file", "Applies the theme variables of config.json as --q-{key} CSS custom properties.")
@@ -28,9 +29,14 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   Component(account_service, "AccountService", "Service", "REST client for the account lifecycle (PUT /accounts/{id}/status/*).")
   Component(application_service, "ApplicationService", "Service", "REST client: exportApplicationScript (GET /applications/{id}/script).")
   Component(ou_service, "OrganizationalUnitService", "Service", "REST client for the OU lifecycle (GET/PUT /organizational-units/{id}/*).")
+  Component(user_permission_service, "UserPermissionService", "Service", "Loads the permissions of the current user (GET /me/permissions), without the 401 interceptor; empty permissions on error.")
+
+  ' --- Access control (src/acl) ----------------------------------------------
+  Component(acl_rules, "ACL rules", "TypeScript (src/acl/rules.ts)", "ACL functions named by the acl of the module configs (tabs, creation, management of an object), reading the permissions in the user attributes; fallback route of a user without tab.")
+  Component(acl_guards, "ACL route guards", "TypeScript (src/acl/permissions.ts, landing.ts)", "Reload the permissions before each change of path; send the user opening the application on / to their landing page.")
 
   ' --- Stores (from @linagora/lin-pulsar-core) -----------------------------
-  Component(user_store, "useLinPulsarUserStore", "Pinia Store (lin-pulsar-core)", "Claims of the logged-in user.")
+  Component(user_store, "useLinPulsarUserStore", "Pinia Store (lin-pulsar-core)", "Claims of the logged-in user, and their permissions in the user attributes.")
   Component(user_pref_store, "useLinPulsarUserPreference", "Pinia Store (lin-pulsar-core)", "User preferences (e.g. language).")
   Component(ui_store, "useLinPulsarUiStore", "Pinia Store (lin-pulsar-core)", "Languages, current locale, navigation menu items.")
   Component(zone_store, "useLinPulsarZoneStore", "Pinia Store (lin-pulsar-core)", "Zone-based plugin registry: maps zone keys to federated components.")
@@ -74,6 +80,9 @@ Rel(boot_ui_design, boot_config, "Reads design file list")
 Rel(boot_auth, auth_service, "Uses")
 Rel(boot_auth, user_store, "Populates")
 Rel(boot_auth, user_pref_store, "Populates")
+Rel(boot_auth, user_permission_service, "Loads the permissions")
+Rel(boot_acl, acl_rules, "Registers the ACL functions")
+Rel(boot_acl, acl_guards, "Installs the route guards")
 Rel(boot_i18n, ui_store, "Sets languages & locale")
 Rel(boot_i18n, bff, "Fetches translations", "HTTPS")
 Rel(boot_lifecycle, module_configs, "Loads module configs for dynamic routes")
@@ -84,6 +93,14 @@ Rel(auth_service, bff, "GET /auth/me", "HTTPS")
 Rel(account_service, bff, "/backend/accounts/{id}/status/*", "HTTPS/REST")
 Rel(application_service, bff, "/backend/applications/{id}/script", "HTTPS/REST")
 Rel(ou_service, bff, "/backend/organizational-units/{id}/*", "HTTPS/REST")
+Rel(user_permission_service, bff, "GET /backend/me/permissions", "HTTPS/REST")
+
+' --- Relationships: access control ------------------------------------------------
+Rel(acl_rules, user_store, "Reads the permissions")
+Rel(acl_guards, user_permission_service, "Reloads the permissions")
+Rel(acl_guards, user_store, "Updates the permissions")
+Rel(acl_guards, acl_rules, "Resolves the landing page, through lin-pulsar-core")
+Rel(lin_pulsar, acl_rules, "Evaluates the acl of the pages, zones and actions", "lin-pulsar-core")
 
 ' --- Relationships: panels & composables -----------------------------------------
 Rel(account_lifecycle_panel, use_account_lifecycle_ui, "Uses")

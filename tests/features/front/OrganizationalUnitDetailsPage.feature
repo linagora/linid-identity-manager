@@ -9,7 +9,7 @@ Feature: Test Organizational Unit details panel display
   ## 107 Edit suspension end from the banner should open the form dialog
   ## 108 Edit suspension end should succeed when a localized date is submitted
   ## 109 Immediate reactivation from the banner should end the suspension once confirmed
-  ## 110 Visiting an unknown organizational unit should display a load-error notification
+  ## 110 Should redirect to the landing page with a message when navigating to a non-existent organizational unit
   ## 111 Create child button should open the creation page with the current OU as parent
   ## 112 Clicking cancel on the creation page should navigate back to the parent OU detail page
   ## 113 Edit the organizational unit from the profile panel
@@ -27,7 +27,7 @@ Feature: Test Organizational Unit details panel display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ## 101 Should reach the details page from the table and display title, badge and OU information for an active OU
     Given I store "company_a_id" as "00000000-0000-4000-8000-00000000000a" in context
@@ -156,11 +156,11 @@ Feature: Test Organizational Unit details panel display
     And  I expect the HTML element '[data-cy="organizational-unit-suspended-banner"]' not exists
     And  I expect the HTML element '[data-cy="entity-profile-panel_status-badge"]' contains "Actif"
 
-    ## 110 Visiting an unknown organizational unit should display a load-error notification
+    ## 110 Should redirect to the landing page with a message when navigating to a non-existent organizational unit
     Given I visit the "{{ env.E2E_FRONT_URL }}/organizational-units/00000000-0000-4000-8000-deadbeefdead"
     Then  I expect the HTML element ".q-notification__message" to be visible
-    And   I expect the HTML element ".q-notification__message" contains "Impossible de charger l'unité organisationnelle. Veuillez réessayer plus tard."
-    And   I expect current url contains "{{ env.E2E_FRONT_URL }}/organizational-units"
+    And   I expect the HTML element ".q-notification__message" contains "Unité organisationnelle introuvable ou accès refusé."
+    And   I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ## 111 Create child button should open the creation page with the current OU as parent
     When I click on '[data-cy="item_moduleOrganizationalUnitsPage"]'

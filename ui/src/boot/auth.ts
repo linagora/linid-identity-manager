@@ -29,6 +29,7 @@ import {
   useLinPulsarUserPreference,
 } from '@linagora/lin-pulsar-core';
 import { getLoginUrl, getUserClaims } from 'src/services/AuthService';
+import { getUserPermissions } from 'src/services/UserPermissionService';
 import { defineBoot } from '#q-app';
 
 export default defineBoot(async () => {
@@ -45,5 +46,8 @@ export default defineBoot(async () => {
   const { init } = useLinPulsarUserPreference();
 
   userStore.setUserFromClaims(claims);
-  await init();
+
+  // The ACL rules read the permissions from the user attributes (see boot/acl.ts)
+  const [permissions] = await Promise.all([getUserPermissions(), init()]);
+  userStore.setUserAttributes({ permissions });
 });

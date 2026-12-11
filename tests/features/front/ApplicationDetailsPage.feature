@@ -36,7 +36,7 @@ Feature: Test Application details page display
   ## 305 Confirming computes the rights of the accounts on the application
 
   ################## Test invalid id ####################
-  ## 401 Should display an error notification when navigating to a non-existent application
+  ## 401 Should redirect to the landing page with a message when navigating to a non-existent application
   ## 402 Should display an error notification when navigating to an application with a malformed ID
   Scenario: Roundtrip about Application Details
     ####################################################
@@ -61,7 +61,7 @@ Feature: Test Application details page display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
       """
@@ -507,7 +507,7 @@ Feature: Test Application details page display
   ####################################################
   ################## Test invalid id #################
   ####################################################
-  Scenario: 401 - Should display an error notification when navigating to a non-existent application
+  Scenario: 401 - Should redirect to the landing page with a message when navigating to a non-existent application
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
@@ -524,11 +524,11 @@ Feature: Test Application details page display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     When I visit the "{{ env.E2E_FRONT_URL }}/applications/00000000-0000-4000-8000-000000000000"
-    Then I expect the HTML element '.q-notification__message' contains "Impossible de charger l'application. Veuillez réessayer plus tard."
-    And  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+    Then I expect the HTML element '.q-notification__message' contains "Application introuvable ou accès refusé."
+    And  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
   Scenario: 402 - Should display an error notification when navigating to an application with a malformed ID
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
@@ -547,7 +547,7 @@ Feature: Test Application details page display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     When I visit the "{{ env.E2E_FRONT_URL }}/applications/not-a-valid-uuid"
     Then I expect the HTML element '.q-notification__message' contains "Impossible de charger l'application. Veuillez réessayer plus tard."

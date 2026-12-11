@@ -45,7 +45,7 @@ Feature: Test Administrations page
     When  I set the text "superadmin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ####################################################
     ################## SUPER_ADMIN #####################
@@ -191,7 +191,7 @@ Feature: Test Administrations page
     When I set the text "rls-administrators-manager" in the HTML element "input#userfield"
     And  I set the text "password" in the HTML element "input#passwordfield"
     And  I click on "button.btn-success"
-    Then I expect the HTML element '[data-cy="home-page"]' to be visible
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/administrations"
 
     ## 202 Should find with the account picker the account it cannot read
     When I click on '[data-cy="item_moduleAdministrationsPage"]'

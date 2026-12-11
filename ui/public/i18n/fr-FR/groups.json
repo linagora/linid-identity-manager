@@ -212,6 +212,7 @@
   },
   "moduleGroupDetailsPage": {
     "error": "Impossible de charger le groupe. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Groupe introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{name}",
       "subtitle": "{code}",

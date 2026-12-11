@@ -87,7 +87,8 @@
             "input": "Email"
           }
         ],
-        "emitOnUpdate": "group-updated"
+        "emitOnUpdate": "group-updated",
+        "acl": ["canManageGroup", "{{ entity.id }}"]
       }
     },
     {
@@ -122,7 +123,7 @@
             "input": "DynamicList",
             "required": true,
             "inputSettings": {
-              "route": "/accounts?sort=lastname,asc&sort=firstname,asc&sort=id,asc",
+              "route": "/accounts/search",
               "optionLabel": "{{ lastname }} {{ firstname }} ({{ email }})",
               "optionValue": "{{ id }}",
               "size": 50
@@ -133,7 +134,8 @@
           "find": "/groups/{{ entity.id }}/accounts",
           "create": "/groups/{{ entity.id }}/accounts",
           "delete": "/groups/{{ entity.id }}/accounts/{{ item.id }}"
-        }
+        },
+        "acl": ["canManageGroup", "{{ entity.id }}"]
       }
     }
   ],

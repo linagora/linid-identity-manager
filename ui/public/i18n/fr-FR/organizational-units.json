@@ -226,6 +226,7 @@
   },
   "moduleOrganizationalUnitDetailsPage": {
     "error": "Impossible de charger l'unité organisationnelle. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Unité organisationnelle introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{name}",
       "navigation": {

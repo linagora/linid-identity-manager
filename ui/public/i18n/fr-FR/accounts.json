@@ -576,6 +576,7 @@
   },
   "moduleAccountDetailsPage": {
     "error": "Impossible de charger le compte. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Compte introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{firstname} {lastname}",
       "subtitle": "{email}",

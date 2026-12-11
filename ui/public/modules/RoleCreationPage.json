@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleRoleCreationPage",
+  "acl": ["canCreateRole"],
   "remoteName": "LinPulsar",
   "entity": "roles",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

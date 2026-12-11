@@ -576,6 +576,7 @@
   },
   "moduleAccountDetailsPage": {
     "error": "Unable to load the account. Please try again later.",
+    "notFoundOrAccessDenied": "Account not found or access denied.",
     "EntityProfilePanel": {
       "title": "{firstname} {lastname}",
       "subtitle": "{email}",

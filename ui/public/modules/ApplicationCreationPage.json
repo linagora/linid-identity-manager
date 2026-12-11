@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleApplicationCreationPage",
+  "acl": ["canCreateApplication"],
   "remoteName": "LinPulsar",
   "entity": "applications",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

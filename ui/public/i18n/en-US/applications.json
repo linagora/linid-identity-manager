@@ -226,6 +226,7 @@
   },
   "moduleApplicationDetailsPage": {
     "error": "Unable to load the application. Please try again later.",
+    "notFoundOrAccessDenied": "Application not found or access denied.",
     "EntityProfilePanel": {
       "title": "{name}",
       "subtitle": "{code}",

@@ -226,6 +226,7 @@
   },
   "moduleOrganizationalUnitDetailsPage": {
     "error": "Unable to load the organizational unit. Please try again later.",
+    "notFoundOrAccessDenied": "Organizational unit not found or access denied.",
     "EntityProfilePanel": {
       "title": "{name}",
       "navigation": {

@@ -8,9 +8,7 @@
         "align": "right"
       },
       "create-button": {
-        "q-btn": {
-          "class": "hidden"
-        }
+        "q-btn": {}
       },
       "form-dialog-button": {
         "q-btn": {

@@ -62,13 +62,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accounts, organizational units, groups and applications administrators and any manager of an organizational unit, a
   group or an application; the roles administrators, the auditors and the users without role get `403 Forbidden`. A
   term holding a control character gets `400 Bad Request`.
+- Added the **organizational units and the administrator role of the accounts** to the endpoints returning accounts
+  (`GET /accounts`, `GET /accounts/{id}`, `PUT /accounts/{id}` and the lifecycle endpoints
+  `PUT /accounts/{id}/status/{suspend,deactivate,reactivate,activate,schedule-activation}`): `organizationalUnitIds`,
+  the identifiers of the organizational units of the account, and `hasAdministratorRole`, `true` when the account is
+  the SUPER_ADMIN, an administrators manager or the administrator of a domain, which only the SUPER_ADMIN may change.
+  `hasAdministratorRole` is given only to the users who could update the account, protection apart: the SUPER_ADMIN,
+  the accounts administrators and the managers of one of its organizational units; it is `null` for the others, such
+  as the auditors.
 
 #### Frontend
 
 - Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
   role, filters on the role, the last name and the email, and lets the user grant a role to any account, found with
-  an account picker based on `GET /accounts/search`, and revoke it after a confirmation. The tab is shown to every
-  user for now.
+  an account picker based on `GET /accounts/search`, and revoke it after a confirmation.
+- Added the **access control of the interface**: each user sees only the tabs, pages and actions that their permissions
+  allow, loaded from `GET /me/permissions` after the login and reloaded before each change of page. The module
+  configurations carry `acl` rules calling the ACL functions of LinId (`ui/src/acl/rules.ts`). Auditors get read-only
+  pages, the Administrations tab is shown to the SUPER_ADMIN and the administrators manager only, the rules and roles of
+  an application are managed by its managers only, and the edit form of an account is shown to the accounts
+  administrator and the managers of one of its organizational units, except on an account holding an administrator role.
+  After the login, the user lands on the first tab they can access, or on their own account when they have none; opening
+  a refused page redirects to this landing page, and opening an object out of scope too, with the message
+  `notFoundOrAccessDenied`. The lifecycle actions are not restricted yet.
+
+#### Documentation
+
+- Added the **access control of the interface** to the UI configuration documentation
+  (`docs/configuration/ui/access-control.md`), and what each test login of the development and E2E environments sees
+  in the interface (`docker/init-db/README.md`).
 
 ### Changed
 
@@ -134,6 +156,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed the **global roles and managers views** to read the first name, last name and email of the account through
   the `account_identity()` SQL function, so that a caller who cannot read the account, such as an applications auditor
   listing the managers of an application, still gets them, instead of not getting the row at all.
+
+#### Frontend
+
+- Upgraded `@linagora/lin-pulsar-core` to `0.1.16` and the `linagora/lin-pulsar` image to `v0.3.17`, which bring the
+  ACL of the pages and components. A details page whose entity is not found (`404`) or refused (`403`) now redirects to
+  the landing page with a message, instead of going back.
 
 ### Removed
 

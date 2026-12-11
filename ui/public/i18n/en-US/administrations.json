@@ -141,7 +141,8 @@
       "LinPulsarFilterChip": {
         "role": {
           "type": "Role",
-          "separator": "or"
+          "separator": "or",
+          "value": "{label}"
         },
         "lastname": {
           "type": "Last name",

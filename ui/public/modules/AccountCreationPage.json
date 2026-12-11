@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleAccountCreationPage",
+  "acl": ["canCreateAccount"],
   "remoteName": "LinPulsar",
   "entity": "accounts",
   "lifecycleRemote": "LinPulsar/PageLifecycle",

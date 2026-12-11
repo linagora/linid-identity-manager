@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleApplicationsPage",
+  "acl": ["canAccessApplicationTab"],
   "remoteName": "LinPulsar",
   "entity": "applications",
   "lifecycleRemote": "LinPulsar/PageLifecycle",
@@ -11,6 +12,9 @@
     "layout": "LinPulsar/BaseLayout",
     "addNavigationMenu": true,
     "page": "LinPulsar/GenericTablePage",
+    "acl": {
+      "create": ["canCreateApplication"]
+    },
     "pagePath": "",
     "idKey": "id",
     "enableActions": true,

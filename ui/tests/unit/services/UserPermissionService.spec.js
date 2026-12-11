@@ -28,6 +28,7 @@ import axios from 'axios';
 import { api } from 'boot/axios';
 import {
   createEmptyPermissions,
+  fetchUserPermissions,
   getUserPermissions,
 } from 'src/services/UserPermissionService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +84,35 @@ describe('Test service: UserPermissionService', () => {
       first.globalRoles.push('GROUPS_ADMIN');
 
       expect(createEmptyPermissions().globalRoles).toEqual([]);
+    });
+  });
+
+  describe('Test function: fetchUserPermissions', () => {
+    it('should return the permissions of the current user', async () => {
+      vi.mocked(axios.get).mockResolvedValue({ data: PERMISSIONS });
+
+      await expect(fetchUserPermissions()).resolves.toEqual(PERMISSIONS);
+      expect(axios.get).toHaveBeenCalledWith('/backend/me/permissions', {
+        timeout: 30000,
+      });
+      expect(api.get).not.toHaveBeenCalled();
+    });
+
+    it('should use the given timeout', async () => {
+      vi.mocked(axios.get).mockResolvedValue({ data: PERMISSIONS });
+
+      await expect(fetchUserPermissions(3000)).resolves.toEqual(PERMISSIONS);
+      expect(axios.get).toHaveBeenCalledWith('/backend/me/permissions', {
+        timeout: 3000,
+      });
+    });
+
+    it('should propagate the errors to the caller', async () => {
+      const error = { response: { status: 500 } };
+      vi.mocked(axios.get).mockRejectedValue(error);
+
+      await expect(fetchUserPermissions()).rejects.toBe(error);
+      expect(console.error).not.toHaveBeenCalled();
     });
   });
 

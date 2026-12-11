@@ -13,3 +13,20 @@
 // Tip: Use the "Theme Builder" on Quasar's documentation website.
 
 $typography-font-family: 'Inter', sans-serif;
+
+// Build-time fallbacks of the brand colors. At runtime, the boot file "theme" overrides them with the
+// themeVariables of config.json, so keep both palettes in sync (Twake blue on a light blue-grey background).
+$primary: #0a84ff;
+$secondary: #64748b;
+$accent: #6e56cf;
+
+$dark: #0f1b33;
+$dark-page: #0b1426;
+
+$positive: #12b76a;
+$negative: #f04438;
+$info: #0ba5ec;
+$warning: #f79009;
+
+$generic-border-radius: 8px;
+$button-border-radius: 8px;

@@ -135,6 +135,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `account_identity()` SQL function, so that a caller who cannot read the account, such as an applications auditor
   listing the managers of an application, still gets them, instead of not getting the row at all.
 
+#### Frontend
+
+- Changed the **theme of the interface**, in the Twake identity: a deep navy to Twake blue gradient header with pill
+  tabs and translucent version and profile pills, white rounded cards lifted by soft shadows, tables with muted
+  uppercase headers and tinted hovered rows, a floating search field, softer lifecycle buttons without capitals and
+  tinted role badges. The palette of `themeVariables` is harmonized (slate secondary, emerald positive, coral negative,
+  amber warning, cyan info) in `ui/public/config.json` and in the e2e and demo configurations, and `theme-style.css`
+  now starts with `--lid-*` design tokens to adapt the theme per deployment.
+
 ### Removed
 
 #### Backend

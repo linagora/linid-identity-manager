@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
-    "@linagora/lin-pulsar-core": "0.1.13",
+    "@linagora/lin-pulsar-core": "0.1.16",
     "@module-federation/enhanced": "2.9.4",
     "@quasar/extras": "2.1.0",
     "axios": "1.21.1",

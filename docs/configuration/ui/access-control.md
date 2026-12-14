@@ -69,6 +69,11 @@ After the login, the interface loads the permissions of the user from `GET /me/p
   organizational units. The other users, such as a manager of a group the account belongs to, are redirected. The
   accounts tab shows the see button only on these accounts: an OU manager also lists the members of the groups of
   their organizational units, without opening them.
+- A table shows its actions column only when one of its rows has an action, such as the see button or an edit button.
+  The groups, applications and organizational units tabs give every row the see button, with no `see` rule: they keep
+  the column even on an empty table, so that their header does not change when the rows load. The roles tab has no
+  actions column for the users who cannot edit the roles, and the accounts tab of an OU manager has none when none of
+  the listed accounts can be opened.
 - The edit form of an account is shown to the accounts administrator and to the managers of one of its organizational
   units, and hidden on an account holding an administrator role, except for the SUPER_ADMIN.
 - The edit form and the accounts of an organizational unit are changed by its managers only: the OU administrator
@@ -131,3 +136,6 @@ documentation of [lin-pulsar-core](https://github.com/linagora/lin-pulsar-core/b
 - Do not put an `acl` at the root of a **details** module: it is evaluated without the entity, and would refuse the
   page to the owner of an account or to the manager of an object. Use the `view` type of its `options.acl`.
 - The `acl` of a component does not apply to the entries of its zones: each entry carries its own rule.
+- Put the rule of a row action on its entry of the `row-actions` zone, not in its `props.acl`. The actions column of a
+  table is left out when no row has an action: it counts the see button and the entries allowed by their rule, so a
+  component hiding itself through its `props.acl` still counts and leaves an empty column.

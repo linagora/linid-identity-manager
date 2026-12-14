@@ -170,14 +170,15 @@ Feature: Test the access control of the interface
       | rls-applications-admin   | read-only | exists     |
       | rls-applications-auditor | read-only | exists     |
 
-  Scenario Outline: 204 - Should <action> the row actions of the roles to <user>
+  Scenario Outline: 204 - Should <action> the actions column of the roles to <user>
     Given I set the viewport size to 1920 px by 1080 px
     And   I visit the '{{ env.E2E_FRONT_URL }}/roles'
     When  I set the text "<user>" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
     Then  I expect current url is "{{ env.E2E_FRONT_URL }}/roles"
-    And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000b001"]' exists
+    And   I expect the HTML element '[data-cy="cell-code_00000000-0000-4000-8000-00000000b001"]' to be visible
+    And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000b001"]' <state>
     And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000b001"] [data-cy="form-dialog-button"]' <state>
     And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000b001"] [data-cy="confirm-dialog-button"]' <state>
 
@@ -187,7 +188,7 @@ Feature: Test the access control of the interface
       | rls-roles-auditor | hide   | not exists |
       | rls-ou-admin      | hide   | not exists |
 
-  Scenario: 205 - Should show the see button of an account to an OU manager only when they can open it
+  Scenario: 205 - Should show the see button and the actions column to an OU manager only for the accounts they can open
     # Removes the group left by an interrupted run, if any: its code is unique
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     And   I execute sql request "DELETE FROM groups WHERE code = 'e2e-acl-see'"
@@ -233,6 +234,12 @@ Feature: Test the access control of the interface
     And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000a003"] [data-cy="see-button_00000000-0000-4000-8000-00000000a003"]' to be visible
     And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000a004"]' to be visible
     And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000a004"] [data-cy="see-button_00000000-0000-4000-8000-00000000a004"]' not exists
+
+    # Listing only user3, whom they cannot open, leaves no row with an action: the table has no actions column
+    When  I reload to '{{ env.E2E_FRONT_URL }}/accounts?email=lk_*user3@*'
+    Then  I expect the HTML element '[data-cy="cell-email_00000000-0000-4000-8000-00000000a004"]' contains "user3@example.com"
+    And   I expect the HTML element '.generic-entity-table tbody tr' appear 1 times on screen
+    And   I expect the HTML element '[data-cy="cell-table_actions_00000000-0000-4000-8000-00000000a004"]' not exists
 
     When I request '{{env.E2E_API_URL}}/groups/{{ctx.groupId}}' with method 'DELETE'
     Then I expect status code is 204

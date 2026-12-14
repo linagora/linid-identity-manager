@@ -74,8 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Frontend
 
 - Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
-  role, filters on the role, the last name and the email, and lets the user grant a role to any account, found with
-  an account picker based on `GET /accounts/search`, and revoke it after a confirmation.
+  role and a badge coloured by the category of the role, explained by a legend above the list, filters on the role, the
+  last name and the email, and lets the user grant a role to any account, found with an account picker based on
+  `GET /accounts/search`, and revoke it after a confirmation. The role filter, its chip and the grant dialog list the
+  roles by their label.
 - Added the **access control of the interface**: each user sees only the tabs, pages and actions that their permissions
   allow, loaded from `GET /me/permissions` after the login and reloaded before each change of page. The module
   configurations carry `acl` rules calling the ACL functions of LinId (`ui/src/acl/rules.ts`). Auditors get read-only

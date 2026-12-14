@@ -92,15 +92,15 @@ resources/i18n/
 
 **File purposes:**
 
-| File                        | Purpose                                                              |
-| --------------------------- | -------------------------------------------------------------------- |
-| `common.json`               | General configuration, home page, badges, and common UI elements     |
-| `accounts.json`             | User account management (activation, suspension, deactivation, etc.) |
-| `applications.json`         | Application management and details                                   |
-| `organizational-units.json` | Organizational unit management                                       |
-| `roles.json`                | Functional role management                                           |
-| `groups.json`               | Group management                                                     |
-| `administrations.json`      | Global roles (Administrations tab) and their labels (`StatusBadge`)  |
+| File                        | Purpose                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `common.json`               | General configuration, home page, badges, and common UI elements                                                    |
+| `accounts.json`             | User account management (activation, suspension, deactivation, etc.)                                                |
+| `applications.json`         | Application management and details                                                                                  |
+| `organizational-units.json` | Organizational unit management                                                                                      |
+| `roles.json`                | Functional role management                                                                                          |
+| `groups.json`               | Group management                                                                                                    |
+| `administrations.json`      | Global roles (Administrations tab), their labels (`StatusBadge`) and the legend of their categories (`ColorLegend`) |
 
 **How files are loaded:**
 

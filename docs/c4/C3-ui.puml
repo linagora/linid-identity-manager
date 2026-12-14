@@ -64,7 +64,7 @@ Container_Boundary(spa, "LinID UI (SPA)") {
 
 ' --- LinOpenFactory: Module Federation remote -------------------------------
 System_Boundary(lof, "LinOpenFactory") {
-  Container_Ext(lin_pulsar, "LinPulsar", "Vue 3, Quasar, Module Federation remote", "BaseLayout, GenericTablePage, GenericDetailsPage, GenericCreationPage, EntityProfilePanel, GenericEditableTableCard, SupersetWidgetCard, FormDialog, ConfirmationDialog, ConfirmDialogButton (recompute rights), NavigationMenu, HeaderProfile, StatusBadge, smart filter…")
+  Container_Ext(lin_pulsar, "LinPulsar", "Vue 3, Quasar, Module Federation remote", "BaseLayout, GenericTablePage, GenericDetailsPage, GenericCreationPage, EntityProfilePanel, GenericEditableTableCard, SupersetWidgetCard, FormDialog, ConfirmationDialog, ConfirmDialogButton (recompute rights), NavigationMenu, HeaderProfile, StatusBadge, ColorLegend, smart filter…")
 }
 
 ' --- Other containers --------------------------------------------------------

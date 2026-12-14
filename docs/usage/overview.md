@@ -97,6 +97,9 @@ Roles are the bridge between users and permissions.
 
 The **Administrations** tab lists the global roles held by the accounts: the administrators manager, and the
 administrator and the auditor of the accounts, the organizational units, the groups, the roles and the applications.
+Each role is shown with its label, and its badge is coloured by the category of objects it applies to: administrators,
+accounts, organizational units, groups, roles or applications. A legend between the search and the list gives the
+colour of every category.
 
 ### What you can do:
 

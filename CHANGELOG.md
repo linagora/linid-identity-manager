@@ -162,9 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Frontend
 
-- Upgraded `@linagora/lin-pulsar-core` to `0.1.16` and the `linagora/lin-pulsar` image to `v0.3.17`, which bring the
+- Upgraded `@linagora/lin-pulsar-core` to `0.1.17` and the `linagora/lin-pulsar` image to `v0.4.1`, which bring the
   ACL of the pages and components. A details page whose entity is not found (`404`) or refused (`403`) now redirects to
   the landing page with a message, instead of going back.
+- Changed the **actions column of the tables**: it is shown only when one of the rows has an action, such as the see
+  button or an edit button, instead of staying empty. The roles tab has none for the users who cannot edit the roles,
+  and the accounts tab of an OU manager has none when none of the listed accounts can be opened.
 
 ### Removed
 

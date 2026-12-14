@@ -13,7 +13,7 @@
   --lid-header-gradient: linear-gradient(
     115deg,
     #0b1d4d 0%,
-    #0a4bc9 55%,
+    var(--lid-primary-strong) 55%,
     var(--q-primary) 100%
   );
   --lid-header-glass: rgba(255, 255, 255, 0.14);
@@ -23,14 +23,18 @@
   /* Text */
   --lid-text: #0f1b33;
   --lid-text-muted: #5b6b85;
-  --lid-text-subtle: #8a98ad;
 
   /* Surfaces */
   --lid-surface: #ffffff;
+  --lid-surface-muted: #f8fafd;
   --lid-border: #e3e9f2;
+  --lid-border-subtle: #edf1f7;
   --lid-border-strong: #cfd8e6;
-  --lid-row-hover: rgba(10, 132, 255, 0.05);
-  --lid-primary-soft: rgba(10, 132, 255, 0.1);
+
+  /* Brand shades, derived from the primary color */
+  --lid-primary-strong: color-mix(in srgb, var(--q-primary), #0b1d4d 40%);
+  --lid-primary-soft: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  --lid-row-hover: color-mix(in srgb, var(--q-primary) 5%, transparent);
 
   /* Radii */
   --lid-radius-sm: 0.5rem;
@@ -45,7 +49,8 @@
   --lid-shadow-lg:
     0 4px 8px rgba(15, 27, 51, 0.06), 0 16px 40px rgba(15, 27, 51, 0.12);
   --lid-shadow-header: 0 6px 24px rgba(11, 29, 77, 0.25);
-  --lid-focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.25);
+  --lid-focus-ring: 0 0 0 3px
+    color-mix(in srgb, var(--q-primary) 25%, transparent);
 
   --lid-transition: 160ms ease;
 }
@@ -62,26 +67,11 @@ body {
   background: var(--lid-primary-soft);
 }
 
-/* Backgrounds: a soft blue glow under the header, over the Twake light background */
+/* Backgrounds */
 main,
 .generics-table-page--actions,
 .lin-pulsar-filter-chip {
   background: var(--q-background);
-}
-
-.q-page-container {
-  background:
-    radial-gradient(
-      1200px 320px at 50% -120px,
-      rgba(10, 132, 255, 0.1),
-      transparent 70%
-    ),
-    var(--q-background);
-  min-height: 100vh;
-}
-
-.q-page-container main {
-  background: transparent;
 }
 
 .bg-background-search-bar {
@@ -104,8 +94,7 @@ main,
 .generic-details-page--section,
 .entity-profile-panel,
 .generic-creation-page--form-section,
-.lin-pulsar-filter-chip,
-.q-notification--standard {
+.lin-pulsar-filter-chip {
   border-radius: var(--lid-radius);
 }
 
@@ -148,7 +137,7 @@ main,
   border-left: none;
   color: var(--lid-text);
   font-size: 1.05rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -164,7 +153,11 @@ main,
   bottom: 0.15em;
   width: 4px;
   border-radius: var(--lid-radius-pill);
-  background: linear-gradient(180deg, var(--q-primary), #0a4bc9);
+  background: linear-gradient(
+    180deg,
+    var(--q-primary),
+    var(--lid-primary-strong)
+  );
 }
 
 /* Scrollbars */
@@ -231,6 +224,12 @@ main,
   display: none;
 }
 
+.q-header [data-cy='header_profile_button']:focus-visible {
+  box-shadow: none;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 /* Navigation: pill tabs, the active one in white */
 .q-header .q-toolbar.block {
   padding: 0 1rem 0.625rem;
@@ -260,7 +259,7 @@ main,
 
 .q-header .navigation-menu .q-tab.q-tab--active {
   background: #ffffff !important;
-  color: #0a4bc9;
+  color: var(--lid-primary-strong);
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(11, 29, 77, 0.2);
 }
@@ -274,18 +273,13 @@ main,
   outline: none;
 }
 
+/* Inset ring in the text color, since .q-tabs__content clips anything drawn outside the tabs */
 .q-header .navigation-menu--link:focus-visible .q-tab {
-  box-shadow: 0 0 0 2px #ffffff;
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
 /* Profile menu */
-.header_profile_menu,
-.header-profile-menu {
-  border-radius: var(--lid-radius);
-  border: 1px solid var(--lid-border);
-  box-shadow: var(--lid-shadow-lg);
-}
-
 .header-profile-menu .header-profile-menu--info,
 .header-profile-menu .header-profile-menu--language,
 .header-profile-menu .logout-menu-item {
@@ -317,19 +311,19 @@ main,
 /* Filled buttons: a colored glow and a slight lift on hover */
 .q-btn.q-btn--standard.bg-primary,
 .q-btn.q-btn--unelevated.bg-primary {
-  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--q-primary) 30%, transparent);
 }
 
 .q-btn.q-btn--standard.bg-positive {
-  box-shadow: 0 2px 8px rgba(18, 183, 106, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--q-positive) 30%, transparent);
 }
 
 .q-btn.q-btn--standard.bg-warning {
-  box-shadow: 0 2px 8px rgba(247, 144, 9, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--q-warning) 30%, transparent);
 }
 
 .q-btn.q-btn--standard.bg-negative {
-  box-shadow: 0 2px 8px rgba(240, 68, 56, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--q-negative) 30%, transparent);
 }
 
 .q-btn.q-btn--actionable.q-btn--standard:not(.q-btn--round):hover,
@@ -338,10 +332,9 @@ main,
   filter: brightness(1.05);
 }
 
-/* Outline buttons: a softer border and a tinted hover */
+/* Outline buttons: a thicker border and a tinted hover */
 .q-btn.q-btn--outline::before {
   border-width: 1.5px;
-  opacity: 0.55;
 }
 
 .q-btn.q-btn--outline.text-primary:hover {
@@ -400,7 +393,7 @@ main,
 }
 
 .q-field__bottom {
-  color: var(--lid-text-subtle);
+  color: var(--lid-text-muted);
 }
 
 /* Badges */
@@ -415,7 +408,7 @@ main,
 /* Primary badges (roles, tags) in a tinted version, out of the header */
 .q-page .q-badge.bg-primary {
   background: var(--lid-primary-soft) !important;
-  color: #0a5fd1 !important;
+  color: var(--lid-primary-strong) !important;
 }
 
 /* Chips */
@@ -443,7 +436,7 @@ main,
   color: var(--lid-text);
   font-size: 22px;
   font-style: normal;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 25.7px;
   letter-spacing: -0.01em;
 }
@@ -484,7 +477,7 @@ main,
 }
 
 .q-table thead tr {
-  background: #f8fafd;
+  background: var(--lid-surface-muted);
 }
 
 .q-table thead tr th:first-child {
@@ -508,7 +501,7 @@ main,
 
 .q-table thead tr,
 .q-table tbody td {
-  border-color: #edf1f7;
+  border-color: var(--lid-border-subtle);
 }
 
 .q-table tbody tr {
@@ -525,7 +518,7 @@ main,
 
 .q-table__bottom {
   color: var(--lid-text-muted);
-  border-top-color: #edf1f7;
+  border-top-color: var(--lid-border-subtle);
 }
 
 /* Filter chips */
@@ -607,20 +600,16 @@ main,
 
 /* Profile panel */
 
-/* Width profile panel */
+/* Width profile panel, with a soft brand band behind the avatar */
 .generic-details-page .entity-profile-panel {
   width: 350px !important;
   max-width: 350px;
   overflow: hidden;
-}
-
-/* A soft brand band behind the avatar */
-.generic-details-page .entity-profile-panel {
   background:
     linear-gradient(
         180deg,
-        rgba(10, 132, 255, 0.14) 0%,
-        rgba(10, 132, 255, 0.04) 60%,
+        color-mix(in srgb, var(--q-primary) 14%, transparent) 0%,
+        color-mix(in srgb, var(--q-primary) 4%, transparent) 60%,
         transparent 100%
       )
       top / 100% 200px no-repeat,
@@ -696,7 +685,7 @@ main,
 }
 
 .generic-details-page .generic-sortable-list-card--scroll-area .q-item {
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--lid-border-subtle);
 }
 
 /* ===== Generic creation & edition pages ===== */

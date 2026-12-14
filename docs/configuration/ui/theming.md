@@ -117,18 +117,23 @@ the CSS variable `--q-<name>`.
   - Custom animations or transitions
 
 The default `theme-style.css` starts with **design tokens**, CSS variables prefixed with `--lid-`, that the rest of
-the file uses. Overriding them is enough to adapt the theme without rewriting the rules:
+the file uses, and its brand shades derive from the `primary` color of `themeVariables`. Since a deployment replaces
+the whole file, copy the default `theme-style.css` and edit the tokens at its top to adapt the theme without rewriting
+the rules:
 
-| Token                                                                       | Purpose                                                    |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `--lid-header-gradient`                                                     | Background of the header                                   |
-| `--lid-header-glass`, `--lid-header-glass-*`                                | Translucent pills of the header (version, profile, tabs)   |
-| `--lid-text`, `--lid-text-muted`, `--lid-text-subtle`                       | Text colors, from the strongest to the faintest            |
-| `--lid-surface`, `--lid-border`, `--lid-border-strong`                      | Cards and their borders                                    |
-| `--lid-row-hover`, `--lid-primary-soft`                                     | Tinted backgrounds (hovered rows, badges, outline buttons) |
-| `--lid-radius-sm`, `--lid-radius`, `--lid-radius-lg`, `--lid-radius-pill`   | Corner radii                                               |
-| `--lid-shadow-sm`, `--lid-shadow`, `--lid-shadow-lg`, `--lid-shadow-header` | Elevations                                                 |
-| `--lid-focus-ring`                                                          | Focus outline of the fields and buttons                    |
+| Token                                                                       | Purpose                                                               |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `--lid-header-gradient`                                                     | Background of the header                                              |
+| `--lid-header-glass`, `--lid-header-glass-*`                                | Translucent pills of the header (version, profile, tabs)              |
+| `--lid-text`, `--lid-text-muted`                                            | Text colors, the main one and the muted one                           |
+| `--lid-surface`, `--lid-surface-muted`                                      | Cards, and the header row of the tables                               |
+| `--lid-border`, `--lid-border-subtle`, `--lid-border-strong`                | Borders of the cards, of the table rows and lists, and of the fields  |
+| `--lid-primary-strong`                                                      | Dark shade of the primary color (active tab, role badges, title bars) |
+| `--lid-row-hover`, `--lid-primary-soft`                                     | Tinted backgrounds (hovered rows, badges, outline buttons)            |
+| `--lid-radius-sm`, `--lid-radius`, `--lid-radius-lg`, `--lid-radius-pill`   | Corner radii                                                          |
+| `--lid-shadow-sm`, `--lid-shadow`, `--lid-shadow-lg`, `--lid-shadow-header` | Elevations                                                            |
+| `--lid-focus-ring`                                                          | Focus outline of the fields and buttons                               |
+| `--lid-transition`                                                          | Duration and easing of the hover and focus transitions                |
 
 ```css
 :root {

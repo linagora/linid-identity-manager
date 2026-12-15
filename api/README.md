@@ -236,12 +236,14 @@ The `payload` of each audit record holds:
 - one entry per trigger argument `<key>=<column>`: the row referenced by the foreign key on `<column>`, without the
   columns listed after it with a `-` prefix, for instance `'application=app_id -script -configuration'`; `null` when
   `<column>` is empty, for instance the `group` and `application` entries of a manager of an organizational unit in
-  the `managers` table
+  the `managers` table. When this row is gone, because its deletion removed the changed row through an
+  `ON DELETE CASCADE`, the entry of the `DELETE` record is its latest version recorded in `audit` (its latest `INSERT` or
+  `UPDATE`), without the excluded columns, or `null` when it has no audit record
 
 The audited table needs a single-column UUID primary key, stored in `record_id`. `f_audit()` runs as
-`audit_trigger_role`, which reads the related rows: every audited table grants it `SELECT`, and its `BYPASSRLS`
-attribute keeps the RLS policies of the audited tables from hiding the author and the related rows. Its search path is
-set to `public, pg_temp`, so that a temporary table named `audit` cannot receive the audit records. Only
+`audit_trigger_role`, which reads the related rows: every audited table grants it `SELECT`, as does `audit`, and its
+`BYPASSRLS` attribute keeps the RLS policies of the audited tables from hiding the author and the related rows. Its
+search path is set to `public, pg_temp`, so that a temporary table named `audit` cannot receive the audit records. Only
 `audit_trigger_role`, its owner, can execute it, so that no database account can attach it to its own table to write
 forged audit records. The account running the migrations must be a superuser, to give `BYPASSRLS` to
 `audit_trigger_role` and to create the audit triggers.

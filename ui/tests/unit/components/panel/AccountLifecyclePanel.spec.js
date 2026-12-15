@@ -306,16 +306,16 @@ describe('Test component: AccountLifecyclePanel', () => {
       wrapper = mountPanel();
     });
 
-    it('should emit the account-status-updated uiEvent with the updated DTO on success', async () => {
-      const updatedDto = { ...accountDto, status: 'SUSPENDED' };
-      const statusUpdate = vi.fn().mockResolvedValueOnce(updatedDto);
+    it('should emit the account-status-updated uiEvent with the updated lifecycle on success', async () => {
+      const updatedLifecycle = { id: 'lifecycle-id', accountId: accountDto.id };
+      const statusUpdate = vi.fn().mockResolvedValueOnce(updatedLifecycle);
 
       await wrapper.vm.updateAccountStatus(statusUpdate);
 
       expect(statusUpdate).toHaveBeenCalledOnce();
       expect(mockUiEventSubjectNext).toHaveBeenCalledWith({
         key: 'account-status-updated',
-        data: updatedDto,
+        data: updatedLifecycle,
       });
       expect(mockNotify).toHaveBeenCalledWith({
         type: 'positive',

@@ -25,6 +25,7 @@
  */
 
 import { api } from 'boot/axios';
+import type { LifecycleDTO } from 'src/types/lifecycles';
 import type {
   OrganizationalUnitDTO,
   OrganizationalUnitReactivationRecord,
@@ -53,17 +54,17 @@ export async function getOrganizationalUnitById(
  *
  * @param id - The unique identifier of the organizational unit.
  * @param payload - The suspension period and reason fields.
- * @returns A promise resolving to the raw DTO of the updated OU.
+ * @returns A promise resolving to the updated lifecycle of the OU.
  */
 export async function suspendOrganizationalUnit(
   id: string,
   payload: OrganizationalUnitSuspensionRecord
-): Promise<OrganizationalUnitDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<OrganizationalUnitDTO>(
-      `/organizational-units/${id}/status/suspend`,
-      payload
-    )
+    .put<LifecycleDTO>('/lifecycles/suspend', {
+      organizationalUnitId: id,
+      ...payload,
+    })
     .then((response) => response.data);
 }
 
@@ -72,16 +73,16 @@ export async function suspendOrganizationalUnit(
  *
  * @param id - The unique identifier of the organizational unit.
  * @param payload - The mandatory justification comment.
- * @returns A promise resolving to the raw DTO of the updated OU.
+ * @returns A promise resolving to the updated lifecycle of the OU.
  */
 export async function reactivateOrganizationalUnit(
   id: string,
   payload: OrganizationalUnitReactivationRecord
-): Promise<OrganizationalUnitDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<OrganizationalUnitDTO>(
-      `/organizational-units/${id}/status/reactivate`,
-      payload
-    )
+    .put<LifecycleDTO>('/lifecycles/reactivate', {
+      organizationalUnitId: id,
+      ...payload,
+    })
     .then((response) => response.data);
 }

@@ -109,10 +109,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `audit` table, filled by the generic trigger function `f_audit()`. A table is audited when the migration that creates
   it also creates its trigger, whose arguments name the related rows to keep in the payload (for instance
   `'account=act_id'`). The payload holds the changed row under `row`, the author under `changed_by` and one entry per
-  related row. The author is the account calling the API, read with `current_account_id()`: a deletion is now credited
-  to the account deleting the row, not to the last one that updated it. Without any context, the author of an insert
-  or an update is the account in the `updated_by` (or `created_by`) column of the row, and a deletion has no author. A
-  change in the system context (OPA deployment scheduler) has no author either.
+  related row. A row deleted through an `ON DELETE CASCADE` keeps in its `DELETE` record the deleted related row as it
+  was before the deletion, read from the latest audit record of that row (`null` when it has none). The author is the
+  account calling the API, read with `current_account_id()`: a deletion is now credited to the account deleting the
+  row, not to the last one that updated it. Without any context, the author of an insert or an update is the account in
+  the `updated_by` (or `created_by`) column of the row, and a deletion has no author. A change in the system context
+  (OPA deployment scheduler) has no author either.
 - Changed the migrations of the **SQL views** to create every view with `CREATE OR REPLACE VIEW`.
 - Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account)
   and `email` claims.

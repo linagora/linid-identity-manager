@@ -24,24 +24,26 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
+import io.github.linagora.linid.im.api.model.account.AccountRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import java.util.UUID;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 /**
- * MapStruct mapper between {@link AccountStatus} entities and their API representations.
+ * MapStruct mapper between {@link Lifecycle} entities and their API representations.
  *
  * <p>This mapper is a pure declarative transformation: it only copies fields between records and the
  * entity. All business logic (period reconstruction, {@code now()} resolution, conditional clearing
  * of suspension fields) lives in the service layer, which computes the final values and either passes
- * them as ready-made arguments or applies them directly onto the entity.</p>
+ * them as ready-made arguments or applies them directly onto the entity. The account or the
+ * organizational unit of a lifecycle never changes once it is created.</p>
  *
  * <p>Uses {@link CommonMapper} to convert between persistence
  * {@link io.hypersistence.utils.hibernate.type.range.Range Range&lt;ZonedDateTime&gt;}
@@ -50,22 +52,30 @@ import org.mapstruct.MappingTarget;
  * {@link io.github.linagora.linid.im.api.model.common.PeriodRecord}).</p>
  */
 @Mapper(componentModel = "spring", uses = CommonMapper.class)
-public interface AccountStatusMapper {
+public interface LifecycleMapper {
 
     /**
-     * Creates an initial {@link AccountStatus} for a newly created account.
+     * Converts a lifecycle entity into its API representation.
      *
-     * <p>The validity period end is intentionally left open-ended ({@code null}) — only the start
-     * date from the creation request is persisted.</p>
+     * @param lifecycle the lifecycle entity
+     * @return the lifecycle DTO
+     */
+    LifecycleDTO toDTO(Lifecycle lifecycle);
+
+    /**
+     * Creates the initial {@link Lifecycle} of a newly created account.
+     *
+     * <p>Only the validity period from the creation request is persisted, with the audit fields.</p>
      *
      * @param accountRecord the creation request record providing the validity period
      * @param userPrincipal the authenticated principal performing the creation
      * @param account       the persisted account whose ID must be linked
-     * @return a new {@link AccountStatus} entity ready to be persisted
+     * @return a new {@link Lifecycle} entity ready to be persisted
      */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "insertDate", ignore = true)
     @Mapping(target = "updateDate", ignore = true)
+    @Mapping(target = "organizationalUnitId", ignore = true)
     @Mapping(target = "suspensionPeriod", ignore = true)
     @Mapping(target = "activationAt", ignore = true)
     @Mapping(target = "suspensionReason", ignore = true)
@@ -79,19 +89,19 @@ public interface AccountStatusMapper {
     @Mapping(target = "updatedBy", source = "userPrincipal.id")
     @Mapping(target = "accountId", source = "account.id")
     @Mapping(target = "validityPeriod", source = "accountRecord.validityPeriod")
-    AccountStatus toAccountStatus(AccountRecord accountRecord,
-                                  UserPrincipal userPrincipal,
-                                  Account account);
+    Lifecycle toAccountLifecycle(AccountRecord accountRecord,
+                                 UserPrincipal userPrincipal,
+                                 Account account);
 
     /**
-     * Applies a suspension request onto the persisted status.
+     * Applies a suspension request onto the persisted lifecycle.
      *
      * <p>Provisioned from {@code record}: {@code suspensionPeriod}, {@code suspensionReason},
      * {@code suspensionSubreason}, {@code suspensionComment}.
      * Provisioned from {@code updatedBy}: the audit field.
-     * All other fields are carried over unchanged from {@code status}.</p>
+     * All other fields are carried over unchanged from {@code lifecycle}.</p>
      *
-     * @param status    the persisted status to update
+     * @param lifecycle the persisted lifecycle to update
      * @param record    the suspension request
      * @param updatedBy the identifier of the principal performing the update
      */
@@ -99,6 +109,7 @@ public interface AccountStatusMapper {
     @Mapping(target = "insertDate", ignore = true)
     @Mapping(target = "updateDate", ignore = true)
     @Mapping(target = "accountId", ignore = true)
+    @Mapping(target = "organizationalUnitId", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "validityPeriod", ignore = true)
     @Mapping(target = "activationAt", ignore = true)
@@ -111,21 +122,21 @@ public interface AccountStatusMapper {
     @Mapping(target = "suspensionSubreason", source = "record.subreason")
     @Mapping(target = "suspensionComment", source = "record.comment")
     @Mapping(target = "updatedBy", source = "updatedBy")
-    void applySuspension(@MappingTarget AccountStatus status,
-                         AccountSuspensionRecord record,
+    void applySuspension(@MappingTarget Lifecycle lifecycle,
+                         LifecycleSuspensionRecord record,
                          UUID updatedBy);
 
     /**
-     * Applies the deactivation reason fields and the audit field onto the persisted status.
+     * Applies the deactivation reason fields and the audit field onto the persisted lifecycle of an account.
      *
      * <p>Provisioned from {@code record}: {@code deactivationReason}, {@code deactivationSubreason},
      * {@code deactivationComment}.
      * Provisioned from {@code updatedBy}: the audit field.
      * The validity period is reconstructed by the service (existing start preserved, end set to the
      * deactivation timestamp) and is not touched here. All other fields are carried over unchanged
-     * from {@code status}.</p>
+     * from {@code lifecycle}.</p>
      *
-     * @param status    the persisted status to update
+     * @param lifecycle the persisted lifecycle to update
      * @param record    the deactivation request
      * @param updatedBy the identifier of the principal performing the update
      */
@@ -133,6 +144,7 @@ public interface AccountStatusMapper {
     @Mapping(target = "insertDate", ignore = true)
     @Mapping(target = "updateDate", ignore = true)
     @Mapping(target = "accountId", ignore = true)
+    @Mapping(target = "organizationalUnitId", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "validityPeriod", ignore = true)
     @Mapping(target = "activationAt", ignore = true)
@@ -145,19 +157,20 @@ public interface AccountStatusMapper {
     @Mapping(target = "deactivationSubreason", source = "record.subreason")
     @Mapping(target = "deactivationComment", source = "record.comment")
     @Mapping(target = "updatedBy", source = "updatedBy")
-    void applyDeactivation(@MappingTarget AccountStatus status,
-                           AccountDeactivationRecord record,
+    void applyDeactivation(@MappingTarget Lifecycle lifecycle,
+                           LifecycleDeactivationRecord record,
                            UUID updatedBy);
 
     /**
-     * Applies the reactivation comment and the audit field onto the persisted status.
+     * Applies the reactivation comment and the audit field onto the persisted lifecycle.
      *
      * <p>Provisioned from {@code record}: {@code reactivationComment}.
      * Provisioned from {@code updatedBy}: the audit field.
-     * The suspension period closing and the clearing of the suspension reason / sub-reason / comment
-     * are performed by the service. All other fields are carried over unchanged from {@code status}.</p>
+     * The suspension period closing, the clearing of the suspension reason / sub-reason / comment and
+     * the new validity period end of an account are performed by the service. All other fields are
+     * carried over unchanged from {@code lifecycle}.</p>
      *
-     * @param status    the persisted status to update
+     * @param lifecycle the persisted lifecycle to update
      * @param record    the reactivation request
      * @param updatedBy the identifier of the principal performing the update
      */
@@ -165,6 +178,7 @@ public interface AccountStatusMapper {
     @Mapping(target = "insertDate", ignore = true)
     @Mapping(target = "updateDate", ignore = true)
     @Mapping(target = "accountId", ignore = true)
+    @Mapping(target = "organizationalUnitId", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "validityPeriod", ignore = true)
     @Mapping(target = "activationAt", ignore = true)
@@ -177,7 +191,7 @@ public interface AccountStatusMapper {
     @Mapping(target = "deactivationComment", ignore = true)
     @Mapping(target = "reactivationComment", source = "record.comment")
     @Mapping(target = "updatedBy", source = "updatedBy")
-    void applyReactivation(@MappingTarget AccountStatus status,
-                           AccountReactivationRecord record,
+    void applyReactivation(@MappingTarget Lifecycle lifecycle,
+                           LifecycleReactivationRecord record,
                            UUID updatedBy);
 }

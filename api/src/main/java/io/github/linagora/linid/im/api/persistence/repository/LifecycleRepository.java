@@ -26,26 +26,36 @@
 
 package io.github.linagora.linid.im.api.persistence.repository;
 
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 /**
- * Spring Data JPA repository for {@link AccountStatus}.
+ * Spring Data JPA repository for {@link Lifecycle}.
  *
- * <p>Status rows have a one-to-one relationship with accounts (enforced by a unique index on
- * {@code act_id}); use {@link #findByAccountId(UUID)} to resolve the status of a given account.</p>
+ * <p>Lifecycle rows have a one-to-one relationship with accounts and organizational units (enforced
+ * by the unique constraints on {@code act_id} and {@code oun_id}); use {@link #findByAccountId(UUID)}
+ * or {@link #findByOrganizationalUnitId(UUID)} to resolve the lifecycle of a given account or
+ * organizational unit.</p>
  */
-public interface AccountStatusRepository extends JpaRepository<AccountStatus, UUID>,
-    JpaSpecificationExecutor<AccountStatus> {
+public interface LifecycleRepository extends JpaRepository<Lifecycle, UUID>,
+    JpaSpecificationExecutor<Lifecycle> {
 
     /**
-     * Retrieves the {@link AccountStatus} row associated with the given account.
+     * Retrieves the {@link Lifecycle} row associated with the given account.
      *
      * @param accountId the owning account's unique identifier
      * @return an {@link Optional} with the matching row, or {@link Optional#empty()} when none exists
      */
-    Optional<AccountStatus> findByAccountId(UUID accountId);
+    Optional<Lifecycle> findByAccountId(UUID accountId);
+
+    /**
+     * Retrieves the {@link Lifecycle} row associated with the given organizational unit.
+     *
+     * @param organizationalUnitId the owning organizational unit's unique identifier
+     * @return an {@link Optional} with the matching row, or {@link Optional#empty()} when none exists
+     */
+    Optional<Lifecycle> findByOrganizationalUnitId(UUID organizationalUnitId);
 }

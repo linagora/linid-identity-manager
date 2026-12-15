@@ -30,9 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleValidityRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -63,9 +63,9 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("validate should accept a future start when current period has no end")
     void testValidate_shouldAcceptFutureStartWithoutEnd() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(Range.closedInfinite(now.minusDays(5).toZonedDateTime()));
-        AccountValidityRecord record = new AccountValidityRecord(now.plusDays(10));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -73,9 +73,9 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("validate should accept a future start before the existing end")
     void testValidate_shouldAcceptFutureStartBeforeEnd() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(5), now.plusDays(30)));
-        AccountValidityRecord record = new AccountValidityRecord(now.plusDays(10));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -83,7 +83,7 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("ensureValidityStartInFuture should throw 400 when start equals now")
     void testEnsureValidityStartInFuture_shouldThrowWhenEqualsNow() {
-        AccountValidityRecord record = new AccountValidityRecord(now);
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now);
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureValidityStartInFuture(record, now, ACCOUNT_ID));
@@ -95,7 +95,7 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("ensureValidityStartInFuture should throw 400 when start is in the past")
     void testEnsureValidityStartInFuture_shouldThrowWhenInPast() {
-        AccountValidityRecord record = new AccountValidityRecord(now.minusDays(1));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureValidityStartInFuture(record, now, ACCOUNT_ID));
@@ -107,7 +107,7 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("ensureValidityStartInFuture should accept a strictly future start")
     void testEnsureValidityStartInFuture_shouldAcceptFutureStart() {
-        AccountValidityRecord record = new AccountValidityRecord(now.plusSeconds(1));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.plusSeconds(1));
 
         assertDoesNotThrow(() -> validator.ensureValidityStartInFuture(record, now, ACCOUNT_ID));
     }
@@ -115,7 +115,7 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("ensureNotAlreadyActivated should throw 400 when the account is already activated")
     void testEnsureNotAlreadyActivated_shouldThrowWhenActivated() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setActivationAt(now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -128,7 +128,7 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("ensureNotAlreadyActivated should accept an account that is not yet activated")
     void testEnsureNotAlreadyActivated_shouldAcceptWhenNotActivated() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
 
         assertDoesNotThrow(() -> validator.ensureNotAlreadyActivated(status, ACCOUNT_ID));
     }
@@ -136,9 +136,9 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when the account is already activated")
     void testValidate_shouldThrowWhenAlreadyActivated() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setActivationAt(now.minusDays(1));
-        AccountValidityRecord record = new AccountValidityRecord(now.plusDays(10));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.plusDays(10));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));
@@ -150,9 +150,9 @@ class AccountValidityValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when start is after the existing end")
     void testValidate_shouldThrowWhenStartAfterEnd() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(5), now.plusDays(10)));
-        AccountValidityRecord record = new AccountValidityRecord(now.plusDays(20));
+        LifecycleValidityRecord record = new LifecycleValidityRecord(ACCOUNT_ID, null, now.plusDays(20));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));

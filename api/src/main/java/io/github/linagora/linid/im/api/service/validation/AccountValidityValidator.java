@@ -26,9 +26,9 @@
 
 package io.github.linagora.linid.im.api.service.validation;
 
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleValidityRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import java.time.OffsetDateTime;
@@ -39,8 +39,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /accounts/{id}/status/validity} request, which schedules the validity
- * period start of an account.
+ * Validates a {@code PUT /lifecycles/schedule-activation} request, which schedules the validity period start of an
+ * account.
  */
 @Component
 @RequiredArgsConstructor
@@ -59,13 +59,13 @@ public class AccountValidityValidator {
     /**
      * Runs every validity rule against the persisted state and the incoming request record.
      *
-     * @param current   the persisted {@link AccountStatus} of the targeted account
+     * @param current   the persisted {@link Lifecycle} of the targeted account
      * @param record    the validity request record
      * @param accountId the account UUID, used to enrich error messages
      * @throws ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final AccountStatus current,
-                         final AccountValidityRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleValidityRecord record,
                          final UUID accountId) {
         OffsetDateTime now = OffsetDateTime.now();
         Map<String, Object> context = Map.of("id", accountId.toString());
@@ -82,12 +82,12 @@ public class AccountValidityValidator {
      * the validity period start can never be changed; only its end may be updated (via
      * deactivation).
      *
-     * @param current   the persisted account status
+     * @param current   the persisted account lifecycle
      * @param accountId the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.validity_start_locked} (HTTP 400)
      *     when the account is already activated
      */
-    public void ensureNotAlreadyActivated(final AccountStatus current, final UUID accountId) {
+    public void ensureNotAlreadyActivated(final Lifecycle current, final UUID accountId) {
         if (current.getActivationAt() != null) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
@@ -105,7 +105,7 @@ public class AccountValidityValidator {
      * @param accountId the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.validity_start_not_in_future} (HTTP 400)
      */
-    public void ensureValidityStartInFuture(final AccountValidityRecord record,
+    public void ensureValidityStartInFuture(final LifecycleValidityRecord record,
                                             final OffsetDateTime now,
                                             final UUID accountId) {
         if (!record.validityStart().isAfter(now)) {

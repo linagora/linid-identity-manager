@@ -29,8 +29,6 @@ package io.github.linagora.linid.im.api.service;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
@@ -194,35 +192,5 @@ public interface OrganizationalUnitService {
         UserPrincipal userPrincipal,
         UUID id,
         OrganizationalUnitRecord record
-    );
-
-    /**
-     * Suspends an organizational unit, either immediately or as a scheduled suspension, after
-     * enforcing the business rules delegated to {@code OrganizationalUnitSuspensionValidator}.
-     *
-     * @param userPrincipal the authenticated user performing the operation
-     * @param id            the unique identifier of the organizational unit
-     * @param record        the suspension request (suspension period and reason fields)
-     * @return the updated {@link OrganizationalUnitDistinctView} including the embedded status
-     */
-    OrganizationalUnitDistinctView suspend(
-        UserPrincipal userPrincipal,
-        UUID id,
-        OrganizationalUnitSuspensionRecord record
-    );
-
-    /**
-     * Reactivates an organizational unit (lifts its suspension), after enforcing the business rules
-     * delegated to {@code OrganizationalUnitReactivationValidator}.
-     *
-     * @param userPrincipal the authenticated user performing the operation
-     * @param id            the unique identifier of the organizational unit
-     * @param record        the reactivation request (mandatory justification comment)
-     * @return the updated {@link OrganizationalUnitDistinctView} including the embedded status
-     */
-    OrganizationalUnitDistinctView reactivate(
-        UserPrincipal userPrincipal,
-        UUID id,
-        OrganizationalUnitReactivationRecord record
     );
 }

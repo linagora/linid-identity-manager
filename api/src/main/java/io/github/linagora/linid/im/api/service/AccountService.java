@@ -26,13 +26,8 @@
 
 package io.github.linagora.linid.im.api.service;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
@@ -200,70 +195,4 @@ public interface AccountService {
      * or {@link Optional#empty()} if the identifier is blank or no account carries it
      */
     Optional<Account> getAccountByExternalId(String externalId);
-
-    /**
-     * Suspends the account with the given identifier, either immediately or as a scheduled suspension,
-     * after enforcing the business rules delegated to {@code AccountSuspensionValidator}.
-     *
-     * @param userPrincipal the authenticated user
-     * @param accountId     the account UUID
-     * @param record        the suspension request (suspension period and reason fields)
-     * @return the refreshed account view
-     */
-    AccountDistinctView suspend(UserPrincipal userPrincipal, UUID accountId, AccountSuspensionRecord record);
-
-    /**
-     * Deactivates the account with the given identifier (sets its validity period end), either
-     * immediately or as a scheduled deactivation, after enforcing the business rules delegated to
-     * {@code AccountDeactivationValidator}.
-     *
-     * @param userPrincipal the authenticated user
-     * @param accountId     the account UUID
-     * @param record        the deactivation request (deactivation timestamp and reason fields)
-     * @return the refreshed account view
-     */
-    AccountDistinctView deactivate(UserPrincipal userPrincipal, UUID accountId, AccountDeactivationRecord record);
-
-    /**
-     * Reactivates the account with the given identifier (lifts its suspension), after enforcing the
-     * business rules delegated to {@code AccountReactivationValidator}.
-     *
-     * @param userPrincipal the authenticated user
-     * @param accountId     the account UUID
-     * @param record        the reactivation request (mandatory justification comment)
-     * @return the refreshed account view
-     */
-    AccountDistinctView reactivate(UserPrincipal userPrincipal, UUID accountId, AccountReactivationRecord record);
-
-    /**
-     * Schedules the validity period start of the account with the given identifier, after enforcing
-     * the business rules delegated to {@code AccountValidityValidator}. The existing validity period
-     * end is preserved. This is distinct from {@link #updateActivation} which records the
-     * {@code activationAt} timestamp.
-     *
-     * @param userPrincipal the authenticated user
-     * @param accountId     the account UUID
-     * @param record        the validity request (validity period start)
-     * @return the refreshed account view
-     */
-    AccountDistinctView updateValidity(UserPrincipal userPrincipal, UUID accountId, AccountValidityRecord record);
-
-    /**
-     * Sets the {@code activationAt} timestamp of the account with the given identifier.
-     *
-     * <p>Business rules enforced (delegated to {@code AccountActivationValidator}):</p>
-     * <ul>
-     *   <li>The current {@code activationAt} must be {@code null}.</li>
-     *   <li>The validity period must exist with a non-null start.</li>
-     *   <li>The validity period's start must be less than or equal to {@code now()}.</li>
-     *   <li>The provided {@code activationAt} must be greater than or equal to the validity start.</li>
-     *   <li>The provided {@code activationAt} must be less than or equal to {@code now()}.</li>
-     * </ul>
-     *
-     * @param userPrincipal the authenticated user
-     * @param accountId     the account UUID
-     * @param record        the activation request carrying the new {@code activationAt}
-     * @return the refreshed account view
-     */
-    AccountDistinctView updateActivation(UserPrincipal userPrincipal, UUID accountId, AccountActivationRecord record);
 }

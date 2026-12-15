@@ -30,9 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleDeactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -60,16 +60,16 @@ class AccountDeactivationValidatorTest {
         return Range.closedOpen(start.toZonedDateTime(), end.toZonedDateTime());
     }
 
-    private static AccountDeactivationRecord record(final OffsetDateTime deactivationAt) {
-        return new AccountDeactivationRecord(deactivationAt, "REASON", "SUBREASON", "comment");
+    private static LifecycleDeactivationRecord record(final OffsetDateTime deactivationAt) {
+        return new LifecycleDeactivationRecord(ACCOUNT_ID, null, deactivationAt, "REASON", "SUBREASON", "comment");
     }
 
     @Test
     @DisplayName("validate should accept a future deactivation timestamp")
     void testValidate_shouldAcceptValidRequest() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(5), now.plusDays(30)));
-        AccountDeactivationRecord record = record(now.plusDays(10));
+        LifecycleDeactivationRecord record = record(now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -77,9 +77,9 @@ class AccountDeactivationValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when deactivation timestamp is in the past")
     void testValidate_shouldThrowWhenDeactivationInPast() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(30), now.plusDays(30)));
-        AccountDeactivationRecord record = record(now.minusDays(1));
+        LifecycleDeactivationRecord record = record(now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));
@@ -91,9 +91,9 @@ class AccountDeactivationValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when deactivation is before the persisted validity start")
     void testValidate_shouldThrowWhenBeforeValidityStart() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.plusDays(10), now.plusDays(30)));
-        AccountDeactivationRecord record = record(now.plusDays(5));
+        LifecycleDeactivationRecord record = record(now.plusDays(5));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));

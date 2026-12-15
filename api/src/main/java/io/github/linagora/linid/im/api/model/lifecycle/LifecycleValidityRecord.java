@@ -24,21 +24,38 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /organizational-units/{id}/status/reactivation} endpoint.
+ * Request payload for the {@code PUT /lifecycles/schedule-activation} endpoint, which schedules the
+ * validity period start of an account.
  *
- * <p>Reactivation lifts the current suspension and requires a justification comment.</p>
+ * <p>Only an account has a validity period: the request is refused for an organizational unit. The
+ * {@code validityStart} field is optional in the payload, shared with the organizational units, and
+ * the API checks that it is given for an account. This is an administrative scheduling action,
+ * distinct from {@code PUT /lifecycles/activate} which records the {@code activationAt} timestamp
+ * (the moment the user clicked the activation link). The existing validity period end is
+ * preserved.</p>
  *
- * @param comment mandatory free-text justification for the reactivation
+ * @param accountId            identifier of the account, without {@code organizationalUnitId}
+ * @param organizationalUnitId identifier of an organizational unit, always refused
+ * @param validityStart        required for an account: timestamp at which the account becomes valid
+ *                             (validity period start)
  */
-@Schema(description = "Request payload for reactivating an organizational unit")
-public record OrganizationalUnitReactivationRecord(
-    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
-        example = "Merger completed, unit reactivated")
-    String comment) {
+@Schema(description = "Request payload for setting an account validity period start")
+public record LifecycleValidityRecord(
+    @Schema(description = "Identifier of the account", example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID accountId,
+
+    @Schema(description = "Identifier of an organizational unit, always refused: an organizational unit has no "
+        + "validity period")
+    UUID organizationalUnitId,
+
+    @Schema(description = "Required for an account: validity period start timestamp",
+        example = "2026-01-01T00:00:00Z")
+    OffsetDateTime validityStart) implements LifecycleTarget {
 }

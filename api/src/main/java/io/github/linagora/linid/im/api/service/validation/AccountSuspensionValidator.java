@@ -26,9 +26,9 @@
 
 package io.github.linagora.linid.im.api.service.validation;
 
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleSuspensionRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -36,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /accounts/{id}/status/suspension} request.
+ * Validates a {@code PUT /lifecycles/suspend} request on an account.
  *
  * <p>Generic temporal rules are delegated to {@link PeriodValidator} so they stay shared with the
  * other lifecycle validators.</p>
@@ -58,13 +58,13 @@ public class AccountSuspensionValidator {
     /**
      * Runs every suspension rule against the persisted state and the incoming request record.
      *
-     * @param current   the persisted {@link AccountStatus} of the targeted account
+     * @param current   the persisted {@link Lifecycle} of the targeted account
      * @param record    the suspension request record
      * @param accountId the account UUID, used to enrich error messages
      * @throws io.github.linagora.linid.im.corelib.exception.ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final AccountStatus current,
-                         final AccountSuspensionRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleSuspensionRecord record,
                          final UUID accountId) {
         OffsetDateTime now = OffsetDateTime.now();
         Map<String, Object> context = Map.of("id", accountId.toString());
@@ -85,14 +85,14 @@ public class AccountSuspensionValidator {
      * suspension start and end must not be after the persisted validity period end. An open-ended
      * validity period (no end) accepts any suspension bounds.
      *
-     * @param current   the persisted account status, providing the validity period end
+     * @param current   the persisted account lifecycle, providing the validity period end
      * @param record    the suspension request record
      * @param accountId the account UUID, used in the error message
      * @throws io.github.linagora.linid.im.corelib.exception.ApiException with key
      *     {@code error.account.status.suspension_outside_validity} (HTTP 400)
      */
-    public void ensureSuspensionWithinValidity(final AccountStatus current,
-                                               final AccountSuspensionRecord record,
+    public void ensureSuspensionWithinValidity(final Lifecycle current,
+                                               final LifecycleSuspensionRecord record,
                                                final UUID accountId) {
         OffsetDateTime validityEnd = commonMapper.endOf(current.getValidityPeriod());
         if (validityEnd == null) {

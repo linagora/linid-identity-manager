@@ -24,14 +24,18 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/activation} endpoint.
+ * Request payload for the {@code PUT /lifecycles/activate} endpoint, which activates an account.
+ *
+ * <p>Only an account can be activated: the request is refused for an organizational unit. The
+ * {@code activationAt} field is optional in the payload, shared with the organizational units, and
+ * the API checks that it is given for an account.</p>
  *
  * <p>Business rules (enforced server-side):
  * <ul>
@@ -42,12 +46,20 @@ import java.time.OffsetDateTime;
  *   <li>The provided {@code activationAt} must be less than or equal to {@code now()}.</li>
  * </ul>
  *
- * @param activationAt the requested activation timestamp
+ * @param accountId            identifier of the account to activate, without {@code organizationalUnitId}
+ * @param organizationalUnitId identifier of an organizational unit, always refused
+ * @param activationAt         required for an account: the requested activation timestamp
  */
 @Schema(description = "Request payload for activating an account")
-public record AccountActivationRecord(
-    @NotNull
-    @Schema(description = "Activation timestamp; must be >= validityPeriod.start",
+public record LifecycleActivationRecord(
+    @Schema(description = "Identifier of the account to activate", example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID accountId,
+
+    @Schema(description = "Identifier of an organizational unit, always refused: an organizational unit cannot be "
+        + "activated")
+    UUID organizationalUnitId,
+
+    @Schema(description = "Required for an account: activation timestamp; must be >= validityPeriod.start",
         example = "2025-02-01T00:00:00Z")
-    OffsetDateTime activationAt) {
+    OffsetDateTime activationAt) implements LifecycleTarget {
 }

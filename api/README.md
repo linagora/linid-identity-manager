@@ -284,7 +284,7 @@ an accounts, organizational units, groups or applications administrator, or a ma
 or an application; no database account runs it directly. `account_identity(UUID)` answers only for an account holding a
 global role or managing a resource.
 
-`V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
+`V36__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
 
 | Caller                                                                           | Read                        | Create            | Update                                    | Delete        |
@@ -302,14 +302,14 @@ does not allow is denied, and a table with RLS returns no row when no context is
 - The organizational unit and the functional role of a new account are optional. When an organizational unit is given,
   the API creates the account with its attachment to the unit. A functional role given without organizational unit
   answers `400 Bad Request`.
-- `account_status` is read like the account. It is created and updated (suspension, deactivation, reactivation) like
-  the account is updated, and deleted like the account: only the SUPER_ADMIN changes the status of a protected account.
+- The lifecycle of an account, in the `lifecycles` table, follows the rights of the account, as described
+  [below](#lifecycles).
 - `account_payloads` has no policy: only `sync-api` reads and writes it.
 - Recomputing the rights of an account (`POST /accounts/{id}/recompute-rights`) requires the right to update it: the
   API locks the account for update before calling `sync-api`, and answers `403 Forbidden` to a caller who can only
   read it.
 
-`V39__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
+`V38__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
 command:
 
 | Caller                                                   | Read `organizational_units`                       | Create, delete | Update, change the status | Attach accounts | Name managers |
@@ -327,8 +327,8 @@ command:
 - A managed unit is a unit the caller manages, or one of its descendants.
 - An OU administrator does not update a unit, change its status or attach accounts to it through this global role, but
   can name themselves manager of the unit, or of one of its ancestors, to get these rights.
-- `organizational_unit_status` is read like the unit. Its initial status is created by the `SECURITY DEFINER` trigger
-  `f_init_organizational_unit_status()`, so that an OU administrator creates a unit with its status.
+- The lifecycle of a unit, in the `lifecycles` table, follows the rights of the unit, as described
+  [below](#lifecycles).
 - `organizational_unit_relations`, which holds the hierarchy, is read like its child unit and changed only by the
   SUPER_ADMIN and the OU administrators. The closure functions of the hierarchy are `SECURITY DEFINER`, so that the
   paths are computed from every relation, whatever the caller can read.
@@ -343,6 +343,20 @@ command:
   the unit and by the manager themselves. A manager can remove themselves, and the last manager of a unit can be
   removed. `V40__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
   rights of the organizational units, groups and applications.
+
+#### Lifecycles
+
+The lifecycles of the accounts and of the organizational units are stored in one table, `lifecycles`: each row belongs
+to exactly one account (`act_id`) or one organizational unit (`oun_id`), and is deleted with it.
+`V39__create_policies_lifecycles.sql` enables RLS on `lifecycles`, with one policy per command that combines the rights
+of the accounts and of the organizational units:
+
+- The lifecycle of an account is read like the account. It is created and updated (suspension, deactivation,
+  reactivation, activation) like the account is updated, and deleted like the account: only the SUPER_ADMIN changes the
+  lifecycle of a protected account.
+- The lifecycle of a unit is read like the unit, and updated (suspension, reactivation) by the SUPER_ADMIN and the
+  managers of the unit. Its initial lifecycle is created by the `SECURITY DEFINER` trigger
+  `f_init_organizational_unit_lifecycle()`, so that an OU administrator creates a unit with its lifecycle.
 
 `V41__create_policies_groups.sql` enables RLS on the group tables, with one policy per command:
 

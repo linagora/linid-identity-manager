@@ -26,9 +26,9 @@ Container_Boundary(spa, "LinID UI (SPA)") {
 
   ' --- Services ------------------------------------------------------------
   Component(auth_service, "AuthService", "Service", "getUserClaims (/auth/me), getLoginUrl (/auth/login?returnTo=…).")
-  Component(account_service, "AccountService", "Service", "REST client for the account lifecycle (PUT /accounts/{id}/status/*).")
+  Component(account_service, "AccountService", "Service", "REST client for the account lifecycle (PUT /lifecycles/*, with the accountId in the body).")
   Component(application_service, "ApplicationService", "Service", "REST client: exportApplicationScript (GET /applications/{id}/script).")
-  Component(ou_service, "OrganizationalUnitService", "Service", "REST client for the OU lifecycle (GET/PUT /organizational-units/{id}/*).")
+  Component(ou_service, "OrganizationalUnitService", "Service", "REST client: getOrganizationalUnitById (GET /organizational-units/{id}), OU lifecycle (PUT /lifecycles/*, with the organizationalUnitId in the body).")
   Component(user_permission_service, "UserPermissionService", "Service", "Loads the permissions of the current user (GET /me/permissions), without the 401 interceptor; empty permissions on error.")
 
   ' --- Access control (src/acl) ----------------------------------------------
@@ -51,8 +51,8 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   ' --- Local components ----------------------------------------------------
   Component(homepage, "Homepage", "Page", "Intro / open-source / license / branding HTML from i18n.")
   Component(auth_logout, "AuthenticationLogoutPage", "Page", "Redirects to /auth/logout (logout handled by the UI server).")
-  Component(account_lifecycle_panel, "AccountLifecyclePanel", "Panel", "Account lifecycle: banners, info texts, dialogs; emits account-status-updated.")
-  Component(ou_lifecycle_panel, "OrganizationalUnitLifecyclePanel", "Panel", "OU lifecycle: banner, info text, dialogs; emits organizational-unit-status-updated.")
+  Component(account_lifecycle_panel, "AccountLifecyclePanel", "Panel", "Account lifecycle: banners, info texts, dialogs; emits account-status-updated so that the page reloads the account.")
+  Component(ou_lifecycle_panel, "OrganizationalUnitLifecyclePanel", "Panel", "OU lifecycle: banner, info text, dialogs; emits organizational-unit-status-updated so that the page reloads the OU.")
   Component(export_script_btn, "ExportApplicationScriptBtn", "Button", "Downloads the OPA Rego script of an application.")
   Component(ou_create_child_btn, "OrganizationalUnitCreateChildBtn", "Button", "Opens /organizational-units/new?parent={id}.")
   Component(ou_parent_field, "OrganizationalUnitParentField", "Field", "Resolves the parent OU from the route query.")
@@ -90,9 +90,9 @@ Rel(boot_lifecycle, lin_pulsar, "Loads the remote through /lin-pulsar/mf-manifes
 
 ' --- Relationships: services ----------------------------------------------------
 Rel(auth_service, bff, "GET /auth/me", "HTTPS")
-Rel(account_service, bff, "/backend/accounts/{id}/status/*", "HTTPS/REST")
+Rel(account_service, bff, "/backend/lifecycles/*", "HTTPS/REST")
 Rel(application_service, bff, "/backend/applications/{id}/script", "HTTPS/REST")
-Rel(ou_service, bff, "/backend/organizational-units/{id}/*", "HTTPS/REST")
+Rel(ou_service, bff, "/backend/organizational-units/{id}, /backend/lifecycles/*", "HTTPS/REST")
 Rel(user_permission_service, bff, "GET /backend/me/permissions", "HTTPS/REST")
 
 ' --- Relationships: access control ------------------------------------------------

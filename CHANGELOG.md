@@ -63,8 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   group or an application; the roles administrators, the auditors and the users without role get `403 Forbidden`. A
   term holding a control character gets `400 Bad Request`.
 - Added the **organizational units and the administrator role of the accounts** to the endpoints returning accounts
-  (`GET /accounts`, `GET /accounts/{id}`, `PUT /accounts/{id}` and the lifecycle endpoints
-  `PUT /accounts/{id}/status/{suspend,deactivate,reactivate,activate,schedule-activation}`): `organizationalUnitIds`,
+  (`GET /accounts`, `GET /accounts/{id}` and `PUT /accounts/{id}`): `organizationalUnitIds`,
   the identifiers of the organizational units of the account, and `hasAdministratorRole`, `true` when the account is
   the SUPER_ADMIN, an administrators manager or the administrator of a domain, which only the SUPER_ADMIN may change.
   `hasAdministratorRole` is given only to the users who could update the account, protection apart: the SUPER_ADMIN,
@@ -105,6 +104,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Backend
 
+- Changed the **storage of the lifecycles**: the `account_status` and `organizational_unit_status` tables are replaced
+  by a single `lifecycles` table, whose rows belong to exactly one account or one organizational unit and are deleted
+  with it, with its own Row-Level Security policies (`V39__create_policies_lifecycles.sql`). The existing migrations
+  were renumbered: existing development and E2E databases must be recreated.
+- Changed the **lifecycle endpoints**: `PUT /lifecycles/{suspend,reactivate}` change an account or an organizational
+  unit, and `PUT /lifecycles/{deactivate,activate,schedule-activation}` an account only, given by `accountId` or
+  `organizationalUnitId` in the body. They replace `PUT /accounts/{id}/status/*` and
+  `PUT /organizational-units/{id}/status/*`, and answer the lifecycle, without the computed status, instead of the
+  account or the organizational unit. A request that targets neither or both, an account-only action or field
+  (`validityEnd`) for an organizational unit, or an account request without one of the fields its action needs, gets
+  `400 Bad Request`.
 - Changed the **audit of the database**: the 14 `*_audit` tables and their trigger functions are replaced by a single
   `audit` table, filled by the generic trigger function `f_audit()`. A table is audited when the migration that creates
   it also creates its trigger, whose arguments name the related rows to keep in the payload (for instance
@@ -168,6 +178,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Frontend
 
+- Changed the **lifecycle actions** of the account and organizational unit details pages to call the
+  `PUT /lifecycles/*` endpoints; the page reloads the account or the organizational unit after each action.
 - Upgraded `@linagora/lin-pulsar-core` to `0.1.17` and the `linagora/lin-pulsar` image to `v0.4.1`, which bring the
   ACL of the pages and components. A details page whose entity is not found (`404`) or refused (`403`) now redirects to
   the landing page with a message, instead of going back.

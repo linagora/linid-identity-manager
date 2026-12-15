@@ -1266,7 +1266,7 @@ Feature: Test Account details page display
     Then  I expect status code is 201
     And   I store 'revalidateAccountId' as '{{response.body.id}}' in context
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
-    When  I execute sql request "UPDATE account_status SET validity_period = tstzrange(now() - interval '30 days', now() - interval '5 days', '[)'), activation_at = now() - interval '30 days' WHERE act_id = $1" with values:
+    When  I execute sql request "UPDATE lifecycles SET validity_period = tstzrange(now() - interval '30 days', now() - interval '5 days', '[)'), activation_at = now() - interval '30 days' WHERE act_id = $1" with values:
       """
       [
         "{{ctx.revalidateAccountId}}"

@@ -36,7 +36,7 @@ Feature: Test API Account endpoints
   ## 501 Should return 204 when deleting existing account
   ## 502 Should return 404 when deleting unknown account
 
-  ################## Suspend (PUT /accounts/{id}/status/suspend) #####
+  ################## Suspend (PUT /accounts/{id}/lifecycle/suspend) #####
   ## 601 Should suspend an account with a future period and reason fields
   ## 602 Should accept an open-ended (permanent) future suspension
   ## 603 Should return 400 when the suspension period start is after its end
@@ -44,13 +44,13 @@ Feature: Test API Account endpoints
   ## 605 Should return 400 when the suspension period end is in the past
   ## 606 Should return 404 when suspending an unknown account
 
-  ################## Deactivate (PUT /accounts/{id}/status/deactivate) #####
+  ################## Deactivate (PUT /accounts/{id}/lifecycle/deactivate) #####
   ## 610 Should deactivate an account with a future date and reason fields
   ## 611 Should return 400 when the deactivation date is in the past
   ## 612 Should return 400 when the deactivation date is before the validity start
   ## 613 Should return 404 when deactivating an unknown account
 
-  ################## Reactivate (PUT /accounts/{id}/status/reactivate) #####
+  ################## Reactivate (PUT /accounts/{id}/lifecycle/reactivate) #####
   ## 620 Should reactivate a suspended account with a justification comment
   ## 621 Should return 400 when the reactivation comment is missing
   ## 622 Should return 400 when reactivating an account that is neither suspended nor deactivated
@@ -58,14 +58,14 @@ Feature: Test API Account endpoints
   ## 624 Should return 400 when re-validating a deactivated account with a validity end in the past
   ## 625 Should re-validate a deactivated account by pushing its validity end while preserving deactivation fields
 
-  ################## Schedule Activation (PUT /accounts/{id}/status/schedule-activation) #####
+  ################## Schedule Activation (PUT /accounts/{id}/lifecycle/schedule-activation) #####
   ## 630 Should schedule the validity period start
   ## 631 Should return 400 when the validity start is not in the future
   ## 632 Should return 404 when setting validity of an unknown account
 
-  ################## Activate (PUT /accounts/{id}/status/activate) #####
+  ################## Activate (PUT /accounts/{id}/lifecycle/activate) #####
   ## 701 Should activate account when business rules are satisfied
-  ## 702 Should return 404 when no account status row exists yet
+  ## 702 Should return 404 when the account has no lifecycle yet
   ## 703 Should return 400 when account is already activated
   ## 704 Should return 400 when validity period start is in the future
   ## 705 Should return 400 when activationAt is before validity start
@@ -643,7 +643,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.status}}' is '404'
 
   ####################################################
-  ################## Suspend (PUT /accounts/{id}/status/suspend) ##
+  ################## Suspend (PUT /accounts/{id}/lifecycle/suspend) ##
   ####################################################
 
   Scenario: 601 - Should suspend an account with a future period and reason fields
@@ -666,7 +666,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -679,15 +679,12 @@ Feature: Test API Account endpoints
       }
       """
     Then I expect status code is 200
-    And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
+    And  I expect '{{response.body.accountId}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.suspensionPeriod.start}}' is not empty
     And  I expect '{{response.body.suspensionPeriod.end}}' is not empty
     And  I expect '{{response.body.suspensionReason}}' is 'Suspension Reason A'
     And  I expect '{{response.body.suspensionSubreason}}' is 'Suspension Sub-reason A.1'
     And  I expect '{{response.body.suspensionComment}}' is 'Pending review'
-    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
-    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
-    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -712,7 +709,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -750,7 +747,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -787,7 +784,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -824,7 +821,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -842,7 +839,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
   Scenario: 606 - Should return 404 when suspending an unknown account
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -857,7 +854,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
   ####################################################
-  ################## Deactivate (PUT /accounts/{id}/status/deactivate) ##
+  ################## Deactivate (PUT /accounts/{id}/lifecycle/deactivate) ##
   ####################################################
 
   Scenario: 610 - Should deactivate an account with a future date and reason fields
@@ -880,7 +877,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2099-01-01T00:00:00Z",
@@ -890,14 +887,11 @@ Feature: Test API Account endpoints
       }
       """
     Then I expect status code is 200
-    And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
+    And  I expect '{{response.body.accountId}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.validityPeriod.end}}' is not empty
     And  I expect '{{response.body.deactivationReason}}' is 'Deactivation Reason A'
     And  I expect '{{response.body.deactivationSubreason}}' is 'Deactivation Sub-reason A.1'
     And  I expect '{{response.body.deactivationComment}}' is 'End of contract'
-    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
-    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
-    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -922,7 +916,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2020-01-01T00:00:00Z",
@@ -956,7 +950,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2085-01-01T00:00:00Z",
@@ -971,7 +965,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
   Scenario: 613 - Should return 404 when deactivating an unknown account
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/status/deactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2099-01-01T00:00:00Z",
@@ -983,7 +977,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
   ####################################################
-  ################## Reactivate (PUT /accounts/{id}/status/reactivate) ##
+  ################## Reactivate (PUT /accounts/{id}/lifecycle/reactivate) ##
   ####################################################
 
   Scenario: 620 - Should reactivate a suspended account with a justification comment
@@ -1006,7 +1000,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -1019,19 +1013,19 @@ Feature: Test API Account endpoints
       """
     Then I expect status code is 200
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Investigation closed, account cleared"
       }
       """
     Then I expect status code is 200
-    And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
+    And  I expect '{{response.body.accountId}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.reactivationComment}}' is 'Investigation closed, account cleared'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'GET'
+    Then I expect status code is 200
     And  I expect '{{response.body.status}}' is 'INACTIVE'
-    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
-    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
-    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1056,7 +1050,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -1069,7 +1063,7 @@ Feature: Test API Account endpoints
       """
     Then I expect status code is 200
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": ""
@@ -1100,7 +1094,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Trying to reactivate an active account"
@@ -1113,7 +1107,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
   Scenario: 623 - Should return 404 when reactivating an unknown account
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Reactivation attempt"
@@ -1123,7 +1117,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
   Scenario: 624 - Should return 400 when re-validating a deactivated account with a validity end in the past
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Re-validation with a past end",
@@ -1134,7 +1128,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.status.validity_end_in_past'
 
   Scenario: 625 - Should re-validate a deactivated account by pushing its validity end while preserving deactivation fields
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/status/reactivate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Re-validated after appeal",
@@ -1142,13 +1136,16 @@ Feature: Test API Account endpoints
       }
       """
     Then I expect status code is 200
-    And  I expect '{{response.body.status}}' is 'ACTIVE'
     And  I expect '{{response.body.reactivationComment}}' is 'Re-validated after appeal'
     And  I expect '{{response.body.deactivationReason}}' is 'Deactivation Reason A'
     And  I expect '{{response.body.deactivationSubreason}}' is 'Deactivation Sub-reason A.1'
 
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.status}}' is 'ACTIVE'
+
   ####################################################
-  ################## Set validity (PUT /accounts/{id}/status/schedule-activation) ##
+  ################## Set validity (PUT /accounts/{id}/lifecycle/schedule-activation) ##
   ####################################################
 
   Scenario: 630 - Should schedule the validity period start
@@ -1171,18 +1168,15 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/schedule-activation' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/schedule-activation' with method 'PUT' with body:
       """
       {
         "validityStart": "2090-01-01T00:00:00Z"
       }
       """
     Then I expect status code is 200
-    And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
+    And  I expect '{{response.body.accountId}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.validityPeriod.start}}' is not empty
-    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
-    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
-    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1207,7 +1201,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/schedule-activation' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/schedule-activation' with method 'PUT' with body:
       """
       {
         "validityStart": "2020-01-01T00:00:00Z"
@@ -1220,7 +1214,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
   Scenario: 632 - Should return 404 when setting validity of an unknown account
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/status/schedule-activation' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/lifecycle/schedule-activation' with method 'PUT' with body:
       """
       {
         "validityStart": "2090-01-01T00:00:00Z"
@@ -1230,11 +1224,11 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
 
   ####################################################
-  ################## Activate (PUT /accounts/{id}/status/activate) ##
+  ################## Activate (PUT /accounts/{id}/lifecycle/activate) ##
   ####################################################
 
   Scenario: 701 - Should activate account when business rules are satisfied
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a002/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a002/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2025-06-01T00:00:00Z"
@@ -1242,12 +1236,13 @@ Feature: Test API Account endpoints
       """
     Then I expect status code is 200
     And  I expect '{{response.body.activationAt}}' is not empty
-    And  I expect '{{response.body.status}}' is 'ACTIVE'
-    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
-    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
-  Scenario: 702 - Should return 404 when no account status row exists yet
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a002' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.status}}' is 'ACTIVE'
+
+  Scenario: 702 - Should return 404 when the account has no lifecycle yet
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2099-06-01T00:00:00Z"
@@ -1258,7 +1253,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.status}}' is '404'
 
   Scenario: 703 - Should return 400 when account is already activated
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a002/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a002/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2025-07-01T00:00:00Z"
@@ -1288,7 +1283,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2099-06-01T00:00:00Z"
@@ -1302,7 +1297,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
   Scenario: 705 - Should return 400 when activationAt is before validity start
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a003/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a003/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2020-01-01T00:00:00Z"
@@ -1313,7 +1308,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.status}}' is '400'
 
   Scenario: 706 - Should return 400 when activationAt is in the future
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a004/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a004/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2099-06-01T00:00:00Z"
@@ -1324,7 +1319,7 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.status}}' is '400'
 
   Scenario: 707 - Should return 404 when activating unknown account
-    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/status/activate' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2099-06-01T00:00:00Z"

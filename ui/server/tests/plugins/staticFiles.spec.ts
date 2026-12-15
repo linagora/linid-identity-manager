@@ -47,6 +47,10 @@ describe('Test plugin: static files', () => {
       '<!doctype html><html></html>'
     );
     writeFileSync(join(staticDir, 'config.json'), '{}');
+    writeFileSync(
+      join(staticDir, 'acl.js'),
+      'export default { functions: {} }; // v1'
+    );
     writeFileSync(join(staticDir, 'assets', 'app.js'), 'console.log(1);');
 
     app = fastify();
@@ -64,11 +68,108 @@ describe('Test plugin: static files', () => {
     rmSync(staticDir, { recursive: true, force: true });
   });
 
+  it('should serve a .js file outside /assets/ with the Cache-Control of index.html', async () => {
+    const response = await app.inject({ method: 'GET', url: '/acl.js' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe(HTML_CACHE);
+    expect(response.headers['content-type']).toMatch(/javascript/);
+  });
+
   it('should serve a .js file of /assets/ with the Cache-Control of the assets', async () => {
     const response = await app.inject({ method: 'GET', url: '/assets/app.js' });
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe(ASSETS_CACHE);
+  });
+
+  it('should serve the fingerprinted entry of the module federation with the Cache-Control of the assets', async () => {
+    writeFileSync(join(staticDir, 'remoteEntry-B2sd_x-s.js'), 'export {};');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/remoteEntry-B2sd_x-s.js',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe(ASSETS_CACHE);
+  });
+
+  it('should serve an entry of the module federation without hash with the Cache-Control of index.html', async () => {
+    writeFileSync(join(staticDir, 'remoteEntry.js'), 'export {};');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/remoteEntry.js',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe(HTML_CACHE);
+  });
+
+  it('should serve the new content of a .js file changed on disk without restarting', async () => {
+    const before = await app.inject({ method: 'GET', url: '/acl.js' });
+    writeFileSync(
+      join(staticDir, 'acl.js'),
+      'export default { functions: {} }; // v2'
+    );
+    const after = await app.inject({ method: 'GET', url: '/acl.js' });
+
+    expect(before.body).toContain('// v1');
+    expect(after.body).toContain('// v2');
+    expect(after.headers['cache-control']).toBe(HTML_CACHE);
+  });
+
+  it('should serve a .mjs file outside /assets/ with the Cache-Control of index.html', async () => {
+    writeFileSync(
+      join(staticDir, 'acl.mjs'),
+      'export default { functions: {} };'
+    );
+
+    const response = await app.inject({ method: 'GET', url: '/acl.mjs' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe(HTML_CACHE);
+    expect(response.headers['content-type']).toMatch(/javascript/);
+  });
+
+  it('should answer 404 to a missing .mjs file instead of index.html', async () => {
+    const response = await app.inject({ method: 'GET', url: '/missing.mjs' });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('should serve an avatar named .js sandboxed, as any avatar', async () => {
+    mkdirSync(join(staticDir, 'avatars'));
+    writeFileSync(join(staticDir, 'avatars', 'avatar.js'), 'alert(1);');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/avatars/avatar.js',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-cache');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['content-security-policy']).toBe(
+      "default-src 'none'; sandbox"
+    );
+  });
+
+  it('should answer 404 to a missing .js file instead of index.html', async () => {
+    const response = await app.inject({ method: 'GET', url: '/missing.js' });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().errorKey).toBe('error.router.unknown.route');
+  });
+
+  it('should answer 404 to a missing .js file requested with a query string', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/missing.js?v=2',
+    });
+
+    expect(response.statusCode).toBe(404);
   });
 
   it('should answer index.html to a page route', async () => {

@@ -277,6 +277,13 @@ describe('Test rules: LinID ACL', () => {
 
     it.each([
       [
+        'canManageOrganizationalUnitManagers',
+        'ORGANIZATIONAL_UNITS_ADMIN',
+        OU_MANAGER,
+        OU_ID,
+        OTHER_OU_ID,
+      ],
+      [
         'canManageGroup',
         'GROUPS_ADMIN',
         GROUP_MANAGER,

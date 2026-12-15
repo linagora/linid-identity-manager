@@ -77,7 +77,15 @@ After the login, the interface loads the permissions of the user from `GET /me/p
 - The edit form of an account is shown to the accounts administrator and to the managers of one of its organizational
   units, and hidden on an account holding an administrator role, except for the SUPER_ADMIN.
 - The edit form and the accounts of an organizational unit are changed by its managers only: the OU administrator
-  creates organizational units but does not edit them, as the row-level security of the API.
+  creates organizational units but does not edit them, as the row-level security of the API. They still name and
+  remove the managers of every organizational unit.
+- The managers card of an organizational unit, a group or an application is shown only to the users who read its
+  managers: the administrator and the auditor of the domain, and the managers of the object. The other users who read
+  the object, such as the accounts administrators, do not see the card.
+- A manager who removes themselves stays on the page. When they no longer read the object, the API answers the reload
+  of the managers list with `404`: the card shows the load error toast after the success one, for example "Unable to
+  load the application managers. Please try again later.", and an empty list. The card and its buttons disappear on
+  the next page.
 - The attach dialog of an organizational unit or a group lists every account, page by page, through
   `GET /accounts/search`: the row-level security lets its managers, and the groups administrators, read only the
   accounts of their scope, but attach any account.
@@ -99,7 +107,7 @@ its ACL rules. LinId roles are not in the token: do not use the `hasRole` functi
 | `isSuperAdmin`                                                                                                                                            | —                     | The SUPER_ADMIN                                                                                  |
 | `hasGlobalRole`                                                                                                                                           | roles                 | The users holding one of the roles                                                               |
 | `canManageOrganizationalUnit`                                                                                                                             | id of the object      | The managers of the organizational unit, not the OU administrator                                |
-| `canManageGroup`, `canManageApplication`                                                                                                                  | id of the object      | The administrator of the domain and the managers of the object                                   |
+| `canManageOrganizationalUnitManagers`, `canManageGroup`, `canManageApplication`                                                                           | id of the object      | The administrator of the domain and the managers of the object                                   |
 | `canSeeOrganizationalUnit`, `canSeeGroup`, `canSeeApplication`                                                                                            | id of the object      | The administrator and the auditor of the domain, and the managers of the object                  |
 | `isApplicationManager`                                                                                                                                    | id of the application | The managers of the application, not the applications administrator                              |
 | `canSeeAccount`                                                                                                                                           | — (reads the entity)  | The owner of the account, the accounts administrator and auditor, the managers of one of its OUs |

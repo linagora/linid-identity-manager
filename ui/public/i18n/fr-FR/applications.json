@@ -431,6 +431,54 @@
         "paginationLabel": "{start}-{end} sur {total}"
       }
     },
+    "managers": {
+      "GenericEditableTableCard": {
+        "title": "Gestionnaires",
+        "deleteButton": "Retirer",
+        "loadError": "Impossible de charger les gestionnaires de l'application. Veuillez réessayer plus tard.",
+        "createSuccess": "Gestionnaire ajouté avec succès.",
+        "createError": "Impossible d'ajouter le gestionnaire. Veuillez réessayer plus tard.",
+        "deleteSuccess": "Gestionnaire retiré avec succès.",
+        "deleteError": "Impossible de retirer le gestionnaire. Veuillez réessayer plus tard.",
+        "columns": {
+          "lastname": "Nom",
+          "firstname": "Prénom",
+          "email": "Email"
+        },
+        "ButtonsCard": {
+          "add": "Ajouter un gestionnaire"
+        },
+        "CreateFormDialog": {
+          "title": "Ajouter un gestionnaire",
+          "ButtonsCard": {
+            "confirm": "Ajouter",
+            "confirmLoading": "Ajout...",
+            "cancel": "Annuler"
+          },
+          "fields": {
+            "accountId": {
+              "label": "Compte *",
+              "validation": {
+                "required": "Ce champ est requis."
+              }
+            }
+          }
+        },
+        "DeleteConfirmationDialog": {
+          "title": "Retirer le gestionnaire {lastname} {firstname}",
+          "content": "Voulez-vous vraiment retirer {lastname} {firstname} des gestionnaires de cette application ?",
+          "ButtonsCard": {
+            "confirm": "Retirer",
+            "cancel": "Annuler"
+          }
+        },
+        "GenericEntityTable": {
+          "noData": "Aucun gestionnaire pour cette application.",
+          "rowsPerPage": "Éléments par page :",
+          "paginationLabel": "{start}-{end} sur {total}"
+        }
+      }
+    },
     "GenericSortableListCard": {
       "title": "Règles",
       "noData": "Aucune règle pour cette application.",

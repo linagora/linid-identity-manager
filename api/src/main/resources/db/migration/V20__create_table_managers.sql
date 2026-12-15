@@ -61,7 +61,7 @@ COMMENT ON INDEX idx_managers_grp_id IS 'Partial index on group identifier to op
 COMMENT ON INDEX idx_managers_app_id IS 'Partial index on application identifier to optimize the joins on the managed applications and the cascade on their deletion.';
 
 COMMENT ON TRIGGER tg_managers_set_update_date ON managers IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
-COMMENT ON TRIGGER tg_managers_audit ON managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on managers to record the change, with the related organizational unit, group or application and account, in the audit table. The two resources that are not set appear as null in the payload.';
+COMMENT ON TRIGGER tg_managers_audit ON managers IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on managers to record the change, with the related organizational unit, group or application and account, in the audit table. The two resources that are not set appear as null in the payload. When the managed resource or the account is deleted, the cascaded deletion records its latest audited version.';
 
 -- ROWS 10: without it, PostgreSQL estimates 1000 rows for each of these functions, and the policies that call them make
 -- every list query look costly enough to be JIT-compiled, which takes far longer than the query itself.

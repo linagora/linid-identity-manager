@@ -47,7 +47,7 @@ export default defineBoot(async () => {
 
   userStore.setUserFromClaims(claims);
 
-  // The ACL rules read the permissions from the user attributes (see boot/acl.ts)
+  // The ACL functions of the ACL file read the permissions from the user attributes (see public/acl.js)
   const [permissions] = await Promise.all([getUserPermissions(), init()]);
   userStore.setUserAttributes({ permissions });
 });

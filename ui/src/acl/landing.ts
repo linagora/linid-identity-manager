@@ -24,11 +24,13 @@
  * LinID Identity Manager software.
  */
 
-import { useLinPulsarAcl } from '@linagora/lin-pulsar-core';
+import { useLinPulsarAcl, type LinPulsarUser } from '@linagora/lin-pulsar-core';
+import type { UserPermissions } from 'src/types/userPermissions';
 import {
   START_LOCATION,
   type RouteLocationNormalized,
   type RouteLocationRaw,
+  type Router,
 } from 'vue-router';
 
 /** Route location given as an object, read for its path. */
@@ -60,4 +62,26 @@ export function redirectInitialLanding(
 
   // Without any tab nor account page, the landing route is the homepage itself
   return landingPath === to.path ? true : landing;
+}
+
+/**
+ * Returns the route of a user allowed to use no tab: their own account, or the homepage when they have no LinID account
+ * or when no route serves the account pages, such as with a configuration listing no module.
+ *
+ * @param user The user.
+ * @param router The router, whose routes include those of the modules.
+ * @returns The fallback route.
+ */
+export function getFallbackRedirect(
+  user: LinPulsarUser,
+  router: Pick<Router, 'resolve'>
+): string {
+  const accountId = (
+    user.attributes?.permissions as UserPermissions | undefined
+  )?.accountId;
+  if (!accountId) {
+    return '/';
+  }
+  const accountPath = `/accounts/${accountId}`;
+  return router.resolve(accountPath).matched.length > 0 ? accountPath : '/';
 }

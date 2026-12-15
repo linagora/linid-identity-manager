@@ -23,10 +23,10 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "lint": "eslint -c ./eslint.config.js \"./src*/**/*.{ts,js,cjs,mjs,vue}\" \"./server/src/**/*.ts\" \"./server/tests/**/*.ts\"",
+    "lint": "eslint -c ./eslint.config.js \"./src*/**/*.{ts,js,cjs,mjs,vue}\" \"./public/acl.js\" \"./server/src/**/*.ts\" \"./server/tests/**/*.ts\"",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{js,ts,vue,scss,html,md,json}\" --ignore-path .gitignore",
-    "format:check": "prettier --check \"src/**/*.{js,ts,vue,json,css,scss,md}\"",
+    "format:check": "prettier --check \"src/**/*.{js,ts,vue,json,css,scss,md}\" \"public/acl.js\"",
     "type-check": "vue-tsc --noEmit",
     "validate": "pnpm type-check && pnpm lint && pnpm format:check",
     "test": "vitest run",

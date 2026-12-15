@@ -24,26 +24,22 @@
  * LinID Identity Manager software.
  */
 
-import {
-  registerAclFallbackRedirect,
-  registerAclFunctions,
-} from '@linagora/lin-pulsar-core';
-import { redirectInitialLanding } from 'src/acl/landing';
+import { registerAclFallbackRedirect } from '@linagora/lin-pulsar-core';
+import { getFallbackRedirect, redirectInitialLanding } from 'src/acl/landing';
 import { refreshPermissionsOnNavigation } from 'src/acl/permissions';
-import { getFallbackRedirect, linidAclFunctions } from 'src/acl/rules';
 import { defineBoot } from '#q-app';
 
 /**
- * Registers the ACL functions of LinID, read by the `acl` of the module configurations, and the landing route of the
- * users allowed to use no tab. It runs before `module-lifecycle`, whose modules evaluate the ACL, and installs two
- * route guards before the ACL guard of lin-pulsar-core: one reloading the permissions of the user before they open
- * another page, one sending the user to their landing route when the application opens on the homepage.
+ * Registers the landing route of the users allowed to use no tab. The ACL functions, read by the `acl` of the module
+ * configurations, come from the ACL file (`public/acl.js`), loaded by `module-lifecycle`. This boot runs before
+ * `module-lifecycle` and installs two route guards before the ACL guard of lin-pulsar-core: one reloading the
+ * permissions of the user before they open another page, one sending the user to their landing route when the
+ * application opens on the homepage.
  *
  * @param boot - The framework-provided boot context; the router receives the landing guard and resolves the fallback
  *   route.
  */
 export default defineBoot(({ router }) => {
-  registerAclFunctions(linidAclFunctions);
   registerAclFallbackRedirect((user) => getFallbackRedirect(user, router));
   router.beforeEach(refreshPermissionsOnNavigation);
   router.beforeEach(redirectInitialLanding);

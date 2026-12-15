@@ -144,6 +144,7 @@ import type {
   AccountStatusForm,
 } from 'src/types/accounts';
 import { DATE_FORMAT_KEY } from 'src/types/common';
+import type { LifecycleDTO } from 'src/types/lifecycles';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });
@@ -473,13 +474,13 @@ function modifySuspension() {
  * Runs a status-update API call, then notifies the hosting details page through a UI event so it reloads the entity.
  * Displays a notification in case of an error during the update process.
  *
- * @param statusUpdate - The status-mutation service call to execute, resolving to the updated account DTO.
+ * @param statusUpdate - The status-mutation service call to execute, resolving to the updated account lifecycle.
  * @param successMsgKey - Optional i18n key for the success message to display upon successful update.
  * @param dateToDisplayInSuccessMsg - Optional date to display in the success message.
  * @returns A promise that resolves once the account status has been updated and the reload event has been emitted.
  */
 async function updateAccountStatus(
-  statusUpdate: () => Promise<AccountDTO>,
+  statusUpdate: () => Promise<LifecycleDTO>,
   successMsgKey = 'updateStatusSuccess',
   dateToDisplayInSuccessMsg?: string | null
 ): Promise<void> {

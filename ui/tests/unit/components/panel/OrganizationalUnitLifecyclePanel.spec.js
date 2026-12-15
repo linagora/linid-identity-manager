@@ -406,17 +406,19 @@ describe('Test component: OrganizationalUnitLifecyclePanel', () => {
   });
 
   describe('Test function: submitStatus', () => {
-    it('should emit the organizational-unit-status-updated uiEvent with the updated DTO on success', async () => {
-      const statusUpdate = vi
-        .fn()
-        .mockResolvedValue(suspendedOrganizationalUnitDto);
+    it('should emit the organizational-unit-status-updated uiEvent with the updated lifecycle on success', async () => {
+      const updatedLifecycle = {
+        id: 'lifecycle-id',
+        organizationalUnitId: suspendedOrganizationalUnitDto.id,
+      };
+      const statusUpdate = vi.fn().mockResolvedValue(updatedLifecycle);
       wrapper = mountPanel();
 
       await wrapper.vm.submitStatus(statusUpdate, 'success.suspended');
 
       expect(mockUiEventSubjectNext).toHaveBeenCalledWith({
         key: 'organizational-unit-status-updated',
-        data: suspendedOrganizationalUnitDto,
+        data: updatedLifecycle,
       });
     });
 

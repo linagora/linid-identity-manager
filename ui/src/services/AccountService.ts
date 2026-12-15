@@ -27,11 +27,11 @@
 import { api } from 'boot/axios';
 import type {
   AccountDeactivationRecord,
-  AccountDTO,
   AccountReactivationRecord,
   AccountSuspensionRecord,
   AccountValidityRecord,
 } from 'src/types/accounts';
+import type { LifecycleDTO } from 'src/types/lifecycles';
 
 /**
  * Suspends an account, immediately or as a scheduled suspension depending on the suspension period start carried by the
@@ -39,14 +39,14 @@ import type {
  *
  * @param id - The unique identifier of the account to suspend.
  * @param payload - The suspension period and reason fields.
- * @returns A promise resolving to the raw DTO of the updated account.
+ * @returns A promise resolving to the updated lifecycle of the account.
  */
 export function suspendAccount(
   id: string,
   payload: AccountSuspensionRecord
-): Promise<AccountDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<AccountDTO>(`/accounts/${id}/status/suspend`, payload)
+    .put<LifecycleDTO>('/lifecycles/suspend', { accountId: id, ...payload })
     .then((response) => response.data);
 }
 
@@ -56,14 +56,14 @@ export function suspendAccount(
  *
  * @param id - The unique identifier of the account to deactivate.
  * @param payload - The deactivation timestamp and reason fields.
- * @returns A promise resolving to the raw DTO of the updated account.
+ * @returns A promise resolving to the updated lifecycle of the account.
  */
 export function deactivateAccount(
   id: string,
   payload: AccountDeactivationRecord
-): Promise<AccountDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<AccountDTO>(`/accounts/${id}/status/deactivate`, payload)
+    .put<LifecycleDTO>('/lifecycles/deactivate', { accountId: id, ...payload })
     .then((response) => response.data);
 }
 
@@ -72,14 +72,14 @@ export function deactivateAccount(
  *
  * @param id - The unique identifier of the account to reactivate.
  * @param payload - The mandatory justification comment.
- * @returns A promise resolving to the raw DTO of the updated account.
+ * @returns A promise resolving to the updated lifecycle of the account.
  */
 export function reactivateAccount(
   id: string,
   payload: AccountReactivationRecord
-): Promise<AccountDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<AccountDTO>(`/accounts/${id}/status/reactivate`, payload)
+    .put<LifecycleDTO>('/lifecycles/reactivate', { accountId: id, ...payload })
     .then((response) => response.data);
 }
 
@@ -89,13 +89,16 @@ export function reactivateAccount(
  *
  * @param id - The unique identifier of the account.
  * @param payload - The validity period start.
- * @returns A promise resolving to the raw DTO of the updated account.
+ * @returns A promise resolving to the updated lifecycle of the account.
  */
 export function setAccountValidity(
   id: string,
   payload: AccountValidityRecord
-): Promise<AccountDTO> {
+): Promise<LifecycleDTO> {
   return api
-    .put<AccountDTO>(`/accounts/${id}/status/schedule-activation`, payload)
+    .put<LifecycleDTO>('/lifecycles/schedule-activation', {
+      accountId: id,
+      ...payload,
+    })
     .then((response) => response.data);
 }

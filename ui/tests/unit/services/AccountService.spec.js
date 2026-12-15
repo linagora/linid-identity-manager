@@ -42,26 +42,7 @@ vi.mock('boot/axios', () => ({
 
 const USER_1_UUID = '11111111-1111-4111-8111-111111111111';
 
-const buildAccountDTO = (overrides = {}) => ({
-  id: '00000000-0000-4000-8000-000000000000',
-  externalId: 'external-id',
-  firstname: 'Test',
-  lastname: 'Account',
-  email: 'test.account@example.com',
-  createdBy: USER_1_UUID,
-  updatedBy: USER_1_UUID,
-  insertDate: '2026-04-15T12:00:00.000000Z',
-  updateDate: '2026-04-15T12:00:00.000000Z',
-  status: 'ACTIVE',
-  validityPeriod: { start: '2026-01-01T00:00:00Z', end: null },
-  suspensionPeriod: { start: null, end: null },
-  activationAt: '2026-01-01T00:00:00Z',
-  statusReason: null,
-  statusSubreason: null,
-  statusComment: null,
-  daysBeforeDeactivation: null,
-  ...overrides,
-});
+const LIFECYCLE_UUID = '22222222-2222-4222-8222-222222222222';
 
 describe('Test service: accountService', () => {
   beforeEach(() => {
@@ -76,16 +57,16 @@ describe('Test service: accountService', () => {
       comment: null,
     };
 
-    it('should call the suspension endpoint with payload and return the updated DTO', async () => {
-      const dto = buildAccountDTO({ id: USER_1_UUID, status: 'SUSPENDED' });
+    it('should call the suspension endpoint with payload and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, accountId: USER_1_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await suspendAccount(USER_1_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/accounts/${USER_1_UUID}/status/suspend`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/suspend', {
+        accountId: USER_1_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 
@@ -106,16 +87,16 @@ describe('Test service: accountService', () => {
       comment: null,
     };
 
-    it('should call the deactivation endpoint with payload and return the updated DTO', async () => {
-      const dto = buildAccountDTO({ id: USER_1_UUID, status: 'INACTIVE' });
+    it('should call the deactivation endpoint with payload and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, accountId: USER_1_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await deactivateAccount(USER_1_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/accounts/${USER_1_UUID}/status/deactivate`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/deactivate', {
+        accountId: USER_1_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 
@@ -131,16 +112,16 @@ describe('Test service: accountService', () => {
   describe('Test function: reactivateAccount', () => {
     const payload = { comment: 'Investigation closed' };
 
-    it('should call the reactivation endpoint with payload and return the updated DTO', async () => {
-      const dto = buildAccountDTO({ id: USER_1_UUID, status: 'ACTIVE' });
+    it('should call the reactivation endpoint with payload and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, accountId: USER_1_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await reactivateAccount(USER_1_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/accounts/${USER_1_UUID}/status/reactivate`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/reactivate', {
+        accountId: USER_1_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 
@@ -156,16 +137,16 @@ describe('Test service: accountService', () => {
   describe('Test function: setAccountValidity', () => {
     const payload = { validityStart: '2026-08-01T00:00:00Z' };
 
-    it('should call the validity endpoint with payload and return the updated DTO', async () => {
-      const dto = buildAccountDTO({ id: USER_1_UUID, status: 'INACTIVE' });
+    it('should call the validity endpoint with payload and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, accountId: USER_1_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await setAccountValidity(USER_1_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/accounts/${USER_1_UUID}/status/schedule-activation`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/schedule-activation', {
+        accountId: USER_1_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 

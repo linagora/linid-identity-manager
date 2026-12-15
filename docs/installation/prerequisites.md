@@ -25,12 +25,12 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 
 The LinId database needs the following PostgreSQL roles:
 
-| Role                  | Login | Used by                              | Purpose                                                                                           |
-| --------------------- | ----- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `DATABASE_ADMIN_USER` | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
-| `DATABASE_USER`       | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
-| `audit_trigger_role`  | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
-| `linid_runtime_role`  | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions that read what Row-Level Security hides   |
+| Role                       | Login | Used by                              | Purpose                                                                                           |
+| -------------------------- | ----- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `DATABASE_ADMIN_USER`      | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
+| `DATABASE_USER`            | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
+| `linid_audit_trigger_role` | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
+| `linid_runtime_role`       | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions that read what Row-Level Security hides   |
 
 `DATABASE_USER` must not be a superuser, own the tables or have the `BYPASSRLS` attribute, since PostgreSQL then
 ignores the Row-Level Security policies (see [Row-Level Security](../../api/README.md#row-level-security)). It must
@@ -50,7 +50,7 @@ of `sync-api` may connect to the database, besides `DATABASE_ADMIN_USER`: revoke
 `account_exists()`, `account_identity()` and `can_search_accounts()` from `PUBLIC`, and grant it on the first three to
 `linid_runtime_role` only.
 
-`audit_trigger_role` can be created in one of two ways:
+`linid_audit_trigger_role` can be created in one of two ways:
 
 * **By the Flyway migrations** (default): the first migration creates it when it does not exist. `DATABASE_ADMIN_USER`
   must then be a superuser, or have `CREATEROLE` with `createrole_self_grant` set to `set, inherit`, so it can give the
@@ -64,12 +64,12 @@ of `sync-api` may connect to the database, besides `DATABASE_ADMIN_USER`: revoke
   `DATABASE_ADMIN_USER` must then be a member of this role:
 
   ```sql
-  CREATE ROLE audit_trigger_role NOLOGIN;
-  GRANT audit_trigger_role TO <DATABASE_ADMIN_USER>;
+  CREATE ROLE linid_audit_trigger_role NOLOGIN;
+  GRANT linid_audit_trigger_role TO <DATABASE_ADMIN_USER>;
   ```
 
-In both cases, the migrations grant `CREATE` on the `public` schema to `audit_trigger_role`, required to make it the
-owner of the audit functions: `DATABASE_ADMIN_USER` must own the database (and so its `public` schema), or be a
+In both cases, the migrations grant `CREATE` on the `public` schema to `linid_audit_trigger_role`, required to make it
+the owner of the audit functions: `DATABASE_ADMIN_USER` must own the database (and so its `public` schema), or be a
 superuser. `sync-api` needs no such role.
 
 `sync-api` has its own `sync_api` database, with two accounts:

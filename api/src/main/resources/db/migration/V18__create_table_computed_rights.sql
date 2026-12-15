@@ -27,7 +27,7 @@ CREATE TRIGGER tg_computed_rights_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON computed_rights TO audit_trigger_role;
+GRANT SELECT ON computed_rights TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_computed_rights_audit
     AFTER INSERT OR UPDATE OR DELETE

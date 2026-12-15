@@ -27,7 +27,7 @@ CREATE TRIGGER tg_applications_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON applications TO audit_trigger_role;
+GRANT SELECT ON applications TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_applications_audit
     AFTER INSERT OR UPDATE OR DELETE

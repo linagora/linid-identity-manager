@@ -22,7 +22,7 @@ CREATE TRIGGER tg_organizational_unit_accounts_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON organizational_unit_accounts TO audit_trigger_role;
+GRANT SELECT ON organizational_unit_accounts TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_organizational_unit_accounts_audit
     AFTER INSERT OR UPDATE OR DELETE

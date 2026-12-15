@@ -58,8 +58,11 @@ SELECT a.act_id,
        a.insert_date,
        a.update_date
 FROM accounts a
-    LEFT JOIN account_status s
+    -- s.act_id IS NOT NULL repeats what the equality implies: it lets PostgreSQL leave out the lifecycles of the
+    -- organizational units before the policy lifecycles_select reads them.
+    LEFT JOIN lifecycles s
            ON s.act_id = a.act_id
+          AND s.act_id IS NOT NULL
 
     LEFT JOIN accounts creator
            ON creator.act_id = a.created_by

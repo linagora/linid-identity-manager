@@ -24,32 +24,28 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/suspension} endpoint.
+ * Target of a lifecycle request: the account or the organizational unit whose lifecycle changes.
  *
- * @param suspensionPeriod time range during which the account is suspended
- * @param reason           high-level reason code explaining the suspension
- * @param subreason        detailed classification of the suspension reason
- * @param comment          free-text comment about the suspension
+ * <p>Exactly one of {@link #accountId()} and {@link #organizationalUnitId()} must be given.</p>
  */
-@Schema(description = "Request payload for suspending an account")
-public record AccountSuspensionRecord(
-    @NotNull @Schema(description = "Time range during which the account is suspended")
-    PeriodRecord suspensionPeriod,
+public interface LifecycleTarget {
 
-    @NotBlank @Schema(description = "High-level reason code", example = "DISCIPLINARY")
-    String reason,
+    /**
+     * Returns the identifier of the targeted account.
+     *
+     * @return the account UUID, or {@code null} when the request targets an organizational unit
+     */
+    UUID accountId();
 
-    @NotBlank @Schema(description = "Detailed classification of the suspension reason", example = "POLICY_VIOLATION")
-    String subreason,
-
-    @Schema(description = "Free-text comment", example = "Suspended pending investigation")
-    String comment) {
+    /**
+     * Returns the identifier of the targeted organizational unit.
+     *
+     * @return the organizational unit UUID, or {@code null} when the request targets an account
+     */
+    UUID organizationalUnitId();
 }

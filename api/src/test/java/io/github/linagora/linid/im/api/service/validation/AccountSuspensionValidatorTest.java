@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleSuspensionRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -61,15 +61,16 @@ class AccountSuspensionValidatorTest {
         return Range.closedOpen(start.toZonedDateTime(), end.toZonedDateTime());
     }
 
-    private static AccountSuspensionRecord record(final OffsetDateTime start, final OffsetDateTime end) {
-        return new AccountSuspensionRecord(new PeriodRecord(start, end), "REASON", "SUBREASON", "comment");
+    private static LifecycleSuspensionRecord record(final OffsetDateTime start, final OffsetDateTime end) {
+        return new LifecycleSuspensionRecord(ACCOUNT_ID, null, new PeriodRecord(start, end), "REASON", "SUBREASON",
+            "comment");
     }
 
     @Test
     @DisplayName("validate should accept a coherent suspension period in the future")
     void testValidate_shouldAcceptValidRequest() {
-        AccountStatus status = new AccountStatus();
-        AccountSuspensionRecord record = record(now.plusDays(1), now.plusDays(10));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.plusDays(1), now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -77,8 +78,8 @@ class AccountSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension start is after end")
     void testValidate_shouldThrowWhenPeriodIncoherent() {
-        AccountStatus status = new AccountStatus();
-        AccountSuspensionRecord record = record(now.plusDays(10), now.plusDays(1));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.plusDays(10), now.plusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));
@@ -90,8 +91,8 @@ class AccountSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension start is in the past and not idempotent")
     void testValidate_shouldThrowWhenStartInPast() {
-        AccountStatus status = new AccountStatus();
-        AccountSuspensionRecord record = record(now.minusDays(1), now.plusDays(10));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.minusDays(1), now.plusDays(10));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));
@@ -104,9 +105,9 @@ class AccountSuspensionValidatorTest {
     @DisplayName("validate should accept a past start when it equals the persisted start (idempotent)")
     void testValidate_shouldAcceptIdempotentPastStart() {
         OffsetDateTime start = now.minusDays(1);
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(start, now.plusDays(10)));
-        AccountSuspensionRecord record = record(start, now.plusDays(10));
+        LifecycleSuspensionRecord record = record(start, now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -114,8 +115,8 @@ class AccountSuspensionValidatorTest {
     @Test
     @DisplayName("validate should accept a null suspension start (no start-in-past check)")
     void testValidate_shouldSkipStartCheckWhenNullSuspensionStart() {
-        AccountStatus status = new AccountStatus();
-        AccountSuspensionRecord record = record(null, now.plusDays(10));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(null, now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -123,8 +124,8 @@ class AccountSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension end is in the past")
     void testValidate_shouldThrowWhenEndInPast() {
-        AccountStatus status = new AccountStatus();
-        AccountSuspensionRecord record = record(null, now.minusDays(1));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(null, now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));

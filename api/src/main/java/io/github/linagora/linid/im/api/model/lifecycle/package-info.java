@@ -24,31 +24,10 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
-
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import java.time.OffsetDateTime;
-
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/reactivate} endpoint.
+ * Model classes for the lifecycle of the accounts and of the organizational units.
  *
- * <p>Reactivation either lifts a current suspension or re-validates a deactivated account
- * (validity period end in the past). It always requires a justification comment. When
- * {@code validityEnd} is provided, the account validity period end is pushed to that date,
- * re-validating a deactivated account.</p>
- *
- * @param comment     mandatory free-text justification for the reactivation
- * @param validityEnd optional new validity period end used to re-validate a deactivated account;
- *                    {@code null} when only a suspension is being lifted
+ * <p>This package contains the requests, DTOs and mappers of the {@code /lifecycles} endpoints, shared by
+ * the accounts and the organizational units.</p>
  */
-@Schema(description = "Request payload for reactivating an account")
-public record AccountReactivationRecord(
-    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
-        example = "Investigation closed, account cleared")
-    String comment,
-
-    @Schema(description = "Optional new validity period end to re-validate a deactivated account",
-        example = "2099-12-31T00:00:00Z")
-    OffsetDateTime validityEnd) {
-}
+package io.github.linagora.linid.im.api.model.lifecycle;

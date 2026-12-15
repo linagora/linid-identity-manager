@@ -26,16 +26,11 @@
 
 package io.github.linagora.linid.im.api.service;
 
-import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRelationMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitStatusMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
@@ -43,7 +38,6 @@ import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccou
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDistinctView;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.repository.ManagerRepository;
@@ -51,11 +45,8 @@ import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnit
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRelationRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRepository;
-import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitStatusRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.RoleRepository;
-import io.github.linagora.linid.im.api.service.validation.OrganizationalUnitReactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.OrganizationalUnitSuspensionValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
@@ -72,7 +63,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,32 +133,6 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
      * Mapper used to convert organizational unit relation entities and DTOs.
      */
     private final OrganizationalUnitRelationMapper relationMapper;
-
-    /**
-     * Repository used to manage {@link OrganizationalUnitStatus} persistence operations.
-     */
-    private final OrganizationalUnitStatusRepository organizationalUnitStatusRepository;
-
-    /**
-     * Mapper applying organizational unit status mutations onto the persisted entity.
-     */
-    private final OrganizationalUnitStatusMapper organizationalUnitStatusMapper;
-
-    /**
-     * Shared mapper converting between API period records and persistence ranges, used to compute
-     * the reconstructed periods carried by the status-mutation business logic.
-     */
-    private final CommonMapper commonMapper;
-
-    /**
-     * Validator enforcing the business rules of the organizational unit suspension flow.
-     */
-    private final OrganizationalUnitSuspensionValidator organizationalUnitSuspensionValidator;
-
-    /**
-     * Validator enforcing the business rules of the organizational unit reactivation flow.
-     */
-    private final OrganizationalUnitReactivationValidator organizationalUnitReactivationValidator;
 
     /**
      * Executor used to build and execute dynamic Spring Data JPA queries.
@@ -515,84 +479,5 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
                 Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
             )
         );
-    }
-
-    @Override
-    public OrganizationalUnitDistinctView suspend(final UserPrincipal userPrincipal,
-                                                  final UUID id,
-                                                  final OrganizationalUnitSuspensionRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureOrganizationalUnitExists(id);
-        OrganizationalUnitStatus status = loadStatus(id);
-
-        organizationalUnitSuspensionValidator.validate(status, record, id);
-
-        organizationalUnitStatusMapper.applySuspension(status, record, userPrincipal.getId());
-        organizationalUnitStatusRepository.saveAndFlush(status);
-
-        return findViewById(userPrincipal, id);
-    }
-
-    @Override
-    public OrganizationalUnitDistinctView reactivate(final UserPrincipal userPrincipal,
-                                                     final UUID id,
-                                                     final OrganizationalUnitReactivationRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureOrganizationalUnitExists(id);
-        OrganizationalUnitStatus status = loadStatus(id);
-
-        organizationalUnitReactivationValidator.validate(status, record, id);
-
-        // A scheduled (not-yet-started) suspension is cancelled outright, since ending it at now would
-        // produce an invalid range; an already-started one is simply ended now. Its reason fields are cleared.
-        OffsetDateTime now = OffsetDateTime.now();
-        OffsetDateTime suspensionStart = commonMapper.startOf(status.getSuspensionPeriod());
-        if (suspensionStart != null && suspensionStart.isAfter(now)) {
-            status.setSuspensionPeriod(null);
-        } else {
-            status.setSuspensionPeriod(commonMapper.toRange(new PeriodRecord(suspensionStart, now)));
-        }
-
-        status.setSuspensionReason(null);
-        status.setSuspensionSubreason(null);
-        status.setSuspensionComment(null);
-        organizationalUnitStatusMapper.applyReactivation(status, record, userPrincipal.getId());
-        organizationalUnitStatusRepository.saveAndFlush(status);
-
-        return findViewById(userPrincipal, id);
-    }
-
-    /**
-     * Ensures the organizational unit with the given identifier exists.
-     *
-     * @param id the organizational unit UUID
-     * @throws ApiException with key {@code error.organizational.unit.not_found} (HTTP 404) when absent
-     */
-    private void ensureOrganizationalUnitExists(final UUID id) {
-        if (!organizationalUnitRepository.existsById(id)) {
-            throw new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.organizational.unit.not_found", Map.of("id", id.toString()))
-            );
-        }
-    }
-
-    /**
-     * Loads the persisted {@link OrganizationalUnitStatus} of an organizational unit, or throws a 404
-     * when absent.
-     *
-     * @param id the organizational unit UUID
-     * @return the persisted status
-     * @throws ApiException with key {@code error.organizational.unit.status.not_found} (HTTP 404)
-     */
-    private OrganizationalUnitStatus loadStatus(final UUID id) {
-        return organizationalUnitStatusRepository.findByOrganizationalUnitId(id)
-            .orElseThrow(() -> new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.organizational.unit.status.not_found",
-                    Map.of("id", id.toString()))
-            ));
     }
 }

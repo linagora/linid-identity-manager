@@ -24,36 +24,49 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/deactivation} endpoint.
+ * Request payload for the {@code PUT /lifecycles/deactivate} endpoint, which deactivates an account.
  *
- * <p>The {@code deactivationAt} timestamp becomes the upper bound of the account validity period;
- * the existing lower bound (activation timestamp) is preserved.</p>
+ * <p>Only an account can be deactivated: the request is refused for an organizational unit. The
+ * fields of the deactivation are optional in the payload, shared with the organizational units, and
+ * the API checks that {@code deactivationAt}, {@code reason} and {@code subreason} are given for an
+ * account. The {@code deactivationAt} timestamp becomes the upper bound of the account validity
+ * period; the existing lower bound is preserved.</p>
  *
- * @param deactivationAt timestamp at which the account is deactivated (validity period end)
- * @param reason         high-level reason code explaining the deactivation
- * @param subreason      detailed classification of the deactivation reason
- * @param comment        free-text comment about the deactivation
+ * @param accountId            identifier of the account to deactivate, without {@code organizationalUnitId}
+ * @param organizationalUnitId identifier of an organizational unit, always refused
+ * @param deactivationAt       required for an account: timestamp at which the account is deactivated
+ *                             (validity period end)
+ * @param reason               required for an account: high-level reason code explaining the deactivation
+ * @param subreason            required for an account: detailed classification of the deactivation reason
+ * @param comment              free-text comment about the deactivation
  */
 @Schema(description = "Request payload for deactivating an account")
-public record AccountDeactivationRecord(
-    @NotNull @Schema(description = "Deactivation timestamp (validity period end)",
+public record LifecycleDeactivationRecord(
+    @Schema(description = "Identifier of the account to deactivate", example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID accountId,
+
+    @Schema(description = "Identifier of an organizational unit, always refused: an organizational unit cannot be "
+        + "deactivated")
+    UUID organizationalUnitId,
+
+    @Schema(description = "Required for an account: deactivation timestamp (validity period end)",
         example = "2026-01-01T00:00:00Z")
     OffsetDateTime deactivationAt,
 
-    @NotBlank @Schema(description = "High-level reason code", example = "OFFBOARDING")
+    @Schema(description = "Required for an account: high-level reason code", example = "OFFBOARDING")
     String reason,
 
-    @NotBlank @Schema(description = "Detailed classification of the deactivation reason", example = "CONTRACT_END")
+    @Schema(description = "Required for an account: detailed classification of the deactivation reason",
+        example = "CONTRACT_END")
     String subreason,
 
     @Schema(description = "Free-text comment", example = "Deactivated after contract termination")
-    String comment) {
+    String comment) implements LifecycleTarget {
 }

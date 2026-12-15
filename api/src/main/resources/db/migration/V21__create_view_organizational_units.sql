@@ -39,8 +39,11 @@ SELECT child.oun_id,
        child.update_date,
        roles.role_names
 FROM organizational_units child
-         LEFT JOIN organizational_unit_status s
+         -- s.oun_id IS NOT NULL repeats what the equality implies: it lets PostgreSQL leave out the lifecycles of
+         -- the accounts before the policy lifecycles_select reads them.
+         LEFT JOIN lifecycles s
                    ON s.oun_id = child.oun_id
+                  AND s.oun_id IS NOT NULL
          LEFT JOIN organizational_unit_relations relations
                    ON relations.child_id = child.oun_id
          LEFT JOIN accounts creator

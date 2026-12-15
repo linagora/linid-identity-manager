@@ -29,7 +29,7 @@ package io.github.linagora.linid.im.api.persistence.model;
 /**
  * Computed account lifecycle status exposed by the {@code accounts_view} database view.
  *
- * <p>The value is derived from the {@code account_status} row: the account must be activated
+ * <p>The value is derived from the {@code lifecycles} row: the account must be activated
  * ({@code activation_at IS NOT NULL}) and inside its validity period. A suspension period
  * covering the current instant demotes the account to {@link #SUSPENDED}. Otherwise the
  * account is {@link #INACTIVE}.</p>

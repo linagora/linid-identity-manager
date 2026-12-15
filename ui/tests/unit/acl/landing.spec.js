@@ -24,7 +24,7 @@
  * LinID Identity Manager software.
  */
 
-import { redirectInitialLanding } from 'src/acl/landing';
+import { getFallbackRedirect, redirectInitialLanding } from 'src/acl/landing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { START_LOCATION } from 'vue-router';
 
@@ -75,5 +75,60 @@ describe('Test function: redirectInitialLanding', () => {
     expect(redirectInitialLanding(HOMEPAGE, START_LOCATION)).toEqual({
       path: '/groups',
     });
+  });
+});
+
+describe('Test function: getFallbackRedirect', () => {
+  const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
+
+  /**
+   * Builds a LinPulsar user whose permissions name the given account.
+   *
+   * @param {string} accountId The LinID account of the user.
+   * @returns {object} The user.
+   */
+  const userOfAccount = (accountId) => ({
+    attributes: {
+      permissions: {
+        accountId,
+        superAdmin: false,
+        globalRoles: [],
+        organizationalUnitIds: [],
+        groupIds: [],
+        applicationIds: [],
+      },
+    },
+  });
+
+  /**
+   * Builds a router resolving the given paths only.
+   *
+   * @param {...string} paths The paths matched by a route.
+   * @returns {object} The router.
+   */
+  const routerMatching = (...paths) => ({
+    resolve: (path) => ({ matched: paths.includes(path) ? [{ path }] : [] }),
+  });
+
+  it('should redirect to the account of the user', () => {
+    expect(
+      getFallbackRedirect(
+        userOfAccount(ACCOUNT_ID),
+        routerMatching('/', `/accounts/${ACCOUNT_ID}`)
+      )
+    ).toBe(`/accounts/${ACCOUNT_ID}`);
+  });
+
+  it('should redirect to the homepage when the user has no account', () => {
+    const router = routerMatching('/', '/accounts/');
+
+    expect(getFallbackRedirect(userOfAccount(''), router)).toBe('/');
+    expect(getFallbackRedirect({ attributes: {} }, router)).toBe('/');
+  });
+
+  it('should redirect to the homepage when no route serves the account', () => {
+    expect(
+      getFallbackRedirect(userOfAccount(ACCOUNT_ID), routerMatching('/'))
+    ).toBe('/');
   });
 });

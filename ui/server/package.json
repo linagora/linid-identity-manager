@@ -9,12 +9,13 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "stop:dev": "pkill -f '[w]atch src/main.ts'",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "format": "prettier --write \"src/**/*.{ts,js}\" \"*.{js,ts,json}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,js}\" \"*.{js,ts,json}\"",
-    "type-check": "tsc --noEmit -p tsconfig.json",
-    "validate": "pnpm type-check && pnpm format:check"
+    "format": "prettier --write \"src/**/*.{ts,js}\" \"tests/**/*.ts\" \"*.{js,ts,json}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,js}\" \"tests/**/*.ts\" \"*.{js,ts,json}\"",
+    "type-check": "tsc -p tsconfig.json",
+    "validate": "pnpm type-check && pnpm format:check",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",
@@ -30,6 +31,7 @@
     "prettier": "3.10.1",
     "prettier-plugin-jsdoc": "1.8.1",
     "tsx": "4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

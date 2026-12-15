@@ -24,8 +24,17 @@
  * LinID Identity Manager software.
  */
 
-import { getFallbackRedirect, linidAclFunctions } from 'src/acl/rules';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import aclFile from '../../../public/acl.js';
+
+const ACL_FILE_PATH = join(__dirname, '../../../public/acl.js');
+
+const linidAclFunctions = aclFile.functions;
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACCOUNT_ID = '11111111-1111-4111-8111-222222222222';
@@ -79,6 +88,33 @@ const APPLICATION_MANAGER = userWith({ applicationIds: [APPLICATION_ID] });
 const evaluate = (name, user, entity = {}, ...args) =>
   linidAclFunctions[name]({ user, entity }, ...args);
 
+/** Names of the ACL functions of the file: the ones called by the module configurations and by the deployments. */
+const ACL_FUNCTION_NAMES = [
+  'canAccessAccountTab',
+  'canAccessOrganizationalUnitTab',
+  'canAccessGroupTab',
+  'canAccessRoleTab',
+  'canAccessApplicationTab',
+  'canAccessAdministrationTab',
+  'canCreateAccount',
+  'canCreateOrganizationalUnit',
+  'canCreateGroup',
+  'canCreateRole',
+  'canCreateApplication',
+  'isSuperAdmin',
+  'hasGlobalRole',
+  'canManageOrganizationalUnit',
+  'canManageOrganizationalUnitManagers',
+  'canManageGroup',
+  'canManageApplication',
+  'canSeeOrganizationalUnit',
+  'canSeeGroup',
+  'canSeeApplication',
+  'canSeeAccount',
+  'canEditAccount',
+  'isApplicationManager',
+];
+
 const TABS = [
   'canAccessAccountTab',
   'canAccessOrganizationalUnitTab',
@@ -88,7 +124,47 @@ const TABS = [
   'canAccessAdministrationTab',
 ];
 
-describe('Test rules: LinID ACL', () => {
+describe('Test file: acl.js', () => {
+  describe('Test file', () => {
+    it('should define functions only, without setup', () => {
+      expect(aclFile.setup).toBeUndefined();
+      expect(Object.keys(aclFile.functions).sort()).toEqual(
+        [...ACL_FUNCTION_NAMES].sort()
+      );
+      expect(
+        Object.values(aclFile.functions).every(
+          (aclFunction) => typeof aclFunction === 'function'
+        )
+      ).toBe(true);
+    });
+
+    it('should load as a native module importing nothing, as in the browser', () => {
+      // Copied out of the project, where no node_modules resolves a package that the browser could not resolve either
+      const dir = mkdtempSync(join(tmpdir(), 'linid-acl-file-'));
+      try {
+        const copy = join(dir, 'acl.mjs');
+        copyFileSync(ACL_FILE_PATH, copy);
+
+        const output = execFileSync(
+          process.execPath,
+          [
+            '--input-type=module',
+            '-e',
+            `const { default: aclFile } = await import(${JSON.stringify(pathToFileURL(copy).href)});
+            console.log(Object.keys(aclFile.functions).length);`,
+          ],
+          { encoding: 'utf8', stdio: 'pipe' }
+        );
+
+        expect(Number(output.trim())).toBe(
+          Object.keys(aclFile.functions).length
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
   describe('Test tabs', () => {
     it.each([
       ['SUPER_ADMIN', SUPER_ADMIN, TABS],
@@ -516,39 +592,5 @@ describe('Test rules: LinID ACL', () => {
         ).toBe(false);
       }
     );
-  });
-
-  describe('Test function: getFallbackRedirect', () => {
-    /**
-     * Builds a router resolving the given paths only.
-     *
-     * @param {...string} paths The paths matched by a route.
-     * @returns {object} The router.
-     */
-    const routerMatching = (...paths) => ({
-      resolve: (path) => ({ matched: paths.includes(path) ? [{ path }] : [] }),
-    });
-
-    it('should redirect to the account of the user', () => {
-      expect(
-        getFallbackRedirect(
-          NO_ROLE,
-          routerMatching('/', `/accounts/${ACCOUNT_ID}`)
-        )
-      ).toBe(`/accounts/${ACCOUNT_ID}`);
-    });
-
-    it('should redirect to the homepage when the user has no account', () => {
-      const router = routerMatching('/', '/accounts/');
-
-      expect(getFallbackRedirect(userWith({ accountId: '' }), router)).toBe(
-        '/'
-      );
-      expect(getFallbackRedirect({ attributes: {} }, router)).toBe('/');
-    });
-
-    it('should redirect to the homepage when no route serves the account', () => {
-      expect(getFallbackRedirect(NO_ROLE, routerMatching('/'))).toBe('/');
-    });
   });
 });

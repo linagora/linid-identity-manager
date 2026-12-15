@@ -94,9 +94,12 @@ export interface ServerConfig {
   configJsonPath: string;
   /** Cache headers of the static files. */
   cache: {
-    /** `Cache-Control` of `index.html` and `config.json`. */
+    /**
+     * `Cache-Control` of `index.html`, `config.json` and the JavaScript files (`.js`, `.mjs`) outside `/assets/`,
+     * except `remoteEntry-<hash>.js`.
+     */
     html: string;
-    /** `Cache-Control` of the fingerprinted build output served under `/assets/`. */
+    /** `Cache-Control` of the fingerprinted build output: the files under `/assets/` and `remoteEntry-<hash>.js`. */
     assets: string;
   };
   /** Value of the `Content-Security-Policy` header of `index.html`, no header if not set. */

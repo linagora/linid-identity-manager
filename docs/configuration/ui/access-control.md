@@ -97,8 +97,9 @@ lifecycle panel of LinPulsar.
 
 ## 🔐 ACL Functions
 
-The interface registers the following functions (`ui/src/acl/rules.ts`). A module configuration calls them by name in
-its ACL rules. LinId roles are not in the token: do not use the `hasRole` function of LinPulsar.
+The ACL file of the interface (`ui/public/acl.js`, served at `/acl.js`, see [ACL File](#-acl-file)) defines the
+following functions. A module configuration calls them by name in its ACL rules. LinId roles are not in the token: do
+not use the `hasRole` function of LinPulsar.
 
 | Function                                                                                                                                                  | Arguments             | Allows                                                                                           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
@@ -112,6 +113,79 @@ its ACL rules. LinId roles are not in the token: do not use the `hasRole` functi
 | `isApplicationManager`                                                                                                                                    | id of the application | The managers of the application, not the applications administrator                              |
 | `canSeeAccount`                                                                                                                                           | — (reads the entity)  | The owner of the account, the accounts administrator and auditor, the managers of one of its OUs |
 | `canEditAccount`                                                                                                                                          | — (reads the entity)  | The accounts administrator and the managers of one of its OUs, except on a protected account     |
+
+---
+
+## 📄 ACL File
+
+The ACL functions are not built into the interface: lin-pulsar-core loads them at startup from the **ACL file**, a
+JavaScript file served with the SPA. A deployment changes them by replacing this file, without rebuilding the image or
+restarting the server: the change applies on the next page load.
+
+### Replacing the File
+
+Mount the file over the one of the image, at `/app/spa/acl.js`:
+
+```yaml
+services:
+  ui:
+    image: linagora/linid-ui
+    volumes:
+      - ./acl.js:/app/spa/acl.js:ro
+```
+
+| `config.json` entry | Description                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `aclFile`           | Optional, `/acl.js` by default. Path of the ACL file, resolved against the root of the SPA |
+
+- Start from a copy of the file of the image (`ui/public/acl.js`): a function missing from the file hides every element
+  that calls it, as any unknown function.
+- At each upgrade of the image, port the changes of its `ui/public/acl.js` into the mounted file: an element of the new
+  version calling a new function stays hidden until the mounted file defines it, without any error.
+- Edit the mounted file **in place**. A bind mount of a single file keeps the old file when an editor replaces it, as
+  `sed -i` does, and a Kubernetes `subPath` mount is never updated: mount a directory and point `aclFile` to the file
+  in it if the file is replaced.
+- The UI server sends the JavaScript files (`.js`, `.mjs`) outside `/assets/`, such as the ACL file, with the
+  `Cache-Control` of `index.html` (`cache.html` of [server-config.json](server-config.md)), so that the browser does
+  not keep an old version, and answers `404` when one of them is missing.
+- When the file cannot be loaded, the browser console logs `[LinPulsar Core] Failed to load ACL file: <file>`, and the
+  interface hides every element that has an ACL rule, all the tabs included.
+
+### Format
+
+The file is a JavaScript module that **imports nothing**: the browser cannot resolve `@linagora/lin-pulsar-core` from
+it. Its default export holds the ACL functions and, optionally, a `setup` function run once at startup, whose result is
+merged into the user attributes:
+
+```js
+export default {
+  functions: {
+    // Same contract as the AclFunction of lin-pulsar-core: synchronous, returns a boolean
+    isSuperAdmin: ({ user }) =>
+      user.attributes.permissions?.superAdmin === true,
+    canManageGroup: ({ user }, id) =>
+      user.attributes.permissions?.groupIds.includes(id) === true,
+  },
+};
+```
+
+- The functions read the permissions of the user in `user.attributes.permissions` (see
+  [Permissions of the User](#-permissions-of-the-user)). The interface reloads this attribute before each change of
+  page: a `setup` must not return a `permissions` attribute, which would be replaced on the next page.
+- The format is described in the ACL documentation of
+  [lin-pulsar-core](https://github.com/linagora/lin-pulsar-core/blob/main/docs/acl.md#31-acl-file).
+
+### Security
+
+The ACL file runs as code of the page, with the privileges of the user: it can call the API and read the user data.
+
+- It must be provided by the operator of the deployment, never by a user upload, and served from the same origin as
+  the SPA, never from an external URL. When the
+  [Content Security Policy](server-config.md#contentsecuritypolicy) of the UI server is set, as in the demo and E2E
+  configurations, its `script-src 'self'` blocks the other origins; the option is not set by default, and then nothing
+  blocks them.
+- The ACL rules only hide elements of the interface: the API and the row-level security of the database still enforce
+  the rights, whatever the file allows.
 
 ---
 

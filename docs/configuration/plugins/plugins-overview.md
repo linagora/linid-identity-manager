@@ -24,13 +24,14 @@ export PLUGIN_LOADER_PATH=/path/to/plugins
 
 2. **Frontend Plugins**
 
-    * Configured in `config.json` via three properties:
+    * Configured in `config.json` via four properties:
 
 | Property       | Purpose                                                                                                    |
 |----------------|------------------------------------------------------------------------------------------------------------|
 | `remotes`      | List of remote Module Federation modules                                                                   |
 | `modules`      | List of module files to be loaded for the UI                                                               |
 | `extraZones`   | Optional list of zone definition files (JSON arrays of zone entries) registered after the module zones     |
+| `aclFile`      | Optional [ACL file](../ui/access-control.md#-acl-file) defining the `acl` functions, `/acl.js` by default  |
 
 ### Example: `config.json`
 

@@ -26,7 +26,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       reportsDirectory: './coverage',
-      include: ['src/**/*.{ts,js,vue}'],
+      include: ['src/**/*.{ts,js,vue}', 'public/acl.js'],
       exclude: [
         '**/*.spec.ts',
         '**/tests/**',

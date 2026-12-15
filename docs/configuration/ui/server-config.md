@@ -71,17 +71,17 @@
 
 ### General
 
-| Parameter               | Description                                                    |
-|-------------------------|----------------------------------------------------------------|
-| `environment`           | Environment name, injected in the SPA `/config.json`           |
-| `http.port`             | Listening port                                                 |
-| `http.tls`              | Optional. `cert` and `key` paths (PEM) to listen in HTTPS      |
-| `http.trustProxy`       | Optional, `false` by default. See below                        |
-| `staticDir`             | Directory of the built SPA                                     |
-| `configJsonPath`        | SPA configuration served at `/config.json`                     |
-| `cache.html`            | `Cache-Control` of `index.html` and `/config.json`             |
-| `cache.assets`          | `Cache-Control` of the files under `/assets/`                  |
-| `contentSecurityPolicy` | Optional. `Content-Security-Policy` of `index.html`. See below |
+| Parameter               | Description                                                                                               |
+|-------------------------|-----------------------------------------------------------------------------------------------------------|
+| `environment`           | Environment name, injected in the SPA `/config.json`                                                      |
+| `http.port`             | Listening port                                                                                            |
+| `http.tls`              | Optional. `cert` and `key` paths (PEM) to listen in HTTPS                                                 |
+| `http.trustProxy`       | Optional, `false` by default. See below                                                                   |
+| `staticDir`             | Directory of the built SPA                                                                                |
+| `configJsonPath`        | SPA configuration served at `/config.json`                                                                |
+| `cache.html`            | `Cache-Control` of `index.html`, `/config.json` and the other `.js` and `.mjs` files (see `cache.assets`) |
+| `cache.assets`          | `Cache-Control` of the files under `/assets/` and of `remoteEntry-<hash>.js`                              |
+| `contentSecurityPolicy` | Optional. `Content-Security-Policy` of `index.html`. See below                                            |
 
 ### `http.trustProxy`
 

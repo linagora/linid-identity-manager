@@ -307,8 +307,10 @@ Planned documentation:
 * Branding
 * Externalized translations (i18n)
 * Customizable dashboard (Apache Superset™)
+* Access control rules in a runtime ACL file, replaced by mounting a file at `/app/spa/acl.js`, without rebuild
 
-> See: [docs/configuration/ui/](docs/configuration/ui/theming.md)
+> See: [docs/configuration/ui/](docs/configuration/ui/theming.md),
+> [access control](docs/configuration/ui/access-control.md#-acl-file)
 
 ---
 

@@ -18,9 +18,9 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   Component(boot_config, "config boot", "Boot file", "Fetches the runtime configuration /config.json (i18n, remotes, modules, theme, design files, lifecycle fields).")
   Component(boot_axios, "axios boot", "Boot file", "Creates the Axios instance (baseURL /backend); redirects to /auth/login on 401; registers it in lin-pulsar-core.")
   Component(boot_auth, "auth boot", "Boot file", "Reads the user claims from /auth/me; redirects to /auth/login without session; populates the user store & preferences; loads the permissions of the user into its attributes.")
-  Component(boot_acl, "acl boot", "Boot file", "Registers the ACL functions of LinID and the fallback redirect in lin-pulsar-core; installs the route guards reloading the permissions and redirecting the landing page.")
+  Component(boot_acl, "acl boot", "Boot file", "Registers the fallback redirect in lin-pulsar-core; installs the route guards reloading the permissions and redirecting the landing page.")
   Component(boot_i18n, "i18n boot", "Boot file", "Loads API translations (/backend/i18n/{lang}.json) and static files (/i18n/{lang}/*.json); merges them; creates Vue I18n.")
-  Component(boot_lifecycle, "module-lifecycle boot", "Boot file", "Calls linPulsarModuleFederation.init: registers remotes, module configs, extra zones and host-local components; runs the lifecycle phases.")
+  Component(boot_lifecycle, "module-lifecycle boot", "Boot file", "Calls linPulsarModuleFederation.init: registers remotes, module configs, extra zones and host-local components; loads the ACL file (aclFile, /acl.js by default); runs the lifecycle phases.")
   Component(boot_theme, "theme boot", "Boot file", "Applies the theme variables of config.json as --q-{key} CSS custom properties.")
   Component(boot_ui_design, "ui-design boot", "Boot file", "Fetches and merges the design JSON files; registers the UI design in lin-pulsar-core.")
 
@@ -32,7 +32,7 @@ Container_Boundary(spa, "LinID UI (SPA)") {
   Component(user_permission_service, "UserPermissionService", "Service", "Loads the permissions of the current user (GET /me/permissions), without the 401 interceptor; empty permissions on error.")
 
   ' --- Access control (src/acl) ----------------------------------------------
-  Component(acl_rules, "ACL rules", "TypeScript (src/acl/rules.ts)", "ACL functions named by the acl of the module configs (tabs, creation, management of an object), reading the permissions in the user attributes; fallback route of a user without tab.")
+  Component(acl_rules, "ACL file", "JavaScript (public/acl.js, served at /acl.js)", "ACL functions named by the acl of the module configs (tabs, creation, management of an object), reading the permissions in the user attributes. Loaded at startup; a deployment replaces it by mounting its own file.")
   Component(acl_guards, "ACL route guards", "TypeScript (src/acl/permissions.ts, landing.ts)", "Reload the permissions before each change of path; send the user opening the application on / to their landing page.")
 
   ' --- Stores (from @linagora/lin-pulsar-core) -----------------------------
@@ -81,11 +81,11 @@ Rel(boot_auth, auth_service, "Uses")
 Rel(boot_auth, user_store, "Populates")
 Rel(boot_auth, user_pref_store, "Populates")
 Rel(boot_auth, user_permission_service, "Loads the permissions")
-Rel(boot_acl, acl_rules, "Registers the ACL functions")
-Rel(boot_acl, acl_guards, "Installs the route guards")
+Rel(boot_acl, acl_guards, "Installs the route guards and registers the fallback route of a user without tab")
 Rel(boot_i18n, ui_store, "Sets languages & locale")
 Rel(boot_i18n, bff, "Fetches translations", "HTTPS")
 Rel(boot_lifecycle, module_configs, "Loads module configs for dynamic routes")
+Rel(boot_lifecycle, acl_rules, "Loads the ACL file and registers its functions, through lin-pulsar-core", "import() of /acl.js")
 Rel(boot_lifecycle, lin_pulsar, "Loads the remote through /lin-pulsar/mf-manifest.json", "Module Federation")
 
 ' --- Relationships: services ----------------------------------------------------
@@ -99,7 +99,7 @@ Rel(user_permission_service, bff, "GET /backend/me/permissions", "HTTPS/REST")
 Rel(acl_rules, user_store, "Reads the permissions")
 Rel(acl_guards, user_permission_service, "Reloads the permissions")
 Rel(acl_guards, user_store, "Updates the permissions")
-Rel(acl_guards, acl_rules, "Resolves the landing page, through lin-pulsar-core")
+Rel(acl_guards, acl_rules, "Resolves the landing page with the ACL functions, through lin-pulsar-core")
 Rel(lin_pulsar, acl_rules, "Evaluates the acl of the pages, zones and actions", "lin-pulsar-core")
 
 ' --- Relationships: panels & composables -----------------------------------------

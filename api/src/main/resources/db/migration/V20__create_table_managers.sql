@@ -30,7 +30,7 @@ CREATE TRIGGER tg_managers_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON managers TO audit_trigger_role;
+GRANT SELECT ON managers TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_managers_audit
     AFTER INSERT OR UPDATE OR DELETE

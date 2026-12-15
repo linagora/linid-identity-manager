@@ -22,7 +22,7 @@ CREATE TRIGGER tg_global_roles_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON global_roles TO audit_trigger_role;
+GRANT SELECT ON global_roles TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_global_roles_audit
     AFTER INSERT OR UPDATE OR DELETE

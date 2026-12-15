@@ -218,6 +218,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Backend
 
+- Renamed the PostgreSQL role **`audit_trigger_role` to `linid_audit_trigger_role`**: PostgreSQL roles are global to
+  the cluster, so a role of another application with the same name was taken for the LinID one and given the audit
+  functions and `BYPASSRLS`. The existing migrations were changed: existing development and E2E databases must be
+  recreated.
 - Fixed the **deletion of an organizational unit relation**, which left in `organizational_unit_closures` the paths
   from the former ancestors to the child and its descendants: they are now rebuilt from
   `organizational_unit_relations`, keeping the paths still reached through another parent.

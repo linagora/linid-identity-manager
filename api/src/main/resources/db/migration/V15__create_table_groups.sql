@@ -25,7 +25,7 @@ CREATE TRIGGER tg_groups_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON groups TO audit_trigger_role;
+GRANT SELECT ON groups TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_groups_audit
     AFTER INSERT OR UPDATE OR DELETE

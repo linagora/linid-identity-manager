@@ -180,7 +180,7 @@ Feature: Test the generic audit trigger function f_audit()
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     When  I execute sql request "BEGIN"
     # The temporary tables of the session come first in the default search path, and this one accepts the inserts of
-    # audit_trigger_role.
+    # linid_audit_trigger_role.
     And   I execute sql request "CREATE TEMPORARY TABLE audit (LIKE public.audit INCLUDING DEFAULTS) ON COMMIT DROP"
     And   I execute sql request "GRANT INSERT ON pg_temp.audit TO PUBLIC"
     And   I execute sql request "UPDATE roles SET description = 'Audit 301' WHERE rol_id = $1" with values:

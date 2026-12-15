@@ -21,7 +21,7 @@ CREATE TRIGGER tg_organizational_unit_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON organizational_units TO audit_trigger_role;
+GRANT SELECT ON organizational_units TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_organizational_units_audit
     AFTER INSERT OR UPDATE OR DELETE
@@ -62,7 +62,7 @@ CREATE TABLE organizational_unit_relations
     UNIQUE (parent_id, child_id)
 );
 
-GRANT SELECT ON organizational_unit_relations TO audit_trigger_role;
+GRANT SELECT ON organizational_unit_relations TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_organizational_unit_relations_audit
     AFTER INSERT OR UPDATE OR DELETE

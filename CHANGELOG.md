@@ -170,6 +170,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed CVE-2026-118028 affecting Tomcat, upgraded to **11.0.30** in `linid-api` and `sync-api`.
 - Fixed CVE-2026-59414 affecting Spring Boot, upgraded to **4.2.1**, with Spring Cloud **2026.0.1**, in `linid-api` and
   `sync-api`.
+- Fixed the **privileges on the `audit` table**: the API database user could add, change or erase audit records through
+  the default privileges of the database, which the migrations now revoke on this table. `V2__create_table_audit.sql`
+  was changed in place: existing development and E2E databases must be recreated, as `flyway repair` would not apply
+  this fix.
+
+#### Backend
+
+- Fixed the **audit of the rows deleted through an `ON DELETE CASCADE`**: the `DELETE` record of such a row kept `null`
+  for the deleted related row, and now keeps it as it was before the deletion, read from the latest audit record of
+  that row (`null` when it has none). `V2__create_table_audit.sql` was changed in place: existing development and E2E
+  databases must be recreated, as `flyway repair` would not apply this fix.
 
 ## [0.13.0] - 2026-12-15
 

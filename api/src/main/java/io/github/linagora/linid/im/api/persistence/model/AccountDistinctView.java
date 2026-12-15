@@ -127,7 +127,7 @@ public class AccountDistinctView extends AbstractViewEntity {
     private List<UUID> organizationalUnitIds;
 
     /**
-     * Time range during which the account is considered valid. {@code null} when no status row exists.
+     * Time range during which the account is considered valid. {@code null} when no lifecycle row exists.
      */
     @Type(PostgreSQLRangeType.class)
     @Column(name = "validity_period", columnDefinition = "tstzrange")

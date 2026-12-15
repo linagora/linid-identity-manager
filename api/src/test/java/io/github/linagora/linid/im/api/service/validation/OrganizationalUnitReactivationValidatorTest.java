@@ -31,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleReactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -67,9 +67,9 @@ class OrganizationalUnitReactivationValidatorTest {
     @Test
     @DisplayName("validate should accept reactivation when a suspension period is set")
     void testValidate_shouldAcceptWhenSuspended() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(now.minusDays(1), now.plusDays(10)));
-        OrganizationalUnitReactivationRecord record = new OrganizationalUnitReactivationRecord("comment");
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", null);
 
         assertDoesNotThrow(() -> validator.validate(status, record, OU_ID));
     }
@@ -77,9 +77,9 @@ class OrganizationalUnitReactivationValidatorTest {
     @Test
     @DisplayName("validate should accept reactivation when the suspension is open-ended")
     void testValidate_shouldAcceptWhenSuspensionOpenEnded() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedInfinite(now.minusDays(1)));
-        OrganizationalUnitReactivationRecord record = new OrganizationalUnitReactivationRecord("comment");
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", null);
 
         assertDoesNotThrow(() -> validator.validate(status, record, OU_ID));
     }
@@ -87,7 +87,7 @@ class OrganizationalUnitReactivationValidatorTest {
     @Test
     @DisplayName("ensureSuspended should throw 400 when no suspension period is set")
     void testEnsureSuspended_shouldThrowWhenNotSuspended() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
+        Lifecycle status = new Lifecycle();
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureSuspended(status, OU_ID));
@@ -99,7 +99,7 @@ class OrganizationalUnitReactivationValidatorTest {
     @Test
     @DisplayName("ensureSuspended should throw 400 when the suspension end is already in the past")
     void testEnsureSuspended_shouldThrowWhenSuspensionEndInPast() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(now.minusDays(10), now.minusDays(1)));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -107,5 +107,27 @@ class OrganizationalUnitReactivationValidatorTest {
 
         assertEquals(400, ex.getStatusCode());
         assertEquals("error.organizational.unit.status.not_suspended", ex.getError().key());
+    }
+
+    @Test
+    @DisplayName("validate should throw 400 when a validityEnd is given")
+    void testValidate_shouldThrowWhenValidityEndGiven() {
+        Lifecycle status = new Lifecycle();
+        status.setSuspensionPeriod(closedInfinite(now.minusDays(1)));
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", now.plusYears(1));
+
+        ApiException ex = assertThrows(ApiException.class, () -> validator.validate(status, record, OU_ID));
+
+        assertEquals(400, ex.getStatusCode());
+        assertEquals("error.lifecycle.account_field", ex.getError().key());
+        assertEquals("validityEnd", ex.getError().context().get("field"));
+    }
+
+    @Test
+    @DisplayName("ensureNoValidityEnd should accept a request without validityEnd")
+    void testEnsureNoValidityEnd_shouldAcceptWithoutValidityEnd() {
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", null);
+
+        assertDoesNotThrow(() -> validator.ensureNoValidityEnd(record, OU_ID));
     }
 }

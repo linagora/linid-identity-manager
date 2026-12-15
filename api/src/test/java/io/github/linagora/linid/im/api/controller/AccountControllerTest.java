@@ -38,21 +38,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountApplicationRightMapper;
 import io.github.linagora.linid.im.api.model.account.AccountDTO;
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountGroupMapper;
 import io.github.linagora.linid.im.api.model.account.AccountGroupViewDTO;
 import io.github.linagora.linid.im.api.model.account.AccountMapper;
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitMapper;
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitViewDTO;
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
 import io.github.linagora.linid.im.api.model.account.AccountSearchResultDTO;
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.account.AccountViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
@@ -505,95 +500,6 @@ class AccountControllerTest {
 
         assertEquals(403, exception.getStatusCode());
         verify(syncApiService, never()).recomputeAccountRights(any());
-    }
-
-    @Test
-    @DisplayName("Should suspend account and return 200 with AccountViewDTO")
-    void testSuspend_shouldReturn200WithAccountViewDTO() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountSuspensionRecord(new PeriodRecord(START, null), "REASON", null, null);
-        var entity = createSampleViewEntity();
-        var dto = createSampleViewDTO(entity);
-        when(accountService.suspend(userPrincipal, id, record)).thenReturn(entity);
-        when(accountMapper.toDTO(entity)).thenReturn(dto);
-
-        ResponseEntity<AccountViewDTO> response = accountController.suspend(userPrincipal, id, record);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(entity.getId(), response.getBody().getId());
-        verify(accountService).suspend(userPrincipal, id, record);
-    }
-
-    @Test
-    @DisplayName("Should deactivate account and return 200 with AccountViewDTO")
-    void testDeactivate_shouldReturn200WithAccountViewDTO() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountDeactivationRecord(START, "REASON", null, null);
-        var entity = createSampleViewEntity();
-        var dto = createSampleViewDTO(entity);
-        when(accountService.deactivate(userPrincipal, id, record)).thenReturn(entity);
-        when(accountMapper.toDTO(entity)).thenReturn(dto);
-
-        ResponseEntity<AccountViewDTO> response = accountController.deactivate(userPrincipal, id, record);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(entity.getId(), response.getBody().getId());
-        verify(accountService).deactivate(userPrincipal, id, record);
-    }
-
-    @Test
-    @DisplayName("Should reactivate account and return 200 with AccountViewDTO")
-    void testReactivate_shouldReturn200WithAccountViewDTO() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountReactivationRecord("Investigation closed", null);
-        var entity = createSampleViewEntity();
-        var dto = createSampleViewDTO(entity);
-        when(accountService.reactivate(userPrincipal, id, record)).thenReturn(entity);
-        when(accountMapper.toDTO(entity)).thenReturn(dto);
-
-        ResponseEntity<AccountViewDTO> response = accountController.reactivate(userPrincipal, id, record);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(entity.getId(), response.getBody().getId());
-        verify(accountService).reactivate(userPrincipal, id, record);
-    }
-
-    @Test
-    @DisplayName("Should activate account and return 200 with AccountViewDTO")
-    void testActivate_shouldReturn200WithAccountViewDTO() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountActivationRecord(OffsetDateTime.now());
-        var entity = createSampleViewEntity();
-        var dto = createSampleViewDTO(entity);
-        when(accountService.updateActivation(userPrincipal, id, record)).thenReturn(entity);
-        when(accountMapper.toDTO(entity)).thenReturn(dto);
-
-        ResponseEntity<AccountViewDTO> response = accountController.activate(userPrincipal, id, record);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(entity.getId(), response.getBody().getId());
-    }
-
-    @Test
-    @DisplayName("Should schedule activation and return 200 with AccountViewDTO")
-    void testScheduleActivation_shouldReturn200WithAccountViewDTO() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountValidityRecord(START);
-        var entity = createSampleViewEntity();
-        var dto = createSampleViewDTO(entity);
-        when(accountService.updateValidity(userPrincipal, id, record)).thenReturn(entity);
-        when(accountMapper.toDTO(entity)).thenReturn(dto);
-
-        ResponseEntity<AccountViewDTO> response = accountController.scheduleActivation(userPrincipal, id, record);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(entity.getId(), response.getBody().getId());
-        verify(accountService).updateValidity(userPrincipal, id, record);
     }
 
     @Test

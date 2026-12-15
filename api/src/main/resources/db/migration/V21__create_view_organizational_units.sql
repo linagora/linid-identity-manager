@@ -38,11 +38,14 @@ SELECT child.oun_id,
        child.insert_date,
        child.update_date,
        roles.role_names,
-       -- Precomputed by the triggers of V5__create_table_organizational_units.sql.
+       -- Precomputed by the triggers of V4__create_table_organizational_units.sql.
        COALESCE(paths.hierarchy_paths, '[[]]'::JSONB) AS hierarchy_paths
 FROM organizational_units child
-         LEFT JOIN organizational_unit_status s
+         -- s.oun_id IS NOT NULL repeats what the equality implies: it lets PostgreSQL leave out the lifecycles of
+         -- the accounts before the policy lifecycles_select reads them.
+         LEFT JOIN lifecycles s
                    ON s.oun_id = child.oun_id
+                  AND s.oun_id IS NOT NULL
          LEFT JOIN organizational_unit_paths paths
                    ON paths.oun_id = child.oun_id
          LEFT JOIN organizational_unit_relations relations

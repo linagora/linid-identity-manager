@@ -13,6 +13,12 @@ Feature: Test the generic audit trigger function f_audit()
 
   ################## Related rows ##################
   ## 201 Should record the related rows named by the trigger arguments, without their excluded columns
+  ## 202 Should record in the cascaded deletion of a manager the latest version of the deleted application
+  ## 203 Should record in the cascaded deletion of a manager the latest version of the deleted organizational unit
+  ## 204 Should record in the cascaded deletion of a manager the latest version of the deleted group
+  ## 205 Should record in the cascaded deletion of a manager the latest version of the deleted account
+  ## 206 Should record a null deleted related row in a cascaded deletion when it has no audit record
+  ## 207 Should record a deleted related row in a cascaded deletion without its excluded columns
 
   ################## Search path ##################
   ## 301 Should not record the changes in a temporary table named audit
@@ -169,6 +175,195 @@ Feature: Test the generic audit trigger function f_audit()
     And   I expect '{{ctx.dbResults[0].no_claims_template}}' is 'true'
     And   I expect '{{ctx.dbResults[0].no_configuration}}' is 'true'
     And   I expect '{{ctx.dbResults[0].changed_by}}' is 'admin'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 202 - Should record in the cascaded deletion of a manager the latest version of the deleted application
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO applications (code, name, type, claims_template, claims_template_checksum, created_by, updated_by) VALUES ('audit-202', 'Audit 202', 'test', '{}', 'claims', $1, $1) RETURNING app_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'applicationId' as '{{ctx.dbResults[0].app_id}}' in context
+
+    When  I execute sql request "INSERT INTO managers (app_id, act_id, created_by, updated_by) VALUES ($1, $2, $3, $3)" with values:
+      """
+      ["{{ctx.applicationId}}", "00000000-0000-4000-8000-00000000a003", "00000000-0000-4000-8000-00000000a001"]
+      """
+    # Two updates in the transaction of the deletion: their audit records share changed_at, aud_seq orders them.
+    And   I execute sql request "UPDATE applications SET name = 'Audit 202 v2' WHERE app_id = $1" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    And   I execute sql request "UPDATE applications SET name = 'Audit 202 v3' WHERE app_id = $1" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    And   I execute sql request "DELETE FROM applications WHERE app_id = $1" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    And   I execute sql request "SELECT payload->'application'->>'name' AS application FROM audit WHERE table_name = 'managers' AND operation = 'DELETE' AND payload->'row'->>'app_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].application}}' is 'Audit 202 v3'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 203 - Should record in the cascaded deletion of a manager the latest version of the deleted organizational unit
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO organizational_units (name, type, created_by, updated_by) VALUES ('Audit 203', 'test', $1, $1) RETURNING oun_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'organizationalUnitId' as '{{ctx.dbResults[0].oun_id}}' in context
+
+    When  I execute sql request "INSERT INTO managers (oun_id, act_id, created_by, updated_by) VALUES ($1, $2, $3, $3)" with values:
+      """
+      ["{{ctx.organizationalUnitId}}", "00000000-0000-4000-8000-00000000a003", "00000000-0000-4000-8000-00000000a001"]
+      """
+    And   I execute sql request "UPDATE organizational_units SET name = 'Audit 203 v2' WHERE oun_id = $1" with values:
+      """
+      ["{{ctx.organizationalUnitId}}"]
+      """
+    And   I execute sql request "DELETE FROM organizational_units WHERE oun_id = $1" with values:
+      """
+      ["{{ctx.organizationalUnitId}}"]
+      """
+    And   I execute sql request "SELECT payload->'organizational_unit'->>'name' AS organizational_unit FROM audit WHERE table_name = 'managers' AND operation = 'DELETE' AND payload->'row'->>'oun_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.organizationalUnitId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].organizational_unit}}' is 'Audit 203 v2'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 204 - Should record in the cascaded deletion of a manager the latest version of the deleted group
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO groups (code, name, created_by, updated_by) VALUES ('audit-204', 'Audit 204', $1, $1) RETURNING grp_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'groupId' as '{{ctx.dbResults[0].grp_id}}' in context
+
+    When  I execute sql request "INSERT INTO managers (grp_id, act_id, created_by, updated_by) VALUES ($1, $2, $3, $3)" with values:
+      """
+      ["{{ctx.groupId}}", "00000000-0000-4000-8000-00000000a003", "00000000-0000-4000-8000-00000000a001"]
+      """
+    And   I execute sql request "UPDATE groups SET name = 'Audit 204 v2' WHERE grp_id = $1" with values:
+      """
+      ["{{ctx.groupId}}"]
+      """
+    And   I execute sql request "DELETE FROM groups WHERE grp_id = $1" with values:
+      """
+      ["{{ctx.groupId}}"]
+      """
+    And   I execute sql request "SELECT payload->'group'->>'name' AS group FROM audit WHERE table_name = 'managers' AND operation = 'DELETE' AND payload->'row'->>'grp_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.groupId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].group}}' is 'Audit 204 v2'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 205 - Should record in the cascaded deletion of a manager the latest version of the deleted account
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO accounts (external_id, email, lastname, firstname, created_by, updated_by) VALUES ('ext-audit-205', 'audit-205@example.com', 'Doe', 'John', $1, $1) RETURNING act_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'accountId' as '{{ctx.dbResults[0].act_id}}' in context
+
+    When  I execute sql request "INSERT INTO managers (app_id, act_id, created_by, updated_by) VALUES ($1, $2, $3, $3)" with values:
+      """
+      ["00000000-0000-4000-8000-00000000e001", "{{ctx.accountId}}", "00000000-0000-4000-8000-00000000a001"]
+      """
+    And   I execute sql request "UPDATE accounts SET lastname = 'Audit 205' WHERE act_id = $1" with values:
+      """
+      ["{{ctx.accountId}}"]
+      """
+    And   I execute sql request "DELETE FROM accounts WHERE act_id = $1" with values:
+      """
+      ["{{ctx.accountId}}"]
+      """
+    And   I execute sql request "SELECT payload->'account'->>'lastname' AS account, payload->'application'->>'code' AS application FROM audit WHERE table_name = 'managers' AND operation = 'DELETE' AND payload->'row'->>'act_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.accountId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].account}}' is 'Audit 205'
+    And   I expect '{{ctx.dbResults[0].application}}' is 'intranet'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 206 - Should record a null deleted related row in a cascaded deletion when it has no audit record
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    # The application is created without its audit trigger, as if it predated the audit.
+    And   I execute sql request "ALTER TABLE applications DISABLE TRIGGER tg_applications_audit"
+    And   I execute sql request "INSERT INTO applications (code, name, type, claims_template, claims_template_checksum, created_by, updated_by) VALUES ('audit-206', 'Audit 206', 'test', '{}', 'claims', $1, $1) RETURNING app_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'applicationId' as '{{ctx.dbResults[0].app_id}}' in context
+
+    When  I execute sql request "INSERT INTO managers (app_id, act_id, created_by, updated_by) VALUES ($1, $2, $3, $3)" with values:
+      """
+      ["{{ctx.applicationId}}", "00000000-0000-4000-8000-00000000a003", "00000000-0000-4000-8000-00000000a001"]
+      """
+    And   I execute sql request "DELETE FROM applications WHERE app_id = $1" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    And   I execute sql request "SELECT jsonb_typeof(payload->'application') AS application FROM audit WHERE table_name = 'managers' AND operation = 'DELETE' AND payload->'row'->>'app_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].application}}' is 'null'
+
+    When  I execute sql request "ROLLBACK"
+
+  Scenario: 207 - Should record a deleted related row in a cascaded deletion without its excluded columns
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "INSERT INTO applications (code, name, type, claims_template, claims_template_checksum, script, configuration, created_by, updated_by) VALUES ('audit-207', 'Audit 207', 'test', '{}', 'claims', 'script', '{}', $1, $1) RETURNING app_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001"]
+      """
+    Then  I expect 1 database results
+    And   I store 'applicationId' as '{{ctx.dbResults[0].app_id}}' in context
+
+    When  I execute sql request "INSERT INTO computed_rights (act_id, app_id, allow, claims, payload_checksum, script_checksum, claims_template_checksum, sync_instance_id, sync_job_execution_id, created_by, updated_by) VALUES ($1, $2, true, '{}', 'payload', 'script', 'claims', 'e2e', 0, $3, $3)" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a003", "{{ctx.applicationId}}", "00000000-0000-4000-8000-00000000a001"]
+      """
+    And   I execute sql request "DELETE FROM applications WHERE app_id = $1" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    And   I execute sql request "SELECT payload->'application'->>'code' AS application, payload->'application'->'script' IS NULL AS no_script, payload->'application'->'claims_template' IS NULL AS no_claims_template, payload->'application'->'configuration' IS NULL AS no_configuration FROM audit WHERE table_name = 'computed_rights' AND operation = 'DELETE' AND payload->'row'->>'app_id' = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.applicationId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].application}}' is 'audit-207'
+    And   I expect '{{ctx.dbResults[0].no_script}}' is 'true'
+    And   I expect '{{ctx.dbResults[0].no_claims_template}}' is 'true'
+    And   I expect '{{ctx.dbResults[0].no_configuration}}' is 'true'
 
     When  I execute sql request "ROLLBACK"
 

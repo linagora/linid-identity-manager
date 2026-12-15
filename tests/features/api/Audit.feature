@@ -217,11 +217,11 @@ Feature: Test the generic audit trigger function f_audit()
     When  I execute sql request "BEGIN"
     # Without any policy, RLS hides every row of accounts from the accounts that do not own it nor bypass RLS.
     And   I execute sql request "ALTER TABLE accounts ENABLE ROW LEVEL SECURITY"
-    And   I execute sql request "UPDATE account_status SET updated_by = $1 WHERE act_id = $2" with values:
+    And   I execute sql request "UPDATE lifecycles SET updated_by = $1 WHERE act_id = $2" with values:
       """
       ["00000000-0000-4000-8000-00000000a002", "00000000-0000-4000-8000-00000000a013"]
       """
-    And   I execute sql request "SELECT payload->'changed_by'->>'external_id' AS changed_by, payload->'account'->>'external_id' AS account FROM audit WHERE table_name = 'account_status' AND payload->'row'->>'act_id' = $1 AND changed_at = now()" with values:
+    And   I execute sql request "SELECT payload->'changed_by'->>'external_id' AS changed_by, payload->'account'->>'external_id' AS account FROM audit WHERE table_name = 'lifecycles' AND payload->'row'->>'act_id' = $1 AND changed_at = now()" with values:
       """
       ["00000000-0000-4000-8000-00000000a013"]
       """

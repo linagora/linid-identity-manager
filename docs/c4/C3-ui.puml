@@ -100,7 +100,7 @@ Rel(boot_lifecycle, ou_create_child_btn, "Registers in OU details zone")
 Rel(boot_lifecycle, ou_parent_field, "Registers in OU creation form zone")
 
 ' --- Relationships: LinPulsar ------------------------------------------------------
-Rel(lin_pulsar, bff, "Generic pages and LifecyclePanel call /backend/{entity}", "HTTPS/REST")
+Rel(lin_pulsar, bff, "Generic pages call /backend/{entity}, LifecyclePanel calls /backend/accounts/{id}/lifecycle/* and /backend/organizational-units/{id}/lifecycle/*", "HTTPS/REST")
 Rel(lin_pulsar, superset, "SupersetWidgetCard embeds dashboards (guest token)", "HTTPS")
 
 @enduml

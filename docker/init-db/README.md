@@ -237,9 +237,9 @@ authenticated user can call.
 It also creates the technical account of `sync-api`, recorded as the author of its writes, with the fixed UUID
 `00000000-0000-4000-8000-00000000a012` set as `SYNC_TECHNICAL_ACCOUNT_ID` in the dev and E2E environments.
 
-The `account_status` table is also populated for the regular test users.
+The `lifecycles` table is also populated for the regular test users.
 
-The `admin` account intentionally does not receive an initial status entry. This allows specific application behavior, such as testing a missing account-status resource.
+The `admin` account intentionally does not receive an initial lifecycle entry. This allows specific application behavior, such as testing a missing account lifecycle resource.
 
 `admin`, the account of most E2E scenarios, holds every global role, so that the Row-Level Security policies let it
 call every endpoint. It also manages the root organizational unit, and so every organizational unit, since no global

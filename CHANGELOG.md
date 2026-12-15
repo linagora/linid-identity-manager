@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Undefined]
+
+### Added
+
+#### Frontend
+
+- Added the **ACL file**: the ACL functions called by the `acl` rules of the module configurations are loaded at
+  startup from `/acl.js`, a JavaScript file served with the SPA, or from the path set in the new `aclFile` entry of
+  `config.json`, resolved against the root of the application. A deployment changes the access control of the interface
+  by mounting its own file at `/app/spa/acl.js`, without rebuilding the image or restarting the server: the change
+  applies on the next page load. A `config.json` without `aclFile` loads the file of the image and behaves as before.
+
+#### Documentation
+
+- Added the **ACL file** to the access control documentation (`docs/configuration/ui/access-control.md`): replacing the
+  file, its format and its security, and the `Cache-Control` of the JavaScript files to the UI server configuration
+  (`docs/configuration/ui/server-config.md`).
+
+### Changed
+
+#### Frontend
+
+- Moved the **ACL functions of LinId** from `ui/src/acl/rules.ts`, built into the image, to `ui/public/acl.js`, a module
+  that imports nothing, type-checked with `// @ts-check`.
+- The **UI server** sends the JavaScript files (`.js`, `.mjs`) served outside `/assets/`, such as `/acl.js`, with the
+  `Cache-Control` of `index.html` (`cache.html`), so that the browser does not keep an old version of a replaced file,
+  and answers `404` instead of `index.html` when one of them is missing. The fingerprinted `remoteEntry-<hash>.js` gets
+  the `Cache-Control` of the assets (`cache.assets`).
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

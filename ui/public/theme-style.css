@@ -534,7 +534,7 @@ main,
   border-radius: var(--lid-radius);
 }
 
-.account-deactivated-warning-banner {
+.lifecycle-banners-card--deactivationWarning {
   border: 2px solid var(--q-negative);
 }
 

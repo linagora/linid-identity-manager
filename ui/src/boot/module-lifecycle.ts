@@ -28,7 +28,6 @@ import { linPulsarModuleFederation } from '@linagora/lin-pulsar-core';
 import ExportApplicationScriptBtn from 'components/btn/ExportApplicationScriptBtn.vue';
 import OrganizationalUnitCreateChildBtn from 'components/btn/OrganizationalUnitCreateChildBtn.vue';
 import OrganizationalUnitParentField from 'components/field/OrganizationalUnitParentField.vue';
-import AccountLifecyclePanel from 'components/panel/AccountLifecyclePanel.vue';
 import { appConfig } from './config';
 import { defineBoot } from '#q-app';
 
@@ -62,7 +61,6 @@ export default defineBoot(async ({ router }): Promise<void> => {
       window.location.origin
     ).href,
     localComponents: {
-      AccountLifecyclePanel,
       ExportApplicationScriptBtn,
       OrganizationalUnitCreateChildBtn,
       OrganizationalUnitParentField,

@@ -84,6 +84,17 @@ public interface ApplicationService {
     void existsById(UserPrincipal userPrincipal, UUID id);
 
     /**
+     * Checks that the caller can change the application, before an operation that the database cannot refuse itself,
+     * such as a recomputation of its rights by sync-api.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the application UUID
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 404} when the caller cannot
+     *     read the application, and {@code 403} when they cannot change it
+     */
+    void ensureChangeable(UserPrincipal userPrincipal, UUID id);
+
+    /**
      * Retrieves an application view by its unique identifier.
      *
      * @param userPrincipal the authenticated user
@@ -128,7 +139,8 @@ public interface ApplicationService {
      * on the application entity and resets the deployment status by setting {@code deployedAt} to {@code null} so the
      * application is picked up by the next scheduled deployment.</p>
      *
+     * @param userPrincipal the authenticated user whose change of the rules requires the regeneration
      * @param applicationId the identifier of the application whose policy must be regenerated
      */
-    void regeneratePolicy(UUID applicationId);
+    void regeneratePolicy(UserPrincipal userPrincipal, UUID applicationId);
 }

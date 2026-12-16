@@ -23,6 +23,9 @@ They can:
 * Be managed centrally
 * Be attached to organizational units, holding a functional role in each of them
 * Receive permissions dynamically
+* Read their own permissions, which tell the interface what to show: their global roles and the organizational units,
+  groups and applications they manage, including the child units of a managed unit, the child groups of a managed
+  group and the groups of the managed units with their child groups
 
 ---
 
@@ -34,6 +37,7 @@ They allow you to:
 
 * Group users by department, team, or business unit
 * Attach accounts, each holding a functional role within the unit
+* Name managers, who do not need to be attached to the unit
 * Apply consistent access rules across groups
 
 ---
@@ -44,9 +48,12 @@ Groups are named entities identified by a unique code.
 
 They can:
 
-* Be nested under a parent group
+* Be nested under a parent group, without cycles: a group can never become an ancestor of itself
 * Be attached to an organizational unit
-* Be attached to an application
+* Name managers, who do not need to be members of the group
+
+A manager of an organizational unit, or of one of its parent units, who creates a group in this unit becomes a
+manager of the new group.
 
 ---
 
@@ -69,6 +76,7 @@ Applications represent the systems connected to LinId.
 For each application, you can:
 
 * Define roles
+* Name managers
 * Configure authentication (OIDC)
 * Specify required claims
 * Control access rules

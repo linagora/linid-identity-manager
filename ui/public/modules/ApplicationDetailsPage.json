@@ -77,7 +77,8 @@
             "required": true
           }
         ],
-        "emitOnUpdate": "application-updated"
+        "emitOnUpdate": "application-updated",
+        "acl": ["canManageApplication", "{{ entity.id }}"]
       }
     },
     {
@@ -87,6 +88,7 @@
     {
       "zone": "moduleApplicationDetailsPage.generic-sortable-list-card.actions.prepend",
       "plugin": "LinPulsar/ConfirmDialogButton",
+      "acl": ["canManageApplication", "{{ entity.id }}"],
       "props": {
         "url": "/applications/{{ entity.id }}/recompute-rights",
         "method": "POST",
@@ -133,7 +135,8 @@
           "create": "/applications/{{ entity.id }}/roles",
           "update": "/applications/{{ entity.id }}/roles/{{ item.id }}",
           "delete": "/applications/{{ entity.id }}/roles/{{ item.id }}"
-        }
+        },
+        "acl": ["isApplicationManager", "{{ entity.id }}"]
       }
     },
     {
@@ -199,12 +202,64 @@
           "create": "/applications/{{ entity.id }}/rules",
           "update": "/applications/{{ entity.id }}/rules/{{ item.id }}",
           "delete": "/applications/{{ entity.id }}/rules/{{ item.id }}"
+        },
+        "acl": ["isApplicationManager", "{{ entity.id }}"]
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.content.after",
+      "plugin": "LinPulsar/GenericEditableTableCard",
+      "acl": ["canSeeApplication", "{{ entity.id }}"],
+      "props": {
+        "rowKey": "accountId",
+        "i18nScope": "moduleApplicationDetailsPage.managers",
+        "uiNamespace": "moduleApplicationDetailsPage.managers",
+        "acl": ["canManageApplication", "{{ entity.id }}"],
+        "columns": [
+          {
+            "name": "lastname",
+            "label": "columns.lastname",
+            "field": "lastname",
+            "align": "left"
+          },
+          {
+            "name": "firstname",
+            "label": "columns.firstname",
+            "field": "firstname",
+            "align": "left"
+          },
+          {
+            "name": "email",
+            "label": "columns.email",
+            "field": "email",
+            "align": "left"
+          }
+        ],
+        "formFields": [
+          {
+            "name": "accountId",
+            "type": "String",
+            "input": "DynamicList",
+            "required": true,
+            "inputSettings": {
+              "route": "/accounts/search",
+              "optionLabel": "{{ lastname }} {{ firstname }} ({{ email }})",
+              "optionValue": "{{ id }}",
+              "size": 50
+            }
+          }
+        ],
+        "endpoints": {
+          "find": "/applications/{{ entity.id }}/managers",
+          "create": "/applications/{{ entity.id }}/managers",
+          "delete": "/applications/{{ entity.id }}/managers/{{ item.accountId }}"
         }
       }
     },
     {
       "zone": "moduleApplicationDetailsPage.generic-sortable-list-card.item.actions",
       "plugin": "LinPulsar/EntityAttributeField",
+      "acl": ["isApplicationManager", "{{ entity.applicationId }}"],
       "props": {
         "definition": {
           "name": "disabled",
@@ -216,6 +271,23 @@
           }
         },
         "emitOnUpdate": "update:item"
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.generic-sortable-list-card.item.actions",
+      "plugin": "LinPulsar/EntityAttributeField",
+      "acl": ["!isApplicationManager", "{{ entity.applicationId }}"],
+      "props": {
+        "definition": {
+          "name": "disabled",
+          "type": "Boolean",
+          "input": "Boolean",
+          "inputSettings": {
+            "trueValue": false,
+            "falseValue": true,
+            "disable": true
+          }
+        }
       }
     }
   ],

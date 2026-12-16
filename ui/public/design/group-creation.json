@@ -28,9 +28,6 @@
         "organizationalUnitId": {
           "q-select": {}
         },
-        "applicationId": {
-          "q-select": {}
-        },
         "email": {
           "q-input": {}
         }

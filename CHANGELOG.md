@@ -5,6 +5,277 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-15
+
+### Added
+
+#### Backend
+
+- Added the **reading of the secrets from OpenBao** (or HashiCorp Vault) at startup in `linid-api` and `sync-api`,
+  through Spring Cloud Vault, disabled by default: each application reads its own secret and a secret shared by both,
+  with the environment variables `VAULT_ENABLED`, `VAULT_URI`, `VAULT_AUTHENTICATION`, `VAULT_TOKEN`,
+  `VAULT_APPLICATION_NAME`, `VAULT_KV_BACKEND` and `VAULT_DEFAULT_CONTEXT`.
+- Added the **declaration of the SUPER_ADMIN through configuration** (`LINID_SUPER_ADMIN_SUB`): the account whose
+  `external_id` equals this value is the SUPER_ADMIN, without anything written to the database, and the API logs a
+  warning naming it at each startup while the variable is set.
+- Added the **global roles** (`global_roles` table, audited in the `audit` table) and their endpoints
+  (`GET /global-roles`, `GET /accounts/{accountId}/global-roles`, `POST /accounts/{accountId}/global-roles/{role}`,
+  `DELETE /accounts/{accountId}/global-roles/{role}`). The Row-Level Security of the global roles restricts these
+  endpoints. The lists sort the global roles as asked, then by last name, first name, email and identifier.
+- Added the **managers of an organizational unit**, stored in the `managers` table, and the endpoints to list
+  (`GET /organizational-units/{id}/managers`), add (`POST /organizational-units/{id}/managers`) and remove
+  (`DELETE /organizational-units/{id}/managers/{accountId}`) a manager. A manager does not need to be attached to the
+  organizational unit, can remove themselves, and the last manager can be removed. Deleting an organizational unit or an
+  account removes its managers. The Row-Level Security of the organizational units restricts these endpoints.
+- Added the **managers of an application**, stored in the `managers` table, and the endpoints to list
+  (`GET /applications/{id}/managers`), add (`POST /applications/{id}/managers`) and remove
+  (`DELETE /applications/{id}/managers/{accountId}`) a manager. A manager can remove themselves, and the last manager
+  can be removed. Deleting an application or an account removes its managers. The Row-Level Security of the
+  applications restricts these endpoints.
+- Added the **managers of a group**, stored in the `managers` table, and the endpoints to list
+  (`GET /groups/{id}/managers`), add (`POST /groups/{id}/managers`) and remove
+  (`DELETE /groups/{id}/managers/{accountId}`) a manager. A manager does not need to be a member of the group, can
+  remove themselves, and the last manager can be removed. Deleting a group or an account removes its managers. A manager
+  of an organizational unit, or of one of its parent units, who creates a group in this unit (`POST /groups`) becomes a
+  manager of the new group. The Row-Level Security of the groups restricts these endpoints.
+- Added the **`managers` table**, shared by the managers of the organizational units, groups and applications: each row
+  references exactly one managed resource through its own foreign key (`oun_id`, `grp_id` or `app_id`), and the
+  database generates `resource_type` and `resource_id` from it. Its changes are audited in the `audit` table, and the
+  `managers_view` SQL view gives the identity of each manager. The managers endpoints of the three resources return
+  the managed resource as `resourceType` (`ORGANIZATIONAL_UNIT`, `GROUP` or `APPLICATION`) and `resourceId`.
+- Added the **Row-Level Security (RLS) context of each transaction**: the API sets the `linid.account_id`,
+  `linid.is_super_admin` and `linid.super_admin_sub` variables, local to the transaction so they never leak to the next
+  request using the same connection, for the authenticated account, or a full-access context for the operations not
+  bound to a user (resolution of the account at authentication, read of the root organizational unit, OPA deployment
+  scheduler). The `current_account_id()` and `is_super_admin()` SQL functions read the first two.
+- Added the **permissions of the current user**: the `account_permissions_view` SQL view, one row per permission of an
+  account (its global roles, and the organizational units, groups and applications it manages, including the child
+  units of a managed unit, the child groups of a managed group and the groups of the managed units with their child
+  groups, each once), and the endpoint `GET /me/permissions`, which returns the `accountId` of the caller, the
+  `superAdmin` flag, read from `LINID_SUPER_ADMIN_SUB`, and the `globalRoles`, `organizationalUnitIds`, `groupIds` and
+  `applicationIds` of the caller only, without pagination. It is open to every authenticated user, and a user without
+  any role gets empty lists.
+- Added the **search of the accounts** for the callers who name accounts: the endpoint `GET /accounts/search?term=...`
+  returns a page of the `id`, `firstname`, `lastname` and `email` of the accounts, among all of them, whose first name,
+  last name or email contains the term (2 to 100 characters once trimmed, case ignored), or of every account without
+  term, sorted by last name, first name, then email. It is open to the SUPER_ADMIN, the administrators manager, the
+  accounts, organizational units, groups and applications administrators and any manager of an organizational unit, a
+  group or an application; the roles administrators, the auditors and the users without role get `403 Forbidden`. A
+  term holding a control character gets `400 Bad Request`.
+- Added the **organizational units and the administrator role of the accounts** to the endpoints returning accounts
+  (`GET /accounts`, `GET /accounts/{id}`, `PUT /accounts/{id}` and the lifecycle endpoints
+  `PUT /accounts/{id}/status/{suspend,deactivate,reactivate,activate,schedule-activation}`): `organizationalUnitIds`,
+  the identifiers of the organizational units of the account, and `hasAdministratorRole`, `true` when the account is
+  the SUPER_ADMIN, an administrators manager or the administrator of a domain, which only the SUPER_ADMIN may change.
+  `hasAdministratorRole` is given only to the users who could update the account, protection apart: the SUPER_ADMIN,
+  the accounts administrators and the managers of one of its organizational units; it is `null` for the others, such
+  as the auditors.
+
+#### Frontend
+
+- Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
+  role and a badge coloured by the category of the role, explained by a legend above the list, filters on the role, the
+  last name and the email, and lets the user grant a role to any account, found with an account picker based on
+  `GET /accounts/search`, and revoke it after a confirmation. The role filter, its chip and the grant dialog list the
+  roles by their label. The legend and the labels of the role chip need the `linagora/lin-pulsar` image `v0.4.3`.
+- Added the **access control of the interface**: each user sees only the tabs, pages and actions that their permissions
+  allow, loaded from `GET /me/permissions` after the login and reloaded before each change of page. The module
+  configurations carry `acl` rules calling the ACL functions of LinId (`ui/src/acl/rules.ts`). Auditors get read-only
+  pages, the Administrations tab is shown to the SUPER_ADMIN and the administrators manager only, the rules and roles of
+  an application are managed by its managers only, and the edit form of an account is shown to the accounts
+  administrator and the managers of one of its organizational units, except on an account holding an administrator role.
+  A user given no other tab gets the accounts tab, listing only their own account. After the login, the user lands on
+  the first tab they can access, or on their own account when the configuration gives them none; opening a refused
+  page redirects to this landing page, and opening an object out of scope too, with the message
+  `notFoundOrAccessDenied`. The attach dialogs of the organizational units and the groups list every account through
+  `GET /accounts/search`, so that their managers and the groups administrators can attach an account they cannot read.
+  The lifecycle actions are not restricted yet.
+- Added a **Managers card** to the organizational unit, group and application details pages, to list, add and remove
+  their managers. A manager can remove themselves, and the last manager can be removed. The add and remove buttons are
+  only shown to the SUPER_ADMIN, the administrator of the domain (`ORGANIZATIONAL_UNITS_ADMIN`, `GROUPS_ADMIN` or
+  `APPLICATIONS_ADMIN`) and the managers of the object: the other users who can read the managers, such as the
+  auditors, see the card without them. Its account picker is based on `GET /accounts/search`: it lists every account,
+  with its last name, first name and email only, even those the user cannot read in the Accounts tab.
+- Added the **ACL file**: the ACL functions called by the `acl` rules of the module configurations are loaded at
+  startup from `/acl.js`, a JavaScript file served with the SPA, or from the path set in the new `aclFile` entry of
+  `config.json`, resolved against the root of the application. A deployment changes the access control of the interface
+  by mounting its own file at `/app/spa/acl.js`, without rebuilding the image or restarting the server: the change
+  applies on the next page load. A `config.json` without `aclFile` loads the file of the image and behaves as before.
+
+#### Documentation
+
+- Added the **access control of the interface** to the UI configuration documentation
+  (`docs/configuration/ui/access-control.md`), and what each test login of the development and E2E environments sees
+  in the interface (`docker/init-db/README.md`).
+- Added the **ACL file** to the access control documentation (`docs/configuration/ui/access-control.md`): replacing the
+  file, its format and its security, and the `Cache-Control` of the JavaScript files to the UI server configuration
+  (`docs/configuration/ui/server-config.md`).
+
+### Changed
+
+#### Backend
+
+- Changed the **audit of the database**: the 14 `*_audit` tables and their trigger functions are replaced by a single
+  `audit` table, filled by the generic trigger function `f_audit()`. A table is audited when the migration that creates
+  it also creates its trigger, whose arguments name the related rows to keep in the payload (for instance
+  `'account=act_id'`). The payload holds the changed row under `row`, the author under `changed_by` and one entry per
+  related row. The author is the account calling the API, read with `current_account_id()`: a deletion is now credited
+  to the account deleting the row, not to the last one that updated it. Without any context, the author of an insert
+  or an update is the account in the `updated_by` (or `created_by`) column of the row, and a deletion has no author. A
+  change in the system context (OPA deployment scheduler) has no author either.
+- Changed the migrations of the **SQL views** to create every view with `CREATE OR REPLACE VIEW`.
+- Changed the **claims template of the `LINID` application** to produce the `sub` (the `external_id` of the account)
+  and `email` claims.
+- Changed the **group hierarchy** to be stored in the `group_closures` closure table, maintained by triggers on
+  `groups` when a group is created, moved or deleted. The database now rejects any parent closing a cycle of any
+  length, and `group_ancestors_view` reads this table instead of a recursive query. Each statement creating, moving
+  or deleting groups first takes a transaction-level advisory lock, so that concurrent changes of the hierarchy run
+  one at a time, without deadlocking, and can neither close a cycle nor leave wrong paths.
+- Changed the **loading of the root organizational unit** to happen at startup instead of on first use: the API now
+  refuses to start when the root organizational unit is missing, instead of answering `500 Internal Server Error` when
+  an organizational unit is updated or deleted.
+- Changed the **access to the accounts** to be restricted by Row-Level Security on `accounts`, `account_status` and
+  `account_payloads`, according to the global roles of the caller and the organizational units and groups they
+  manage, as described in `api/README.md`. In the development, demo and E2E environments, `admin` now holds every
+  global role, and the E2E environment declares `superadmin` as the SUPER_ADMIN.
+- Changed the **answer to an update or a deletion that matches no row**, because a Row-Level Security policy forbids
+  it to the caller or a concurrent request changed or deleted the row: the API now answers `403 Forbidden`, with the
+  key `error.access.denied`, instead of `500 Internal Server Error`. A creation that a Row-Level Security policy
+  rejects, such as an account created by a caller who may not create accounts, now gets the same answer.
+- Changed the **recomputation of the rights of an account** to require the right to update the account: a caller who
+  cannot read the account now gets `404 Not Found`, the others `403 Forbidden`.
+- Changed the **access to the organizational units** to be restricted by Row-Level Security on `organizational_units`,
+  `organizational_unit_status`, `organizational_unit_relations`, `organizational_unit_accounts`,
+  `organizational_unit_closures` and the `managers` of the organizational units, according to the global roles of the
+  caller and the organizational units and groups they manage, as described in `api/README.md`. In the development,
+  demo and E2E environments, `admin` now also manages the root organizational unit.
+- Changed the **access to the groups** to be restricted by Row-Level Security on `groups`, `group_accounts`,
+  `group_closures` and the `managers` of the groups, according to the global roles of the caller and the organizational
+  units and groups they manage, as described in `api/README.md`. A manager also reads the parent of each group they
+  manage, without changing it, so that they can update a group whose parent they do not manage. Only the OU managers
+  move a group, inside their scope: a group manager updates the groups they manage without moving them.
+- Changed the **access to the functional roles** to be restricted by Row-Level Security on `roles`, according to the
+  global roles of the caller and the organizational units they manage, as described in `api/README.md`.
+- Changed the **access to the applications** to be restricted by Row-Level Security on `applications`,
+  `application_rules`, `application_roles`, the `managers` of the applications and `computed_rights`, according to the
+  global roles of the caller and the applications they manage, as described in `api/README.md`. Only the SUPER_ADMIN and
+  the managers of an application now manage its rules and its application roles. In the development and E2E
+  environments, `admin` now also manages the seeded applications. Deploying an application and recomputing its rights
+  now require the right to update it.
+- Changed the **access to the global roles** to be restricted by Row-Level Security on `global_roles`: only the
+  SUPER_ADMIN and the administrators managers grant and revoke them, and any other user reads only their own.
+- Changed the **creation of an account** (`POST /accounts`): the `organizationalUnit` and `roleId` fields are now
+  optional. The account is attached to the organizational unit, with the functional role, only when an organizational
+  unit is given; a functional role without organizational unit answers `400 Bad Request`, with the key
+  `error.account.creation.role_without_organizational_unit`.
+- Changed the **existence check of the account** that is attached to an organizational unit or a group, named manager,
+  or whose global roles are granted, listed or revoked: the callers who may search accounts now reach an account that
+  Row-Level Security hides from them, instead of getting `404 Not Found`, such as a group manager attaching an account
+  outside their groups or the administrators manager granting a global role.
+- Changed the **global roles and managers views** to read the first name, last name and email of the account through
+  the `account_identity()` SQL function, so that a caller who cannot read the account, such as an applications auditor
+  listing the managers of an application, still gets them, instead of not getting the row at all.
+
+#### Frontend
+
+- Upgraded `@linagora/lin-pulsar-core` to `0.1.17` and the `linagora/lin-pulsar` image to `v0.4.1`, which bring the
+  ACL of the pages and components. A details page whose entity is not found (`404`) or refused (`403`) now redirects to
+  the landing page with a message, instead of going back.
+- Changed the **actions column of the tables**: it is shown only when one of the rows has an action, such as the see
+  button or an edit button, instead of staying empty. The roles tab has none for the users who cannot edit the roles,
+  and the accounts tab of an OU manager has none when none of the listed accounts can be opened.
+- Moved the **ACL functions of LinId** from `ui/src/acl/rules.ts`, built into the image, to `ui/public/acl.js`, a module
+  that imports nothing, type-checked with `// @ts-check`.
+- The **UI server** sends the JavaScript files (`.js`, `.mjs`) served outside `/assets/`, such as `/acl.js`, with the
+  `Cache-Control` of `index.html` (`cache.html`), so that the browser does not keep an old version of a replaced file,
+  and answers `404` instead of `index.html` when one of them is missing. The fingerprinted `remoteEntry-<hash>.js` gets
+  the `Cache-Control` of the assets (`cache.assets`).
+- Changed the **theme of the interface**, in the Twake identity: a deep navy to Twake blue gradient header with pill
+  tabs and translucent version and profile pills, white rounded cards lifted by soft shadows, tables with muted
+  uppercase headers and tinted hovered rows, a floating search field, softer lifecycle buttons without capitals and
+  tinted role badges. The palette of `themeVariables` is harmonized (slate secondary, violet accent, navy dark, emerald
+  positive, coral negative, amber warning, cyan info) in `ui/public/config.json` and in the e2e and demo configurations,
+  and `theme-style.css` now starts with `--lid-*` design tokens to adapt the theme per deployment.
+
+### Removed
+
+#### Backend
+
+- Removed the `Administrator` application role of the `LINID` application, replaced by the global roles.
+- Removed the **application of a group**: the `app_id` column of `groups`, the `applicationId` and `applicationName`
+  fields of the groups and of the groups of an account in the API, and the reading of the groups linked to their
+  applications by the managers of these applications.
+
+#### Frontend
+
+- Removed the application of a group from the group pages: the selector of the creation and edit forms, the column of
+  the groups list and the card of the details page.
+- Removed the organizational unit and functional role selectors from the account creation page: the account is
+  attached to an organizational unit afterwards.
+
+### Fixed
+
+#### Security
+
+- Restricted the **`SECURITY DEFINER` functions of the Row-Level Security policies** (`has_global_role()`,
+  `holds_administrator_role()`, `managed_organizational_units()`, `managed_groups()`, `parents_of_managed_groups()`,
+  `managed_applications()` and `applications_with_accounts()`) to the new `linid_runtime_role` role, created by the
+  migrations when it does not exist, so that no other database account reads through them what the policies hide. The
+  API database account (`DATABASE_USER`) must be granted this role; the development, demo and E2E environments grant it
+  to `linid_user`. The existing migrations were changed: existing development and E2E databases must be recreated.
+- Restricted the **connections to the `linid` database** of the development and E2E environments to the LinID
+  accounts: `init_db.sql` revokes `CONNECT` from `PUBLIC`, a second barrier besides the migrations, which already
+  revoke `EXECUTE` from `PUBLIC` on the `SECURITY DEFINER` functions, such as `search_accounts()`, that read the
+  identity of the accounts. The demo database has no other account.
+- Resolved the authenticated account from the **`sub` claim** of the access token, matched against
+  `accounts.external_id`, instead of the `email` claim, which could be changed to impersonate another account. The
+  `sub` claim issued by the OIDC provider must equal the `external_id` of the account, otherwise its requests get
+  `401 Unauthorized`.
+- Made the **external identifier** of an account read-only once the account is created: `PUT /accounts/{id}` ignores
+  `externalId` and the account edit dialog no longer shows it, since an account administrator could otherwise bind an
+  account to the subject of another one and act with its rights. A database administrator can still fix a wrong
+  `external_id` with an SQL `UPDATE`, described in `docs/configuration/authentication/oidc.md`.
+- Fixed CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 and CVE-2026-97053 affecting the Go standard
+  library of `pebble`, removed from the images of `linid-api` and `sync-api`, which do not use it.
+
+#### Backend
+
+- Renamed the PostgreSQL role **`audit_trigger_role` to `linid_audit_trigger_role`**: PostgreSQL roles are global to
+  the cluster, so a role of another application with the same name was taken for the LinID one and given the audit
+  functions and `BYPASSRLS`. The existing migrations were changed: existing development and E2E databases must be
+  recreated.
+- Fixed the **deletion of an organizational unit relation**, which left in `organizational_unit_closures` the paths
+  from the former ancestors to the child and its descendants: they are now rebuilt from
+  `organizational_unit_relations`, keeping the paths still reached through another parent.
+- Refused to delete a functional role still held by an account, instead of silently removing it from that account.
+- Fixed the **concurrent changes of the organizational unit hierarchy**, which could close a cycle, or leave missing or
+  stale paths in `organizational_unit_closures`: each statement inserting or deleting relations, or deleting
+  organizational units, now first takes a transaction-level advisory lock, so that these changes run one at a time,
+  without deadlocking.
+- Fixed the **update of an account with an email already used** by an account that the caller cannot read, or taken by
+  a concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.account.email_already_used`, instead of `500 Internal Server Error`.
+- Fixed the **creation and update of an organizational unit with a name and a type already used** by an
+  organizational unit that the caller cannot read, or taken by a concurrent request after the check: the API now
+  answers `400 Bad Request`, with the key `error.organizational.unit.already_exists`, instead of
+  `500 Internal Server Error`.
+- Fixed the **creation of a group with a code already used** by a group that the caller cannot read, or taken by a
+  concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.group.code.already_exists`, instead of `500 Internal Server Error`.
+- Fixed the **creation and update of an application with a code already used** by an application that the caller
+  cannot read, or taken by a concurrent request after the check: the API now answers `400 Bad Request`, with the key
+  `error.application.code.already_exists`, instead of `500 Internal Server Error`.
+
+#### Frontend
+
+- Fixed the **colours of the e2e and demo pages**: their configurations kept the default colours instead of those of
+  the design, and lacked its `background` and `background-search-bar` theme variables.
+- Fixed the **renaming of a smart-filter favorite**, which replaced its saved filter with the current search, or
+  emptied it when no filter was active and hid the favorite: renaming now only changes its name. Renaming a favorite to
+  its current name is allowed, and a name made only of spaces is refused when creating or renaming a favorite, with the
+  new `validation.pattern` message of the `CreateFavoriteDialog` and `RenameFavoriteDialog` name fields. Added the
+  missing `CreateFavoriteDialog.duplicateName` message. Brought by the `linagora/lin-pulsar` image `v0.4.2`.
+
 ## [0.12.3] - 2026-12-07
 
 ### Fixed
@@ -47,26 +318,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `defaultSort` option of `AccountsPage.json`, available since lin-pulsar 0.3.14.
 - Removed the `@module-federation/dts-plugin>undici` **override** of the UI: `@module-federation/dts-plugin` 2.9.4
   now depends on undici 7.30.1 itself, which keeps the fixes of the undici CVEs announced in 0.12.0.
-
-### Fixed
-
-#### Security
-
-- Fixed CVE-2026-120216 affecting fastify, used by the UI server.
-- Fixed CVE-2026-120213, CVE-2026-127060, CVE-2026-129500, CVE-2026-129502, CVE-2026-130647 and CVE-2026-133111
-  affecting `@fastify/http-proxy`, used by the UI server.
-- Fixed CVE-2026-127064, CVE-2026-130886 and CVE-2026-133212 affecting `@fastify/reply-from`, used by the UI server.
-- Fixed CVE-2026-130811 affecting `@fastify/static`, used by the UI server.
-- Fixed GHSA-6p98-c9vp-9m6w, GHSA-m43j-pwxc-mfqv and GHSA-rxmf-c4rq-fwr6 affecting Quasar.
-- Fixed GHSA-j5fg-jh38-f8q6 affecting `@quasar/app-vite`.
-- Fixed CVE-2026-140097 affecting Vite.
-- Fixed GHSA-473g-cvf6-mfxj, GHSA-4fx6-3h3f-fh66, GHSA-7356-3q55-jvxm, GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96 and
-  GHSA-jrxq-gc2q-9357 affecting vue-i18n, `@intlify/core-base` and `@intlify/shared`.
-
-### Build
-
-- Upgraded the **linagora/lin-pulsar** Docker image to version 0.3.15 in the demo and E2E environments.
-- Upgraded **Trivy** to version 0.76.2 in the scans of the Docker images in the CI.
 
 ## [0.12.0] - 2026-11-16
 
@@ -815,3 +1066,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.12.1]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.1
 [0.12.2]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.2
 [0.12.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.3
+[0.13.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.13.0

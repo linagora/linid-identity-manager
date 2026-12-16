@@ -27,8 +27,15 @@
 package io.github.linagora.linid.im.api.persistence.repository;
 
 import io.github.linagora.linid.im.api.persistence.model.Account;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -58,4 +65,42 @@ public interface AccountRepository extends JpaRepository<Account, UUID>,
      * or {@link Optional#empty()} if no account exists for the given external identifier
      */
     Optional<Account> findAccountByExternalId(String externalId);
+
+    /**
+     * Finds an account and locks it for update. PostgreSQL applies the UPDATE policies of the row-level security to a
+     * row locked for update: the account is not returned when the caller can read it but not change it.
+     *
+     * @param id the identifier of the account
+     * @return the locked account, or empty when it does not exist or the caller cannot change it
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id")
+    Optional<Account> findForUpdateById(@Param("id") UUID id);
+
+    /**
+     * Finds a page of the accounts, among all of them, whose first name, last name or email contains the term, case
+     * ignored, or of all the accounts when the term is null, sorted by last name, first name, email, then identifier.
+     * Returns none when the caller may not search accounts.
+     *
+     * @param term     the text to find, matched literally, or null to find every account
+     * @param pageable the page to return; its sort must be empty, the query fixing the order
+     * @return a page of the identity of the accounts found
+     */
+    // CAST: a null parameter is bound without type, which matches no signature of search_accounts().
+    @Query(value = "SELECT act_id AS id, firstname, lastname, email FROM search_accounts(CAST(:term AS TEXT)) "
+        + "ORDER BY lastname, firstname, email, act_id",
+        countQuery = "SELECT count(*) FROM search_accounts(CAST(:term AS TEXT))",
+        nativeQuery = true)
+    Page<AccountSearchResultProjection> search(@Param("term") String term, Pageable pageable);
+
+    /**
+     * Tells whether an account exists, whether or not row-level security lets the caller read it, when the caller may
+     * search accounts: an account found by a search can then be attached, named manager or given global roles. False
+     * for any other caller.
+     *
+     * @param id the identifier of the account
+     * @return true when the account exists and the caller may search accounts
+     */
+    @Query(value = "SELECT account_exists(:id)", nativeQuery = true)
+    boolean accountExists(@Param("id") UUID id);
 }

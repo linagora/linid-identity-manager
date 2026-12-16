@@ -20,7 +20,7 @@ Feature: Test Group creation page
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ####################################################
     ################## Creation Page  ##################
@@ -44,7 +44,6 @@ Feature: Test Group creation page
     And  I expect the HTML element '.q-field:has([data-cy="field_parentId"])' to be visible
     And  I expect the HTML element '[data-cy="field_description"]' to be visible
     And  I expect the HTML element '.q-field:has([data-cy="field_organizationalUnitId"])' to be visible
-    And  I expect the HTML element '.q-field:has([data-cy="field_applicationId"])' to be visible
     And  I expect the HTML element '[data-cy="field_email"]' to be visible
     And  I expect the HTML element '[data-cy="button_cancel"]' contains "Retour"
     And  I expect the HTML element '[data-cy="button_confirm"]' contains "Créer"
@@ -70,7 +69,6 @@ Feature: Test Group creation page
     And  I select '.q-menu .q-item:contains("IT Department")' in '[data-cy="field_parentId"]'
     And  I set the text "A group created from the creation page" in the HTML element '[data-cy="field_description"]'
     And  I select '.q-menu .q-item:contains("root")' in '[data-cy="field_organizationalUnitId"]'
-    And  I select '.q-menu .q-item:contains("LINID - Identity Manager")' in '[data-cy="field_applicationId"]'
     And  I set the text "e2e-group-creation@example.com" in the HTML element '[data-cy="field_email"]'
     And  I click on '[data-cy="button_confirm"]'
 

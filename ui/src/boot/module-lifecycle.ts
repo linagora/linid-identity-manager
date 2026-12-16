@@ -33,12 +33,19 @@ import OrganizationalUnitLifecyclePanel from 'components/panel/OrganizationalUni
 import { appConfig } from './config';
 import { defineBoot } from '#q-app';
 
+/** ACL file loaded when the configuration sets none: the one shipped with the application. */
+const DEFAULT_ACL_FILE = '/acl.js';
+
 /**
  * Application bootstrapping entry point.
  *
  * Delegates the whole Module Federation setup to the corelib: the remotes, module configuration files and extra zone
  * files declared in the application configuration are registered and loaded, the host-local components are made
  * available to zones, and all lifecycle phases are executed sequentially for each module.
+ *
+ * The ACL file (`aclFile`, `/acl.js` by default) is loaded, and its ACL functions registered, before the lifecycle
+ * phases. Its path is resolved against the root of the application, so that a relative path does not depend on the page
+ * the application was opened on. This boot runs after `auth`: the user is set when the `setup` of the file runs.
  *
  * The boot process is asynchronous and blocks application startup until all lifecycle phases have been completed.
  *
@@ -51,6 +58,10 @@ export default defineBoot(async ({ router }): Promise<void> => {
     remotes: appConfig.remotes,
     modules: appConfig.modules,
     extraZones: appConfig.extraZones,
+    aclFile: new URL(
+      appConfig.aclFile || DEFAULT_ACL_FILE,
+      window.location.origin
+    ).href,
     localComponents: {
       AccountLifecyclePanel,
       ExportApplicationScriptBtn,

@@ -15,7 +15,7 @@ Container_Boundary(bff, "UI server (BFF)") {
   Component(session_store, "LruSessionStore", "lru-cache", "In-memory session store: max sessions, TTL, auto-purge.")
   Component(auth, "Auth plugin", "@fastify/oauth2", "/auth/login, /auth/callback, /auth/logout, /auth/logged-out. Authorization code + PKCE, state & returnTo cookies, session ID regeneration, token refresh before expiry.")
   Component(proxies, "Proxies plugin", "@fastify/http-proxy", "/backend, /auth/me, /auth, /lin-pulsar… Refuses cross-site writes (CSRF, Sec-Fetch-Site / Origin), adds the Bearer access token and removes the cookie when withAccessToken.")
-  Component(static_files, "Static files plugin", "@fastify/static", "Serves the SPA, /assets (immutable cache), /avatars and /config.json (environment injected).")
+  Component(static_files, "Static files plugin", "@fastify/static", "Serves the SPA, /assets and remoteEntry-<hash>.js (immutable cache), /avatars, /config.json (environment injected) and the .js and .mjs files outside /assets, such as the ACL file /acl.js (revalidated, 404 when missing).")
 }
 
 Container_Ext(lemon, "LemonLDAP::NG", "LemonLDAP::NG 2.23", "OIDC IdP & SSO portal")
@@ -27,7 +27,7 @@ ContainerDb_Ext(avatars, "Avatars volume", "Filesystem", "Written by the API")
 
 Rel(browser, auth, "Login / logout", "HTTPS")
 Rel(browser, proxies, "API & userinfo calls, LinPulsar files", "HTTPS")
-Rel(browser, static_files, "SPA, config.json, avatars", "HTTPS")
+Rel(browser, static_files, "SPA, config.json, acl.js, avatars", "HTTPS")
 Rel(api, proxies, "JWKS (/auth/oauth2/jwks)", "HTTPS")
 
 Rel(auth, session, "Stores tokens")

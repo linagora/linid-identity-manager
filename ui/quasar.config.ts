@@ -22,6 +22,7 @@ export default defineConfig((ctx) => {
       'config',
       'axios',
       'auth',
+      'acl',
       'i18n',
       'module-lifecycle',
       'theme',

@@ -27,6 +27,10 @@
 package io.github.linagora.linid.im.api.controller;
 
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountMapper;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
@@ -34,14 +38,17 @@ import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUn
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
+import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -100,6 +107,16 @@ public class OrganizationalUnitController {
     private final OrganizationalUnitAccountMapper accountMapper;
 
     /**
+     * Service handling the managers of the organizational units, groups and applications.
+     */
+    private final ManagerService managerService;
+
+    /**
+     * Mapper for manager entity-to-DTO conversion.
+     */
+    private final ManagerMapper managerMapper;
+
+    /**
      * Resolver for paginated response HTTP status.
      */
     private final PagedResponseStatusResolver pagedResponseStatusResolver;
@@ -115,6 +132,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Create a new organizational unit")
     @ApiResponse(responseCode = "201", description = "Organizational unit successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Parent organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -218,6 +237,7 @@ public class OrganizationalUnitController {
     @ApiResponse(responseCode = "201", description = "Account successfully attached")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already attached",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to attach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit, account or role not found",
         content = @Content)
     public ResponseEntity<OrganizationalUnitAccountDTO> attachAccount(
@@ -243,6 +263,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Update the relationship between an account and an organizational unit")
     @ApiResponse(responseCode = "200", description = "Relationship successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account relationship",
+        content = @Content)
     @ApiResponse(responseCode = "404",
         description = "Organizational unit not found, account not attached or functional role not found",
         content = @Content)
@@ -268,6 +290,7 @@ public class OrganizationalUnitController {
     @DeleteMapping("/{organizationalUnitId}/accounts/{accountId}")
     @Operation(summary = "Detach an account from an organizational unit")
     @ApiResponse(responseCode = "204", description = "Account successfully detached")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to detach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found or account not attached",
         content = @Content)
     public ResponseEntity<Void> detachAccount(
@@ -277,6 +300,88 @@ public class OrganizationalUnitController {
         log.info("[{}] Received DELETE request to detach account {} from organizational unit {}",
             userPrincipal.getEmail(), accountId, organizationalUnitId);
         service.detachAccount(userPrincipal, organizationalUnitId, accountId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Retrieves the managers of an organizational unit using pagination and optional filtering.
+     *
+     * @param userPrincipal        the authenticated user performing the operation
+     * @param organizationalUnitId the organizational unit identifier
+     * @param filters              the filtering criteria
+     * @param pageable             pagination information
+     * @return the matching managers
+     */
+    @GetMapping("/{organizationalUnitId}/managers")
+    @Operation(summary = "Get all organizational unit managers with pagination and filtering")
+    @ApiResponse(responseCode = "200", description = "Full list of organizational unit managers")
+    @ApiResponse(responseCode = "206",
+        description = "Partial list of organizational unit managers (more pages available)")
+    @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
+    public ResponseEntity<Page<ManagerViewDTO>> findAllManagers(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID organizationalUnitId,
+        final ManagerViewQueryFilterDto filters,
+        final Pageable pageable) {
+        log.info("[{}] Received GET request for organizational unit {} managers with {}", userPrincipal.getEmail(),
+            organizationalUnitId, filters);
+
+        var pages = managerService.findAll(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT,
+                organizationalUnitId, filters, pageable)
+            .map(managerMapper::toDTO);
+
+        return pagedResponseStatusResolver.resolve(pages);
+    }
+
+    /**
+     * Adds a manager to an organizational unit.
+     *
+     * @param userPrincipal        the authenticated user performing the operation
+     * @param organizationalUnitId the organizational unit identifier
+     * @param record               the payload holding the identifier of the account to add as a manager
+     * @return the created manager with HTTP 201 status
+     */
+    @PostMapping("/{organizationalUnitId}/managers")
+    @Operation(summary = "Add a manager to an organizational unit")
+    @ApiResponse(responseCode = "201", description = "Manager successfully added")
+    @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
+        content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to name this manager", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Organizational unit or account not found",
+        content = @Content)
+    public ResponseEntity<ManagerDTO> addManager(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID organizationalUnitId,
+        @Valid @RequestBody final ManagerRecord record) {
+        log.info("[{}] Received POST request to add a manager to organizational unit {} with {}",
+            userPrincipal.getEmail(), organizationalUnitId, record);
+        var entity = managerService.add(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT,
+            organizationalUnitId, record);
+        return ResponseEntity.status(HttpStatus.CREATED).body(managerMapper.toDTO(entity));
+    }
+
+    /**
+     * Removes a manager from an organizational unit.
+     *
+     * @param userPrincipal        the authenticated user performing the operation
+     * @param organizationalUnitId the organizational unit identifier
+     * @param accountId            the manager account identifier
+     * @return an empty response with HTTP 204 status
+     */
+    @DeleteMapping("/{organizationalUnitId}/managers/{accountId}")
+    @Operation(summary = "Remove a manager from an organizational unit")
+    @ApiResponse(responseCode = "204", description = "Manager successfully removed")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to remove this manager", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Organizational unit or manager not found",
+        content = @Content)
+    public ResponseEntity<Void> removeManager(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID organizationalUnitId,
+        @PathVariable final UUID accountId) {
+        log.info("[{}] Received DELETE request to remove manager {} from organizational unit {}",
+            userPrincipal.getEmail(), accountId, organizationalUnitId);
+        managerService.remove(userPrincipal, ManagedResourceTypeEnum.ORGANIZATIONAL_UNIT, organizationalUnitId,
+            accountId);
         return ResponseEntity.noContent().build();
     }
 
@@ -292,6 +397,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Update the organizational unit")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -314,6 +421,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Suspend an organizational unit (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully suspended")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitViewDTO> suspend(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -337,6 +446,8 @@ public class OrganizationalUnitController {
     @Operation(summary = "Reactivate an organizational unit (lifts its suspension)")
     @ApiResponse(responseCode = "200", description = "Organizational unit successfully reactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<OrganizationalUnitViewDTO> reactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -358,6 +469,8 @@ public class OrganizationalUnitController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an organizational unit by ID")
     @ApiResponse(responseCode = "204", description = "Organizational unit successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this organizational unit",
+        content = @Content)
     @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

@@ -118,10 +118,17 @@ sync_api_linid_user
 ```
 
 `sync_api_linid_user` is the account of `sync-api` in the `linid` database, granted by
-`scripts/init_sync_api_linid_user.sql`.
+`scripts/init_sync_api_linid_user.sql`. It has the `BYPASSRLS` attribute, so that `sync-api` reads every row whatever
+the Row-Level Security policies of the `linid` tables: the API migrations do not know the name of this account.
+
+`linid_user`, the account of the API, is a member of the `linid_runtime_role` role, created here so that it can be
+granted before the migrations: only the members of this role can run the `SECURITY DEFINER` functions of the API
+migrations that read what the Row-Level Security policies hide.
 
 Each database is owned by its corresponding application role, except `sync_api`, owned by the administrator so that
-`sync_api_user` cannot create tables in it.
+`sync_api_user` cannot create tables in it. Only `linid_user` and `sync_api_linid_user` connect to `linid`, besides the
+administrator: a second barrier besides the migrations, which already revoke `EXECUTE` from `PUBLIC` on the
+`SECURITY DEFINER` functions of the API, such as `search_accounts()`.
 
 This provides logical separation between applications and avoids using the PostgreSQL superuser from application containers.
 
@@ -223,12 +230,51 @@ user10
 
 The accounts are created with generated UUIDs and development email addresses.
 
+It also creates `norole` (`00000000-0000-4000-8000-00000000a013`), an account without any role: it holds no global
+role and, attached to no organizational unit, no functional role. The E2E tests call with it the endpoints that every
+authenticated user can call.
+
 It also creates the technical account of `sync-api`, recorded as the author of its writes, with the fixed UUID
 `00000000-0000-4000-8000-00000000a012` set as `SYNC_TECHNICAL_ACCOUNT_ID` in the dev and E2E environments.
 
 The `account_status` table is also populated for the regular test users.
 
 The `admin` account intentionally does not receive an initial status entry. This allows specific application behavior, such as testing a missing account-status resource.
+
+`admin`, the account of most E2E scenarios, holds every global role, so that the Row-Level Security policies let it
+call every endpoint. It also manages the root organizational unit, and so every organizational unit, since no global
+role lets it update an organizational unit, change its status or attach accounts to it, and the seeded applications,
+since no global role lets it manage the rules and the roles of an application. It is not the SUPER_ADMIN, so its calls
+go through the policies, and its `*_ADMIN` roles make it a protected account, which only the SUPER_ADMIN updates.
+
+### Row-level security test accounts
+
+For the Row-Level Security scenarios, the script creates one account per global role and three managers, with a
+status and fixed UUIDs, attached to no organizational unit and to no group:
+
+| Account                      | UUID                                   | Global role                                          |
+| ---------------------------- | -------------------------------------- | ---------------------------------------------------- |
+| `rls-accounts-admin`         | `00000000-0000-4000-8000-00000000c001` | `ACCOUNTS_ADMIN`                                     |
+| `rls-accounts-auditor`       | `00000000-0000-4000-8000-00000000c002` | `ACCOUNTS_AUDITOR`                                   |
+| `rls-ou-admin`               | `00000000-0000-4000-8000-00000000c003` | `ORGANIZATIONAL_UNITS_ADMIN`                         |
+| `rls-ou-auditor`             | `00000000-0000-4000-8000-00000000c004` | `ORGANIZATIONAL_UNITS_AUDITOR`                       |
+| `rls-groups-admin`           | `00000000-0000-4000-8000-00000000c005` | `GROUPS_ADMIN`                                       |
+| `rls-groups-auditor`         | `00000000-0000-4000-8000-00000000c006` | `GROUPS_AUDITOR`                                     |
+| `rls-roles-admin`            | `00000000-0000-4000-8000-00000000c007` | `ROLES_ADMIN`                                        |
+| `rls-roles-auditor`          | `00000000-0000-4000-8000-00000000c008` | `ROLES_AUDITOR`                                      |
+| `rls-applications-admin`     | `00000000-0000-4000-8000-00000000c009` | `APPLICATIONS_ADMIN`                                 |
+| `rls-applications-auditor`   | `00000000-0000-4000-8000-00000000c00a` | `APPLICATIONS_AUDITOR`                               |
+| `rls-administrators-manager` | `00000000-0000-4000-8000-00000000c00b` | `ADMINISTRATORS_MANAGER`                             |
+| `rls-ou-manager`             | `00000000-0000-4000-8000-00000000c00c` | None, manager of the organizational unit `Company B` |
+| `rls-group-manager`          | `00000000-0000-4000-8000-00000000c00d` | None, manager of the group `IT Department`           |
+| `rls-application-manager`    | `00000000-0000-4000-8000-00000000c00e` | None, manager of the application `Intranet`          |
+
+All of them have a LemonLDAP::NG account (see [`scripts/init_lemon.sql`](#scriptsinit_lemonsql)), with which the
+`RowLevelSecurity*.feature` and `AccountSearch.feature` scenarios call the API.
+
+`superadmin` (`00000000-0000-4000-8000-00000000a014`) is the SUPER_ADMIN of the E2E environment, declared by
+`LINID_SUPER_ADMIN_SUB` in `docker/e2e/env/api.env`. In the development environment, it is an account without any
+role.
 
 ### Lifecycle/dialog test accounts
 
@@ -391,13 +437,34 @@ The table contains:
 | `mail`     | Email address                     |
 | `roles`    | Comma-separated development roles |
 
-The script creates the following test accounts:
+The script creates the following test logins, all with the password `password`. The last column tells what each one
+sees in the interface of the development and E2E environments, after the login (see the
+[access control of the interface](../../docs/configuration/ui/access-control.md)). Until the `LifecyclePanel` of
+LinPulsar replaces the two lifecycle panels of LinID, the lifecycle actions (suspend, deactivate, etc.) of an account
+or an organizational unit are shown to every user who opens it, "read-only" users included; the API refuses them to
+the users who cannot change it:
 
-```text
-admin
-user1
-user2
-```
+| Login                                        | LinID roles                                                                                                    | Interface                                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `admin`                                      | Every global role, manager of the root organizational unit and of the seeded applications; not the SUPER_ADMIN | Every tab, lands on the accounts                                                  |
+| `superadmin`                                 | SUPER_ADMIN in the E2E environment, no role in the development environment                                     | E2E: every tab; development: the Accounts tab, listing only their own account     |
+| `user1`, `user2`                             | No global role; functional role `MANAGER` in `Company A`, `Company B`                                          | The Accounts tab, listing only their own account, read-only                       |
+| `norole`                                     | None                                                                                                           | The Accounts tab, listing only their own account, read-only                       |
+| `rls-accounts-admin`, `rls-accounts-auditor` | `ACCOUNTS_ADMIN`, `ACCOUNTS_AUDITOR`                                                                           | Accounts, read-only for the auditor                                               |
+| `rls-ou-admin`                               | `ORGANIZATIONAL_UNITS_ADMIN`                                                                                   | Organizational units, created but not edited, and the roles read-only             |
+| `rls-ou-auditor`                             | `ORGANIZATIONAL_UNITS_AUDITOR`                                                                                 | Organizational units, read-only                                                   |
+| `rls-groups-admin`, `rls-groups-auditor`     | `GROUPS_ADMIN`, `GROUPS_AUDITOR`                                                                               | Groups, read-only for the auditor                                                 |
+| `rls-roles-admin`, `rls-roles-auditor`       | `ROLES_ADMIN`, `ROLES_AUDITOR`                                                                                 | Roles, read-only for the auditor                                                  |
+| `rls-applications-admin`                     | `APPLICATIONS_ADMIN`                                                                                           | Applications, without their rules and roles, changed by their managers only       |
+| `rls-applications-auditor`                   | `APPLICATIONS_AUDITOR`                                                                                         | Applications, read-only                                                           |
+| `rls-administrators-manager`                 | `ADMINISTRATORS_MANAGER`                                                                                       | Administrations                                                                   |
+| `rls-ou-manager`                             | Manager of `Company B`                                                                                         | Accounts, organizational units and groups of `Company B`, and the roles read-only |
+| `rls-group-manager`                          | Manager of `IT Department`                                                                                     | Groups: `IT Department` and its child groups                                      |
+| `rls-application-manager`                    | Manager of `Intranet`                                                                                          | Applications: `Intranet` only                                                     |
+| `noaccount`, `impostor`                      | No LinID account                                                                                               | None: E2E tests of the API only                                                   |
+
+`noaccount` and `impostor` have no LinID account and are only used by the E2E tests of the API, which check that it
+rejects their tokens, even though `impostor` carries the email of `admin`: do not use them to log in to the interface.
 
 All credentials in this script are intended exclusively for development/test environments.
 

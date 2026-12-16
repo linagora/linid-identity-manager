@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleGroupCreationPage",
+  "acl": ["canCreateGroup"],
   "remoteName": "LinPulsar",
   "entity": "groups",
   "lifecycleRemote": "LinPulsar/PageLifecycle",
@@ -50,16 +51,6 @@
             "input": "DynamicList",
             "inputSettings": {
               "route": "/organizational-units",
-              "optionLabel": "{{ name }}",
-              "optionValue": "{{ id }}",
-              "size": 50
-            }
-          },
-          {
-            "name": "applicationId",
-            "input": "DynamicList",
-            "inputSettings": {
-              "route": "/applications",
               "optionLabel": "{{ name }}",
               "optionValue": "{{ id }}",
               "size": 50

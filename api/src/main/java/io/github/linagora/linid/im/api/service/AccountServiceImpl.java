@@ -37,16 +37,20 @@ import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountView;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.GlobalRoleEnum;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.repository.AccountDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountGroupViewRepository;
@@ -68,15 +72,23 @@ import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
 
 /**
  * Implementation of {@link AccountService}.
@@ -104,6 +116,29 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class AccountServiceImpl implements AccountService {
+
+    /**
+     * Fewest characters of a search term, once trimmed.
+     */
+    private static final int SEARCH_TERM_MIN_LENGTH = 2;
+
+    /**
+     * Most characters of a search term, once trimmed.
+     */
+    private static final int SEARCH_TERM_MAX_LENGTH = 100;
+
+    /**
+     * Global roles whose holders name other accounts, and so may search any of them: the administrators manager and
+     * the accounts, organizational units, groups and applications administrators. The roles administrators and the
+     * auditors name nobody. Matches the roles of the can_search_accounts() database function.
+     */
+    private static final Set<String> SEARCHING_GLOBAL_ROLES = Set.of(
+        GlobalRoleEnum.ADMINISTRATORS_MANAGER.name(),
+        GlobalRoleEnum.ACCOUNTS_ADMIN.name(),
+        GlobalRoleEnum.ORGANIZATIONAL_UNITS_ADMIN.name(),
+        GlobalRoleEnum.GROUPS_ADMIN.name(),
+        GlobalRoleEnum.APPLICATIONS_ADMIN.name()
+    );
 
     /**
      * Repository for account persistence operations.
@@ -196,12 +231,23 @@ public class AccountServiceImpl implements AccountService {
      */
     private final SpringQueryExecutor executor;
 
+    /**
+     * Interceptor setting the RLS context of the calling user for the current transaction.
+     */
+    private final RlsInterceptor rlsInterceptor;
+
+    /**
+     * Service reading the permissions of the caller, to tell whether they may search accounts.
+     */
+    private final UserPermissionService userPermissionService;
+
     @Override
     public Account create(final UserPrincipal userPrincipal, final AccountRecord account) {
+        rlsInterceptor.securize(userPrincipal);
 
         accountCreationValidator.validate(account);
 
-        if (!roleRepository.existsById(account.roleId())) {
+        if (account.roleId() != null && !roleRepository.existsById(account.roleId())) {
             throw new ApiException(
                 HttpStatus.NOT_FOUND.value(),
                 I18nMessage.of("error.role.not_found", Map.of("id", account.roleId().toString()))
@@ -214,6 +260,10 @@ public class AccountServiceImpl implements AccountService {
 
         AccountStatus statusEntity = accountStatusMapper.toAccountStatus(account, userPrincipal, createdAccount);
         accountStatusRepository.save(statusEntity);
+
+        if (account.organizationalUnit() == null) {
+            return createdAccount;
+        }
 
         OrganizationalUnitAccount ouAccount = OrganizationalUnitAccount.builder()
             .organizationalUnitId(account.organizationalUnit())
@@ -232,6 +282,8 @@ public class AccountServiceImpl implements AccountService {
     public Page<AccountDistinctView> findAll(final UserPrincipal userPrincipal,
                                              final AccountViewQueryFilterDto filters,
                                              final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(AccountView.class, filters);
 
         return executor.findDistinctPageEntities(
@@ -248,6 +300,8 @@ public class AccountServiceImpl implements AccountService {
         final UserPrincipal userPrincipal,
         final AccountOrganizationalUnitViewQueryFilterDto filters,
         final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(AccountOrganizationalUnitView.class, filters);
 
         return accountOrganizationalUnitViewRepository.findAll(specification, pageable);
@@ -259,6 +313,8 @@ public class AccountServiceImpl implements AccountService {
         final UserPrincipal userPrincipal,
         final AccountGroupViewQueryFilterDto filters,
         final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(AccountGroupView.class, filters);
 
         return accountGroupViewRepository.findAll(specification, pageable);
@@ -267,6 +323,8 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional(readOnly = true)
     public AccountDistinctView findById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         return accountDistinctViewRepository.findFirstById(id)
             .orElseThrow(() -> new ApiException(
                 HttpStatus.NOT_FOUND.value(),
@@ -276,7 +334,61 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<AccountSearchResultProjection> search(final UserPrincipal userPrincipal, final String term,
+                                                     final Pageable pageable) {
+        var raw = Objects.requireNonNullElse(term, "");
+        // PostgreSQL rejects a NUL character with an error: refuse every control character as a bad request instead.
+        // Checked before strip(), which would remove tabs and line breaks and turn such a term into a search of all.
+        if (raw.chars().anyMatch(Character::isISOControl)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.search.term_control_character"));
+        }
+
+        var trimmed = raw.strip();
+        // Counts characters, not UTF-16 units: an emoji is one character.
+        var length = trimmed.codePointCount(0, trimmed.length());
+
+        // An empty term finds every account: only a term the caller typed has to be long enough.
+        if ((length > 0 && length < SEARCH_TERM_MIN_LENGTH) || length > SEARCH_TERM_MAX_LENGTH) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.search.term_length",
+                    Map.of("min", SEARCH_TERM_MIN_LENGTH, "max", SEARCH_TERM_MAX_LENGTH))
+            );
+        }
+
+        if (!canSearchAccounts(userPermissionService.findByUser(userPrincipal))) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+
+        rlsInterceptor.securize(userPrincipal);
+
+        // The query fixes the order: a sort asked by the caller would be appended after it.
+        return accountRepository.search(StringUtils.defaultIfEmpty(trimmed, null),
+            PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+    }
+
+    /**
+     * Tells whether the caller names other accounts, and so may search any of them: the SUPER_ADMIN, the
+     * administrators manager, the accounts, organizational units, groups and applications administrators, and the
+     * managers of an organizational unit, a group or an application.
+     *
+     * @param permissions the permissions of the caller
+     * @return true when the caller may search accounts
+     */
+    private static boolean canSearchAccounts(final UserPermissionsDTO permissions) {
+        return permissions.isSuperAdmin()
+            || permissions.getGlobalRoles().stream().anyMatch(SEARCHING_GLOBAL_ROLES::contains)
+            || !permissions.getOrganizationalUnitIds().isEmpty()
+            || !permissions.getGroupIds().isEmpty()
+            || !permissions.getApplicationIds().isEmpty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void existsById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (accountRepository.existsById(id)) {
             return;
         }
@@ -288,9 +400,37 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void existsAsReference(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        if (accountRepository.existsById(id) || accountRepository.accountExists(id)) {
+            return;
+        }
+
+        throw new ApiException(
+            HttpStatus.NOT_FOUND.value(),
+            I18nMessage.of("error.account.not_found", Map.of("id", id.toString()))
+        );
+    }
+
+    @Override
+    public void ensureChangeable(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
+        existsById(userPrincipal, id);
+
+        if (accountRepository.findForUpdateById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN.value(), I18nMessage.of("error.access.denied"));
+        }
+    }
+
+    @Override
     public AccountDistinctView update(final UserPrincipal userPrincipal,
                                       final UUID accountId,
                                       final AccountUpdateRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         Account account = accountRepository.findById(accountId)
             .orElseThrow(() -> new ApiException(
                 HttpStatus.NOT_FOUND.value(),
@@ -300,48 +440,65 @@ public class AccountServiceImpl implements AccountService {
         accountRepository.findAccountByEmail(record.email())
             .filter(other -> !other.getId().equals(accountId))
             .ifPresent(other -> {
-                throw new ApiException(
-                    HttpStatus.BAD_REQUEST.value(),
-                    I18nMessage.of("error.account.email_already_used", Map.of("email", record.email()))
-                );
-            });
-
-        accountRepository.findAccountByExternalId(record.externalId())
-            .filter(other -> !other.getId().equals(accountId))
-            .ifPresent(other -> {
-                throw new ApiException(
-                    HttpStatus.BAD_REQUEST.value(),
-                    I18nMessage.of("error.account.external_id_already_used",
-                        Map.of("externalId", record.externalId()))
-                );
+                throw emailAlreadyUsed(record.email());
             });
 
         accountMapper.applyUpdate(account, record, userPrincipal.getId());
-        accountRepository.saveAndFlush(account);
+
+        // The check above only finds the accounts that the caller can read, while the unique constraint covers all of
+        // them; a concurrent request can also take the email after the check.
+        try {
+            accountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw emailAlreadyUsed(record.email());
+            }
+
+            throw e;
+        }
 
         return findById(userPrincipal, accountId);
     }
 
+    /**
+     * Builds the error of an email already used by another account.
+     *
+     * @param email the email already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException emailAlreadyUsed(final String email) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of("error.account.email_already_used", Map.of("email", email))
+        );
+    }
+
     @Override
     public void deleteById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         findById(userPrincipal, id);
         accountRepository.deleteById(id);
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public Optional<Account> getAccountByEmail(final String email) {
-        if (StringUtils.isBlank(email)) {
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+    public Optional<Account> getAccountByExternalId(final String externalId) {
+        if (StringUtils.isBlank(externalId)) {
             return Optional.empty();
         }
 
-        return accountRepository.findAccountByEmail(email.toLowerCase());
+        rlsInterceptor.securizeAsSystem();
+
+        return accountRepository.findAccountByExternalId(externalId);
     }
 
     @Override
     public AccountDistinctView suspend(final UserPrincipal userPrincipal,
                                final UUID accountId,
                                final AccountSuspensionRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureAccountExists(accountId);
         AccountStatus status = loadStatus(accountId);
 
@@ -357,6 +514,8 @@ public class AccountServiceImpl implements AccountService {
     public AccountDistinctView deactivate(final UserPrincipal userPrincipal,
                                   final UUID accountId,
                                   final AccountDeactivationRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureAccountExists(accountId);
         AccountStatus status = loadStatus(accountId);
 
@@ -376,6 +535,8 @@ public class AccountServiceImpl implements AccountService {
     public AccountDistinctView reactivate(final UserPrincipal userPrincipal,
                                   final UUID accountId,
                                   final AccountReactivationRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureAccountExists(accountId);
         AccountStatus status = loadStatus(accountId);
 
@@ -416,6 +577,8 @@ public class AccountServiceImpl implements AccountService {
     public AccountDistinctView updateValidity(final UserPrincipal userPrincipal,
                                       final UUID accountId,
                                       final AccountValidityRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureAccountExists(accountId);
         AccountStatus status = loadStatus(accountId);
 
@@ -435,6 +598,8 @@ public class AccountServiceImpl implements AccountService {
     public AccountDistinctView updateActivation(final UserPrincipal userPrincipal,
                                         final UUID accountId,
                                         final AccountActivationRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureAccountExists(accountId);
         AccountStatus status = loadStatus(accountId);
 

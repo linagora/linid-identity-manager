@@ -30,6 +30,7 @@ import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountView;
 import java.util.UUID;
 import org.mapstruct.CollectionMappingStrategy;
@@ -72,9 +73,9 @@ public interface AccountMapper {
      * Applies the editable fields of an {@link AccountUpdateRecord} to an existing {@link Account}
      * entity.
      *
-     * <p>Only {@code externalId}, {@code lastname}, {@code firstname}, {@code email},
-     * {@code extraParameters} and the updater's identifier ({@code updatedBy}) are written; every
-     * other field, including the audit timestamps managed by the database, is left untouched.
+     * <p>Only {@code lastname}, {@code firstname}, {@code email}, {@code extraParameters} and the
+     * updater's identifier ({@code updatedBy}) are written; every other field, including
+     * {@code externalId} and the audit timestamps managed by the database, is left untouched.
      * {@code extraParameters} is only written when present in the record, so callers that do not
      * send it — such as the profile panel edition dialog — preserve the stored value.</p>
      *
@@ -88,7 +89,7 @@ public interface AccountMapper {
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "insertDate", ignore = true)
     @Mapping(target = "updateDate", ignore = true)
-    @Mapping(target = "externalId", source = "record.externalId")
+    @Mapping(target = "externalId", ignore = true)
     @Mapping(target = "lastname", source = "record.lastname")
     @Mapping(target = "firstname", source = "record.firstname")
     @Mapping(target = "email", source = "record.email")
@@ -121,4 +122,12 @@ public interface AccountMapper {
      * @return the corresponding account view DTO.
      */
     AccountViewDTO toDTO(AccountDistinctView accountView);
+
+    /**
+     * Converts an account found by a search to an {@link AccountSearchResultDTO}.
+     *
+     * @param result the account found by the search
+     * @return the corresponding DTO, holding the identity of the account only
+     */
+    AccountSearchResultDTO toDTO(AccountSearchResultProjection result);
 }

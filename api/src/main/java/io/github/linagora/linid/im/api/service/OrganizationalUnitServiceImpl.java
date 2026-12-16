@@ -37,6 +37,7 @@ import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUn
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitStatusMapper;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountView;
@@ -45,7 +46,7 @@ import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDisti
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
+import io.github.linagora.linid.im.api.persistence.repository.ManagerRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRelationRepository;
@@ -59,12 +60,17 @@ import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
+import jakarta.annotation.PostConstruct;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -73,13 +79,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
+
 /**
  * Default implementation of {@link OrganizationalUnitService}.
  *
  * <p>Provides access and management operations for organizational units and
  * their hierarchical relations.
- * <p>The root organizational unit is lazily initialized and cached after the
- * first successful lookup.
+ * <p>The root organizational unit is loaded once at startup.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -107,9 +115,14 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     private final OrganizationalUnitAccountRepository organizationalUnitAccountRepository;
 
     /**
-     * Repository used to check the existence of accounts to attach.
+     * Repository used to tell whether an account manages an organizational unit.
      */
-    private final AccountRepository accountRepository;
+    private final ManagerRepository managerRepository;
+
+    /**
+     * Service used to check the existence of accounts to attach.
+     */
+    private final AccountService accountService;
 
     /**
      * Repository used to check the existence of the functional role held by an attached account.
@@ -163,48 +176,51 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     private final SpringQueryExecutor executor;
 
     /**
-     * Cached root organizational unit instance.
-     * <p>Declared as {@code volatile} to ensure visibility across threads when
-     * lazily initialized using double-checked locking.
+     * Interceptor setting the RLS context of the calling user for the current transaction.
      */
-    private volatile OrganizationalUnit root;
+    private final RlsInterceptor rlsInterceptor;
 
     /**
-     * Returns the root organizational unit.
-     * <p>The root entity is lazily initialized on the first access and then cached
-     * for subsequent calls.
-     *
-     * @return the root organizational unit
-     * @throws ApiException if the root organizational unit cannot be found
+     * Transaction manager starting the transaction in which the root organizational unit is read.
      */
-    public OrganizationalUnit getRoot() {
-        if (root == null) {
-            synchronized (this) {
-                if (root == null) {
-                    root = initRoot();
-                }
-            }
-        }
-        return root;
-    }
+    private final PlatformTransactionManager transactionManager;
 
     /**
-     * Loads the root organizational unit from persistence storage.
+     * Root organizational unit, loaded once at startup by {@link #loadRoot()}.
+     */
+    @Getter
+    private OrganizationalUnit root;
+
+    /**
+     * Loads the root organizational unit at startup.
      *
-     * @return the root organizational unit
+     * <p>Loading it at startup rather than on the first call means that a user's transaction never has to open a
+     * second transaction, and take a second pooled connection, to read it. No user is bound to the startup, so it is
+     * read in a system RLS context.</p>
+     *
      * @throws ApiException if no root organizational unit exists
      */
-    private OrganizationalUnit initRoot() {
-        return organizationalUnitRepository.findByNameAndType("root", "root")
-            .orElseThrow(() -> new ApiException(
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                I18nMessage.of("error.organizational.unit.root.not_found")
-            ));
+    @PostConstruct
+    public void loadRoot() {
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.setReadOnly(true);
+
+        root = transaction.execute(status -> {
+            rlsInterceptor.securizeAsSystem();
+
+            return organizationalUnitRepository.findByNameAndType("root", "root")
+                .orElseThrow(() -> new ApiException(
+                    HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                    I18nMessage.of("error.organizational.unit.root.not_found")
+                ));
+        });
     }
 
     @Override
     public OrganizationalUnit create(final UserPrincipal userPrincipal,
                                      final OrganizationalUnitRecord organizationalUnit) {
+        rlsInterceptor.securize(userPrincipal);
+
         if ("root".equalsIgnoreCase(organizationalUnit.name()) || "root".equalsIgnoreCase(organizationalUnit.type())) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
@@ -216,18 +232,22 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
 
         if (organizationalUnitRepository.findByNameAndType(organizationalUnit.name(), organizationalUnit.type())
             .isPresent()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of(
-                    "error.organizational.unit.already_exists",
-                    Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
-                )
-            );
+            throw alreadyExists(organizationalUnit);
         }
 
         var entity = mapper.toEntity(organizationalUnit, userPrincipal);
 
-        entity = organizationalUnitRepository.save(entity);
+        // The check above only finds the organizational units that the caller can read, while the unique constraint
+        // covers all of them; a concurrent request can also take the name and type after the check.
+        try {
+            entity = organizationalUnitRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw alreadyExists(organizationalUnit);
+            }
+
+            throw e;
+        }
 
         var relation = relationMapper.toEntity(entity, parent, userPrincipal);
 
@@ -238,6 +258,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
 
     @Override
     public void existsById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (organizationalUnitRepository.existsById(id)) {
             return;
         }
@@ -249,7 +271,19 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean isManagedBy(final UserPrincipal userPrincipal,
+                               final UUID organizationalUnitId,
+                               final UUID accountId) {
+        rlsInterceptor.securize(userPrincipal);
+
+        return managerRepository.isManagerOfOrganizationalUnitOrAncestor(accountId, organizationalUnitId);
+    }
+
+    @Override
     public OrganizationalUnit findById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         return organizationalUnitRepository.findById(id)
             .orElseThrow(() -> new ApiException(
                 HttpStatus.NOT_FOUND.value(),
@@ -259,6 +293,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
 
     @Override
     public OrganizationalUnitDistinctView findViewById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         return organizationalUnitDistinctViewRepository.findFirstById(id)
             .orElseThrow(() -> new ApiException(
                 HttpStatus.NOT_FOUND.value(),
@@ -270,6 +306,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     public Page<OrganizationalUnitDistinctView> findAll(final UserPrincipal userPrincipal,
                                                         final OrganizationalUnitViewQueryFilterDto filters,
                                                         final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(OrganizationalUnitView.class, filters);
 
         return executor.findDistinctPageEntities(
@@ -285,6 +323,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         final UserPrincipal userPrincipal,
         final OrganizationalUnitAccountViewQueryFilterDto filters,
         final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(OrganizationalUnitAccountView.class, filters);
 
         return organizationalUnitAccountViewRepository.findAll(specification, pageable);
@@ -295,15 +335,10 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         final UserPrincipal userPrincipal,
         final UUID organizationalUnitId,
         final OrganizationalUnitAccountRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         existsById(userPrincipal, organizationalUnitId);
-
-        if (!accountRepository.existsById(record.accountId())) {
-            throw new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.account.not_found", Map.of("id", record.accountId().toString()))
-            );
-        }
-
+        accountService.existsAsReference(userPrincipal, record.accountId());
         assertRoleExists(record.roleId());
 
         if (organizationalUnitAccountRepository.existsByOrganizationalUnitIdAndAccountId(
@@ -333,6 +368,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         final UUID organizationalUnitId,
         final UUID accountId,
         final OrganizationalUnitAccountUpdateRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         existsById(userPrincipal, organizationalUnitId);
 
         var entity = findRelation(organizationalUnitId, accountId);
@@ -370,6 +407,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     public void detachAccount(final UserPrincipal userPrincipal,
                               final UUID organizationalUnitId,
                               final UUID accountId) {
+        rlsInterceptor.securize(userPrincipal);
+
         existsById(userPrincipal, organizationalUnitId);
 
         organizationalUnitAccountRepository.delete(findRelation(organizationalUnitId, accountId));
@@ -395,6 +434,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
 
     @Override
     public void deleteById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (getRoot().getId().equals(id)) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
@@ -411,6 +452,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     public OrganizationalUnit update(final UserPrincipal userPrincipal,
                                      final UUID id,
                                      final OrganizationalUnitRecord organizationalUnit) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (getRoot().getId().equals(id)) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
@@ -433,13 +476,7 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
         ));
 
         if (!organizationalUnitRepository.findAll(specifications).isEmpty()) {
-            throw new ApiException(
-                HttpStatus.BAD_REQUEST.value(),
-                I18nMessage.of(
-                    "error.organizational.unit.already_exists",
-                    Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
-                )
-            );
+            throw alreadyExists(organizationalUnit);
         }
 
         var entity = findById(userPrincipal, id);
@@ -451,13 +488,41 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
             entity.setExtraParameters(organizationalUnit.extraParameters());
         }
 
-        return organizationalUnitRepository.save(entity);
+        // The check above only finds the organizational units that the caller can read, while the unique constraint
+        // covers all of them; a concurrent request can also take the name and type after the check.
+        try {
+            return organizationalUnitRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw alreadyExists(organizationalUnit);
+            }
+
+            throw e;
+        }
+    }
+
+    /**
+     * Builds the error of a name and type already used by another organizational unit.
+     *
+     * @param organizationalUnit the organizational unit whose name and type are already used
+     * @return the API exception with HTTP 400 status
+     */
+    private ApiException alreadyExists(final OrganizationalUnitRecord organizationalUnit) {
+        return new ApiException(
+            HttpStatus.BAD_REQUEST.value(),
+            I18nMessage.of(
+                "error.organizational.unit.already_exists",
+                Map.of("name", organizationalUnit.name(), "type", organizationalUnit.type())
+            )
+        );
     }
 
     @Override
     public OrganizationalUnitDistinctView suspend(final UserPrincipal userPrincipal,
                                                   final UUID id,
                                                   final OrganizationalUnitSuspensionRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureOrganizationalUnitExists(id);
         OrganizationalUnitStatus status = loadStatus(id);
 
@@ -473,6 +538,8 @@ public class OrganizationalUnitServiceImpl implements OrganizationalUnitService 
     public OrganizationalUnitDistinctView reactivate(final UserPrincipal userPrincipal,
                                                      final UUID id,
                                                      final OrganizationalUnitReactivationRecord record) {
+        rlsInterceptor.securize(userPrincipal);
+
         ensureOrganizationalUnitExists(id);
         OrganizationalUnitStatus status = loadStatus(id);
 

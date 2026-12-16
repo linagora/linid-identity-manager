@@ -46,6 +46,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -116,6 +117,14 @@ public class AccountDistinctView extends AbstractViewEntity {
      */
     @Column(name = "organizational_units", nullable = false)
     private String organizationalUnits;
+
+    /**
+     * Identifiers of the organizational units to which the account belongs, ordered by organizational unit name.
+     * Empty when the account belongs to no organizational unit.
+     */
+    @Column(name = "organizational_unit_ids", nullable = false, columnDefinition = "uuid[]")
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    private List<UUID> organizationalUnitIds;
 
     /**
      * Time range during which the account is considered valid. {@code null} when no status row exists.
@@ -198,6 +207,14 @@ public class AccountDistinctView extends AbstractViewEntity {
     private Integer daysBeforeDeactivation;
 
     /**
+     * Whether the account holds an administrator role (SUPER_ADMIN, ADMINISTRATORS_MANAGER or a {@code *_ADMIN}
+     * global role). Such an account is protected: only the SUPER_ADMIN can update it. {@code null} when the account is
+     * out of the update scope of the caller, as for the auditors.
+     */
+    @Column(name = "has_administrator_role")
+    private Boolean hasAdministratorRole;
+
+    /**
      * Creates an account view with its audit information, identity information, organizational unit membership,
      * lifecycle information, status, and state change details.
      *
@@ -217,6 +234,7 @@ public class AccountDistinctView extends AbstractViewEntity {
      * @param extraParameters additional deployment-specific attributes stored as JSON.
      * @param organizationalUnits the names of the organizational units to which the account belongs,
      *                             represented as a comma-separated list.
+     * @param organizationalUnitIds the identifiers of the organizational units to which the account belongs.
      * @param validityPeriod the time range during which the account is considered valid.
      * @param suspensionPeriod the time range during which the account is suspended.
      * @param activationAt the timestamp when the account was activated or reactivated.
@@ -230,6 +248,8 @@ public class AccountDistinctView extends AbstractViewEntity {
      * @param status the computed current status of the account.
      * @param daysBeforeDeactivation the number of calendar days remaining before the upper bound of the validity
      *                               period; may be negative when the validity period has expired.
+     * @param hasAdministratorRole whether the account holds an administrator role; {@code null} when the account is
+     *                             out of the update scope of the caller.
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
     public AccountDistinctView(final String createdBy,
@@ -243,6 +263,7 @@ public class AccountDistinctView extends AbstractViewEntity {
                                final String email,
                                final Map<String, Object> extraParameters,
                                final String organizationalUnits,
+                               final List<UUID> organizationalUnitIds,
                                final Range<ZonedDateTime> validityPeriod,
                                final Range<ZonedDateTime> suspensionPeriod,
                                final OffsetDateTime activationAt,
@@ -254,7 +275,8 @@ public class AccountDistinctView extends AbstractViewEntity {
                                final String deactivationComment,
                                final String reactivationComment,
                                final AccountStatusEnum status,
-                               final Integer daysBeforeDeactivation) {
+                               final Integer daysBeforeDeactivation,
+                               final Boolean hasAdministratorRole) {
         super(createdBy, updatedBy, insertDate, updateDate);
         this.id = id;
         this.externalId = externalId;
@@ -263,6 +285,7 @@ public class AccountDistinctView extends AbstractViewEntity {
         this.email = email;
         this.extraParameters = extraParameters;
         this.organizationalUnits = organizationalUnits;
+        this.organizationalUnitIds = organizationalUnitIds;
         this.validityPeriod = validityPeriod;
         this.suspensionPeriod = suspensionPeriod;
         this.activationAt = activationAt;
@@ -275,5 +298,6 @@ public class AccountDistinctView extends AbstractViewEntity {
         this.reactivationComment = reactivationComment;
         this.status = status;
         this.daysBeforeDeactivation = daysBeforeDeactivation;
+        this.hasAdministratorRole = hasAdministratorRole;
     }
 }

@@ -34,17 +34,19 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
 import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * Request payload for creating a new account.
  *
- * @param externalId     external identifier (e.g. OIDC sub)
+ * @param externalId     external identifier (e.g. OIDC sub), trimmed
  * @param lastname       last name of the account holder
  * @param firstname      first name of the account holder
  * @param email          email address, must be valid format
  * @param validityPeriod time range during which the account is valid
- * @param organizationalUnit Organizational unit uuid to which the account belongs
- * @param roleId         identifier of the functional role held by the account within its organizational unit
+ * @param organizationalUnit optional organizational unit uuid to which the account is attached, none when null
+ * @param roleId         optional identifier of the functional role held by the account within its organizational
+ *                       unit, given only with the organizational unit
  * @param extraParameters additional deployment-specific attributes stored as JSON.
  */
 @Schema(description = "Request payload for creating a new account")
@@ -64,14 +66,22 @@ public record AccountRecord(
     @NotNull @Schema(description = "Time range during which the account is valid")
     PeriodRecord validityPeriod,
 
-    @NotNull @Schema(description = "Organizational unit uuid to which the account belongs")
+    @Schema(description = "Optional organizational unit uuid to which the account is attached")
     UUID organizationalUnit,
 
-    @NotNull
-    @Schema(description = "Identifier of the functional role held by the account within its organizational unit")
+    @Schema(description = "Optional identifier of the functional role held by the account within its organizational "
+        + "unit, given only with the organizational unit")
     UUID roleId,
 
     @Schema(description = "Additional deployment-specific attributes stored as JSON")
     Map<String, Object> extraParameters
 ) {
+
+    /**
+     * Trims the external identifier: the authentication matches it exactly against the {@code sub} claim of the
+     * access token, so a stray space would lock the account holder out.
+     */
+    public AccountRecord {
+        externalId = StringUtils.trim(externalId);
+    }
 }

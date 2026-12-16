@@ -2,6 +2,7 @@ Feature: Test homepage
 
   ################## Application Display ##################
   ## 101 Should display application title, icon, and version
+  ## 102 Should land on the first tab after the login and open the homepage from the logo
 
   ################## Header Profile Menu ##################
   ## 201 Should display user's information in the user profile menu
@@ -23,8 +24,13 @@ Feature: Test homepage
   ################## Application Display #############
   ####################################################
 
+  ## 102 Should land on the first tab after the login and open the homepage from the logo
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+    When I click on '[data-cy="application_logo"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/"
+
   ## 101 Should display application title, icon, and version
-    Then I expect the HTML element '[data-cy="home-page"]' to be visible
+    And  I expect the HTML element '[data-cy="home-page"]' to be visible
     And  I expect the HTML element '[data-cy="application_title"]' contains 'LinID Identity Manager'
     And  I expect the HTML element '[data-cy="application_logo"]' to be visible
     And  I expect the HTML element '[data-cy="application_version"]' contains "Version de développement"
@@ -68,6 +74,8 @@ Feature: Test homepage
   ####################################################
 
   ## 301 Should display all home page sections
+    When I click on '[data-cy="application_title"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/"
     And I expect the HTML element '[data-cy="home-page-intro"]' exists
     And I expect the HTML element '[data-cy="home-page-intro"]' contains "LinID Identity Manager"
     And I expect the HTML element '[data-cy="home-page-opensource"]' exists

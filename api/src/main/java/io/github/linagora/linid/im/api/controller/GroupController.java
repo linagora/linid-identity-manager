@@ -35,11 +35,18 @@ import io.github.linagora.linid.im.api.model.group.GroupDTO;
 import io.github.linagora.linid.im.api.model.group.GroupMapper;
 import io.github.linagora.linid.im.api.model.group.GroupRecord;
 import io.github.linagora.linid.im.api.model.group.GroupViewDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.GroupViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
 import io.github.linagora.linid.im.api.service.GroupService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -97,6 +104,16 @@ public class GroupController {
     private final GroupAccountMapper groupAccountMapper;
 
     /**
+     * Service handling the managers of the organizational units, groups and applications.
+     */
+    private final ManagerService managerService;
+
+    /**
+     * Mapper for manager entity-to-DTO conversion.
+     */
+    private final ManagerMapper managerMapper;
+
+    /**
      * Resolver for paginated response HTTP status.
      */
     private final PagedResponseStatusResolver pagedResponseStatusResolver;
@@ -112,8 +129,9 @@ public class GroupController {
     @Operation(summary = "Create a new group")
     @ApiResponse(responseCode = "201", description = "Group successfully created")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Referenced parent group, organizational unit or application"
-        + " not found", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to create this group", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Referenced parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> create(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @Valid @RequestBody final GroupRecord group) {
@@ -208,6 +226,7 @@ public class GroupController {
     @ApiResponse(responseCode = "201", description = "Account successfully attached")
     @ApiResponse(responseCode = "400", description = "Invalid request body or account already attached",
         content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to attach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group or account not found", content = @Content)
     public ResponseEntity<GroupAccountDTO> attachAccount(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -230,6 +249,7 @@ public class GroupController {
     @DeleteMapping("/{groupId}/accounts/{accountId}")
     @Operation(summary = "Detach an account from a group")
     @ApiResponse(responseCode = "204", description = "Account successfully detached")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to detach this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group not found or account not attached", content = @Content)
     public ResponseEntity<Void> detachAccount(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -238,6 +258,82 @@ public class GroupController {
         log.info("[{}] Received DELETE request to detach account {} from group {}", userPrincipal.getEmail(),
             accountId, groupId);
         groupService.detachAccount(userPrincipal, groupId, accountId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Retrieves a paginated and optionally filtered list of the managers of a group.
+     *
+     * @param userPrincipal the authenticated user
+     * @param groupId       the group UUID
+     * @param filters       generated filter DTO from query parameters
+     * @param pageable      pagination parameters
+     * @return a page of group manager view DTOs
+     */
+    @GetMapping("/{groupId}/managers")
+    @Operation(summary = "Get all group managers with pagination and filtering")
+    @ApiResponse(responseCode = "200", description = "Full list of group managers")
+    @ApiResponse(responseCode = "206", description = "Partial list of group managers (more pages available)")
+    @ApiResponse(responseCode = "404", description = "Group not found", content = @Content)
+    public ResponseEntity<Page<ManagerViewDTO>> findAllManagers(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID groupId,
+        final ManagerViewQueryFilterDto filters,
+        final Pageable pageable) {
+        log.info("[{}] Received GET request for group {} managers with {}", userPrincipal.getEmail(), groupId,
+            filters);
+
+        var pages = managerService.findAll(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, filters, pageable)
+            .map(managerMapper::toDTO);
+
+        return pagedResponseStatusResolver.resolve(pages);
+    }
+
+    /**
+     * Adds a manager to a group.
+     *
+     * @param userPrincipal the authenticated user
+     * @param groupId       the group UUID
+     * @param record        the payload holding the identifier of the account to add as a manager
+     * @return the created manager with HTTP 201 status
+     */
+    @PostMapping("/{groupId}/managers")
+    @Operation(summary = "Add a manager to a group")
+    @ApiResponse(responseCode = "201", description = "Manager successfully added")
+    @ApiResponse(responseCode = "400", description = "Invalid request body or account already manager",
+        content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to name this manager", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Group or account not found", content = @Content)
+    public ResponseEntity<ManagerDTO> addManager(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID groupId,
+        @Valid @RequestBody final ManagerRecord record) {
+        log.info("[{}] Received POST request to add a manager to group {} with {}", userPrincipal.getEmail(),
+            groupId, record);
+        var entity = managerService.add(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, record);
+        return ResponseEntity.status(HttpStatus.CREATED).body(managerMapper.toDTO(entity));
+    }
+
+    /**
+     * Removes a manager from a group.
+     *
+     * @param userPrincipal the authenticated user
+     * @param groupId       the group UUID
+     * @param accountId     the manager account UUID
+     * @return an empty response with HTTP 204 status
+     */
+    @DeleteMapping("/{groupId}/managers/{accountId}")
+    @Operation(summary = "Remove a manager from a group")
+    @ApiResponse(responseCode = "204", description = "Manager successfully removed")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to remove this manager", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Group or manager not found", content = @Content)
+    public ResponseEntity<Void> removeManager(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID groupId,
+        @PathVariable final UUID accountId) {
+        log.info("[{}] Received DELETE request to remove manager {} from group {}", userPrincipal.getEmail(),
+            accountId, groupId);
+        managerService.remove(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, accountId);
         return ResponseEntity.noContent().build();
     }
 
@@ -253,8 +349,9 @@ public class GroupController {
     @Operation(summary = "Update a group")
     @ApiResponse(responseCode = "200", description = "Group successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Group, parent group, organizational unit or application not"
-        + " found", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this group", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Group, parent group or organizational unit not found",
+        content = @Content)
     public ResponseEntity<GroupDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id,
@@ -274,6 +371,7 @@ public class GroupController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a group by ID")
     @ApiResponse(responseCode = "204", description = "Group successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this group", content = @Content)
     @ApiResponse(responseCode = "404", description = "Group not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

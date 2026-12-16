@@ -9,19 +9,22 @@
       "applications.json",
       "organizational-units.json",
       "roles.json",
-      "groups.json"
+      "groups.json",
+      "administrations.json"
     ]
   },
   "immediateActionDelay": 60,
   "themeVariables": {
-    "primary": "#1976d2",
-    "secondary": "#26a69a",
-    "accent": "#9c27b0",
-    "dark": "#1d1d1d",
-    "positive": "#21ba45",
-    "negative": "#c10015",
-    "info": "#31ccec",
-    "warning": "#f2c037"
+    "primary": "#0A84FF",
+    "secondary": "#64748B",
+    "accent": "#6E56CF",
+    "dark": "#0F1B33",
+    "positive": "#12B76A",
+    "negative": "#F04438",
+    "info": "#0BA5EC",
+    "warning": "#F79009",
+    "background": "#F3F6FB",
+    "background-search-bar": "#EEF3FA"
   },
   "remotes": [
     {
@@ -52,7 +55,8 @@
     "design/role-creation.json",
     "design/groups-page.json",
     "design/group-creation.json",
-    "design/group-details.json"
+    "design/group-details.json",
+    "design/administrations-page.json"
   ],
   "accountLifecycleFields": {
     "suspension.immediate": [

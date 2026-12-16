@@ -27,8 +27,10 @@
 package io.github.linagora.linid.im.api.persistence.repository;
 
 import io.github.linagora.linid.im.api.persistence.model.Application;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -66,6 +68,16 @@ public interface ApplicationRepository extends JpaRepository<Application, UUID>,
     List<Application> findByDeployedAtIsNullAndScriptIsNotNull();
 
     /**
+     * Finds an application and locks it for update. PostgreSQL applies the UPDATE policies of the row-level security to
+     * a row locked for update: the application is not returned when the caller can read it but not change it.
+     *
+     * @param id the identifier of the application
+     * @return the locked application, or empty when it does not exist or the caller cannot change it
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Application> findForUpdateById(UUID id);
+
+    /**
      * Updates the OPA policy fields of an application directly, bypassing Hibernate's version-managed entity
      * save path which is incompatible with {@code @DynamicInsert} + {@code @Version} + {@code @Generated} in
      * Hibernate 7.4.x.
@@ -73,11 +85,13 @@ public interface ApplicationRepository extends JpaRepository<Application, UUID>,
      * @param id       the application UUID
      * @param script   the new OPA Rego policy script
      * @param checksum the SHA-256 checksum of the script
+     * @return the number of updated rows: 0 when the application no longer exists or when the row-level security
+     *     policies forbid the caller to change it
      */
     @Modifying(clearAutomatically = true)
     @Query(
         "UPDATE Application a SET a.script = :script, a.scriptChecksum = :checksum, a.deployedAt = null"
             + " WHERE a.id = :id"
     )
-    void updatePolicy(@Param("id") UUID id, @Param("script") String script, @Param("checksum") String checksum);
+    int updatePolicy(@Param("id") UUID id, @Param("script") String script, @Param("checksum") String checksum);
 }

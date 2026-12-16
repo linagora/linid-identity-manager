@@ -27,21 +27,36 @@
 package io.github.linagora.linid.im.api.model.account;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
+import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
+import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("Test class: AccountMapper")
 class AccountMapperTest {
 
-    private final AccountMapper mapper = new AccountMapperImpl();
+    private AccountMapper mapper;
+
+    @BeforeEach
+    void setUp() throws ReflectiveOperationException {
+        AccountMapperImpl impl = new AccountMapperImpl();
+        Field commonMapperField = AccountMapperImpl.class.getDeclaredField("commonMapper");
+        commonMapperField.setAccessible(true);
+        commonMapperField.set(impl, new CommonMapper());
+        mapper = impl;
+    }
 
     @Test
-    @DisplayName("applyUpdate should write only the editable fields and the updater identifier")
+    @DisplayName("applyUpdate should write only the editable fields and the updater identifier, never the external id")
     void testApplyUpdate_shouldWriteEditableFieldsOnly() {
         UUID accountId = UUID.randomUUID();
         UUID creatorId = UUID.randomUUID();
@@ -54,11 +69,11 @@ class AccountMapperTest {
         account.setEmail("john@example.com");
         account.setCreatedBy(creatorId);
         account.setUpdatedBy(creatorId);
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
 
         mapper.applyUpdate(account, record, updaterId);
 
-        assertEquals("ext-002", account.getExternalId());
+        assertEquals("ext-001", account.getExternalId());
         assertEquals("Smith", account.getLastname());
         assertEquals("Jane", account.getFirstname());
         assertEquals("jane@example.com", account.getEmail());
@@ -75,13 +90,12 @@ class AccountMapperTest {
         account.setExtraParameters(Map.of("kept", "value"));
 
         mapper.applyUpdate(account,
-            new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null),
+            new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null),
             updaterId);
         assertEquals(Map.of("kept", "value"), account.getExtraParameters());
 
         mapper.applyUpdate(account,
-            new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com",
-                Map.of("updated", true)),
+            new AccountUpdateRecord("Smith", "Jane", "jane@example.com", Map.of("updated", true)),
             updaterId);
         assertEquals(Map.of("updated", true), account.getExtraParameters());
     }
@@ -96,5 +110,31 @@ class AccountMapperTest {
         var account = mapper.toAccount(record, userPrincipal);
 
         assertEquals(Map.of(), account.getExtraParameters());
+    }
+
+    @Test
+    @DisplayName("toDTO should map the organizational unit ids and the administrator role of an account view")
+    void testToDTO_shouldMapOrganizationalUnitIdsAndAdministratorRole() {
+        UUID firstUnitId = UUID.randomUUID();
+        UUID secondUnitId = UUID.randomUUID();
+        AccountDistinctView accountView = new AccountDistinctView();
+        accountView.setOrganizationalUnitIds(List.of(firstUnitId, secondUnitId));
+        accountView.setHasAdministratorRole(true);
+
+        AccountViewDTO dto = mapper.toDTO(accountView);
+
+        assertEquals(List.of(firstUnitId, secondUnitId), dto.getOrganizationalUnitIds());
+        assertEquals(Boolean.TRUE, dto.getHasAdministratorRole());
+    }
+
+    @Test
+    @DisplayName("toDTO should keep a null administrator role, out of the update scope of the caller")
+    void testToDTO_shouldKeepNullAdministratorRole() {
+        AccountDistinctView accountView = new AccountDistinctView();
+        accountView.setHasAdministratorRole(null);
+
+        AccountViewDTO dto = mapper.toDTO(accountView);
+
+        assertNull(dto.getHasAdministratorRole());
     }
 }

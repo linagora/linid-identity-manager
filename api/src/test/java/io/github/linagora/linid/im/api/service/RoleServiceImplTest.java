@@ -33,13 +33,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.linagora.linid.im.api.model.role.RoleMapper;
 import io.github.linagora.linid.im.api.model.role.RoleRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Role;
 import io.github.linagora.linid.im.api.persistence.model.RoleDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.RoleView;
@@ -60,6 +64,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -84,6 +89,9 @@ class RoleServiceImplTest {
 
     @Mock
     private RoleMapper roleMapper;
+
+    @Mock
+    private RlsInterceptor rlsInterceptor;
 
     @InjectMocks
     private RoleServiceImpl roleService;
@@ -158,6 +166,10 @@ class RoleServiceImplTest {
         verify(roleRepository).existsByCode(record.code());
         verify(roleMapper).toRole(record, userPrincipal);
         verify(roleRepository).save(entity);
+
+        var inOrder = inOrder(rlsInterceptor, roleRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(roleRepository).existsByCode(record.code());
     }
 
     @Test
@@ -211,6 +223,11 @@ class RoleServiceImplTest {
                 any(Specification.class),
                 eq(pageable)
         );
+
+        var inOrder = inOrder(rlsInterceptor, executor);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(executor).findDistinctPageEntities(
+            eq(RoleView.class), eq(RoleDistinctView.class), any(Specification.class), eq(pageable));
     }
 
     @Test
@@ -228,6 +245,10 @@ class RoleServiceImplTest {
         assertEquals(id, result.getId());
 
         verify(roleDistinctViewRepository).findFirstById(id);
+
+        var inOrder = inOrder(rlsInterceptor, roleDistinctViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(roleDistinctViewRepository).findFirstById(id);
     }
 
     @Test
@@ -300,6 +321,10 @@ class RoleServiceImplTest {
             argThat(role -> userPrincipal.getId().equals(role.getUpdatedBy()))
         );
         verify(roleDistinctViewRepository).findFirstById(id);
+
+        var inOrder = inOrder(rlsInterceptor, roleRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(roleRepository).findById(id);
     }
 
     @Test
@@ -338,16 +363,37 @@ class RoleServiceImplTest {
 
         verify(roleDistinctViewRepository).findFirstById(id);
         verify(roleRepository).deleteById(id);
+        verify(roleRepository).flush();
+
+        var inOrder = inOrder(rlsInterceptor, roleDistinctViewRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(roleDistinctViewRepository).findFirstById(id);
     }
 
     @Test
-    @DisplayName("Should throw ApiException 400 when deleting a role held by an account")
-    void testDeleteById_shouldThrow400WhenHeld() {
+    @DisplayName("Should delete role even when the view marks it as not deletable")
+    void testDeleteById_shouldIgnoreViewDeletableFlag() {
         UUID id = UUID.randomUUID();
         var entity = createSampleRoleView(id);
         entity.setDeletable(false);
 
         when(roleDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(entity));
+
+        roleService.deleteById(userPrincipal, id);
+
+        verify(roleRepository).deleteById(id);
+        verify(roleRepository).flush();
+    }
+
+    @Test
+    @DisplayName("Should throw ApiException 400 when the database rejects the role deletion")
+    void testDeleteById_shouldThrow400WhenDatabaseRejectsDeletion() {
+        UUID id = UUID.randomUUID();
+        var entity = createSampleRoleView(id);
+
+        when(roleDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(entity));
+        doThrow(new DataIntegrityViolationException("organizational_unit_accounts_rol_id_fkey"))
+                .when(roleRepository).flush();
 
         ApiException exception = assertThrows(
                 ApiException.class,
@@ -356,8 +402,6 @@ class RoleServiceImplTest {
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), exception.getStatusCode());
         assertEquals("error.role.in_use", exception.getError().key());
-
-        verify(roleRepository, never()).deleteById(any(UUID.class));
     }
 
     @Test

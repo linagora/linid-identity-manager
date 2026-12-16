@@ -6,6 +6,7 @@
   },
   "include": [
     "src",
+    "public/acl.js",
     "quasar.config.ts",
     "vitest.config.mts",
     "tests",

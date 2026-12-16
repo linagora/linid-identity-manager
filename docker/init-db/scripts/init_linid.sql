@@ -47,6 +47,92 @@ VALUES ('00000000-0000-4000-8000-00000000a012', 'sync-api', 'sync-api@example.co
         '00000000-0000-4000-8000-00000000a001')
 ON CONFLICT (email) DO NOTHING;
 
+-- Account without any role: no global role and no functional role, as it is
+-- attached to no organizational unit. The e2e scenarios call with it the
+-- endpoints that every authenticated user can call.
+INSERT
+INTO accounts (act_id, external_id, email, lastname, firstname, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a013', 'norole', 'norole@example.com', 'norole_ln', 'norole_fn',
+        '00000000-0000-4000-8000-00000000a001',
+        '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT
+INTO account_status (act_id, validity_period, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a013',
+        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
+        '00000000-0000-4000-8000-00000000a001',
+        '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (act_id) DO NOTHING;
+
+-- Account declared SUPER_ADMIN by LINID_SUPER_ADMIN_SUB in the E2E environment.
+INSERT
+INTO accounts (act_id, external_id, email, lastname, firstname, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a014', 'superadmin', 'superadmin@example.com', 'superadmin_ln',
+        'superadmin_fn', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT
+INTO account_status (act_id, validity_period, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000a014',
+        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
+        '00000000-0000-4000-8000-00000000a001',
+        '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (act_id) DO NOTHING;
+
+-- Accounts of the row-level security scenarios: one per global role, holding
+-- only this role.
+INSERT
+INTO accounts (act_id, external_id, email, lastname, firstname, created_by, updated_by)
+SELECT seed.act_id::UUID, seed.external_id, seed.external_id || '@example.com', seed.external_id, 'RLS',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'rls-accounts-admin'),
+             ('00000000-0000-4000-8000-00000000c002', 'rls-accounts-auditor'),
+             ('00000000-0000-4000-8000-00000000c003', 'rls-ou-admin'),
+             ('00000000-0000-4000-8000-00000000c004', 'rls-ou-auditor'),
+             ('00000000-0000-4000-8000-00000000c005', 'rls-groups-admin'),
+             ('00000000-0000-4000-8000-00000000c006', 'rls-groups-auditor'),
+             ('00000000-0000-4000-8000-00000000c007', 'rls-roles-admin'),
+             ('00000000-0000-4000-8000-00000000c008', 'rls-roles-auditor'),
+             ('00000000-0000-4000-8000-00000000c009', 'rls-applications-admin'),
+             ('00000000-0000-4000-8000-00000000c00a', 'rls-applications-auditor'),
+             ('00000000-0000-4000-8000-00000000c00b', 'rls-administrators-manager'),
+             ('00000000-0000-4000-8000-00000000c00c', 'rls-ou-manager'),
+             ('00000000-0000-4000-8000-00000000c00d', 'rls-group-manager'),
+             ('00000000-0000-4000-8000-00000000c00e', 'rls-application-manager'))
+         AS seed (act_id, external_id)
+ON CONFLICT (email) DO NOTHING;
+
+INSERT
+INTO account_status (act_id, validity_period, created_by, updated_by)
+SELECT a.act_id,
+       tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM accounts a
+WHERE a.external_id LIKE 'rls-%'
+ON CONFLICT (act_id) DO NOTHING;
+
+INSERT
+INTO global_roles (act_id, role, created_by, updated_by)
+SELECT seed.act_id::UUID, seed.role,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'ACCOUNTS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c002', 'ACCOUNTS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c003', 'ORGANIZATIONAL_UNITS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c004', 'ORGANIZATIONAL_UNITS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c005', 'GROUPS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c006', 'GROUPS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c007', 'ROLES_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c008', 'ROLES_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c009', 'APPLICATIONS_ADMIN'),
+             ('00000000-0000-4000-8000-00000000c00a', 'APPLICATIONS_AUDITOR'),
+             ('00000000-0000-4000-8000-00000000c00b', 'ADMINISTRATORS_MANAGER'))
+         AS seed (act_id, role)
+ON CONFLICT (act_id, role) DO NOTHING;
+
 -- Default functional role held by the accounts created by the e2e scenarios.
 -- The UUID is deterministic so the scenarios can reference it directly.
 INSERT
@@ -719,7 +805,6 @@ $$
         company_a_id   UUID;
         division_a1_id UUID;
         dept_a1_1_id   UUID;
-        linid_id       UUID;
     BEGIN
         SELECT act_id INTO admin_id FROM accounts WHERE email = 'admin@example.com' LIMIT 1;
         SELECT act_id INTO user3_id FROM accounts WHERE external_id = 'user3' LIMIT 1;
@@ -730,24 +815,22 @@ $$
         SELECT oun_id INTO division_a1_id FROM organizational_units WHERE name = 'Division A1' LIMIT 1;
         SELECT oun_id INTO dept_a1_1_id FROM organizational_units WHERE name = 'Dept A1-1' LIMIT 1;
 
-        SELECT app_id INTO linid_id FROM applications WHERE code = 'LINID' LIMIT 1;
-
         -- =========================================================
         -- 1. LEVEL 1 - ROOT GROUPS (no parent group)
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
-        VALUES ('00000000-0000-4000-8000-000000009001', NULL, root_id, NULL,
+        VALUES ('00000000-0000-4000-8000-000000009001', NULL, root_id,
                 'all-staff', 'All Staff',
                 'Every account of the organization.', 'all-staff@example.com',
                 admin_id, admin_id),
-               ('00000000-0000-4000-8000-000000009002', NULL, company_a_id, NULL,
+               ('00000000-0000-4000-8000-000000009002', NULL, company_a_id,
                 'it-department', 'IT Department',
                 'Information technology department of Company A.', NULL,
                 admin_id, admin_id),
                -- Every optional column left NULL: covers the empty cells of the
                -- groups list and the empty information cards of the details page.
-               ('00000000-0000-4000-8000-000000009003', NULL, NULL, NULL,
+               ('00000000-0000-4000-8000-000000009003', NULL, NULL,
                 'guests', 'Guests',
                 NULL, NULL,
                 admin_id, admin_id)
@@ -756,15 +839,15 @@ $$
         -- =========================================================
         -- 2. LEVEL 2 - children of IT Department
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
         VALUES ('00000000-0000-4000-8000-000000009004',
-                '00000000-0000-4000-8000-000000009002', division_a1_id, linid_id,
+                '00000000-0000-4000-8000-000000009002', division_a1_id,
                 'developers', 'Developers',
                 'Software development team.', 'developers@example.com',
                 admin_id, admin_id),
                ('00000000-0000-4000-8000-000000009005',
-                '00000000-0000-4000-8000-000000009002', division_a1_id, linid_id,
+                '00000000-0000-4000-8000-000000009002', division_a1_id,
                 'support', 'Support',
                 'Level 1 and level 2 user support.', 'support@example.com',
                 admin_id, admin_id)
@@ -773,12 +856,12 @@ $$
         -- =========================================================
         -- 3. LEVEL 3 - children of Developers
         -- Third level, so that the parent chain is deep enough to exercise
-        -- the recursive group_ancestors_view.
+        -- the group closure paths.
         -- =========================================================
-        INSERT INTO groups (grp_id, parent_id, oun_id, app_id, code, name, description, email,
+        INSERT INTO groups (grp_id, parent_id, oun_id, code, name, description, email,
                             created_by, updated_by)
         VALUES ('00000000-0000-4000-8000-000000009006',
-                '00000000-0000-4000-8000-000000009004', dept_a1_1_id, linid_id,
+                '00000000-0000-4000-8000-000000009004', dept_a1_1_id,
                 'backend-developers', 'Backend Developers',
                 'Developers working on the API.', 'backend-developers@example.com',
                 admin_id, admin_id)
@@ -927,3 +1010,68 @@ $rego$;
           AND applications.script IS NULL;
     END
 $$;
+
+-- Global roles of admin, the account of most e2e scenarios: it holds every
+-- global role, so that row-level security lets it call every endpoint.
+INSERT
+INTO global_roles (act_id, role, created_by, updated_by)
+SELECT '00000000-0000-4000-8000-00000000a001', role,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM unnest(ARRAY ['ADMINISTRATORS_MANAGER',
+                   'ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR',
+                   'ORGANIZATIONAL_UNITS_ADMIN', 'ORGANIZATIONAL_UNITS_AUDITOR',
+                   'GROUPS_ADMIN', 'GROUPS_AUDITOR',
+                   'ROLES_ADMIN', 'ROLES_AUDITOR',
+                   'APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR']) AS role
+ON CONFLICT (act_id, role) DO NOTHING;
+
+-- admin also manages the root organizational unit, and so every organizational
+-- unit: no global role lets it update an organizational unit, change its status
+-- or attach accounts to it.
+INSERT
+INTO managers (oun_id, act_id, created_by, updated_by)
+SELECT oun_id,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM organizational_units
+WHERE name = 'root'
+  AND type = 'root'
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+-- Managers of the row-level security scenarios: rls-ou-manager manages Company
+-- B, which holds Division B1 and, through it, Dept B1-1 and Team Delta.
+-- rls-group-manager manages IT Department, which holds the groups Developers,
+-- Support and Backend Developers. rls-application-manager manages Intranet.
+INSERT
+INTO managers (oun_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000c00c',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+INSERT
+INTO managers (grp_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-000000009002', '00000000-0000-4000-8000-00000000c00d',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+INSERT
+INTO managers (app_id, act_id, created_by, updated_by)
+VALUES ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000c00e',
+        '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a001')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;
+
+-- admin also manages the seeded applications: no global role lets it manage the
+-- rules and the roles of an application.
+INSERT
+INTO managers (app_id, act_id, created_by, updated_by)
+SELECT app.app_id,
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001',
+       '00000000-0000-4000-8000-00000000a001'
+FROM applications app
+WHERE app.app_id IN ('00000000-0000-4000-8000-00000000e001',
+                     '00000000-0000-4000-8000-00000000e002',
+                     '00000000-0000-4000-8000-00000000e003')
+ON CONFLICT (resource_type, resource_id, act_id) DO NOTHING;

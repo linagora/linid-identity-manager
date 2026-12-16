@@ -1,5 +1,6 @@
 {
   "instanceId": "moduleRolesPage",
+  "acl": ["canAccessRoleTab"],
   "remoteName": "LinPulsar",
   "entity": "roles",
   "lifecycleRemote": "LinPulsar/PageLifecycle",
@@ -11,6 +12,7 @@
     {
       "zone": "moduleRolesPage.row-actions",
       "plugin": "LinPulsar/FormDialogButton",
+      "acl": ["hasGlobalRole", "ROLES_ADMIN"],
       "props": {
         "url": "/roles/{{ entity.id }}",
         "method": "PUT",
@@ -42,6 +44,7 @@
     {
       "zone": "moduleRolesPage.row-actions",
       "plugin": "LinPulsar/ConfirmDialogButton",
+      "acl": ["hasGlobalRole", "ROLES_ADMIN"],
       "props": {
         "url": "/roles/{{ entity.id }}",
         "method": "DELETE",
@@ -54,6 +57,9 @@
     "layout": "LinPulsar/BaseLayout",
     "addNavigationMenu": true,
     "page": "LinPulsar/GenericTablePage",
+    "acl": {
+      "create": ["canCreateRole"]
+    },
     "pagePath": "",
     "idKey": "id",
     "enableActions": true,

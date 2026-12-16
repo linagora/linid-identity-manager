@@ -29,6 +29,7 @@ package io.github.linagora.linid.im.api.service;
 import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Application;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationRule;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationView;
@@ -39,18 +40,25 @@ import io.github.linagora.linid.im.api.persistence.repository.ApplicationViewRep
 import io.github.linagora.linid.im.api.service.validation.SystemApplicationValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -88,6 +96,9 @@ class ApplicationServiceImplTest {
     private SystemApplicationValidator systemApplicationValidator;
 
 
+    @Mock
+    private RlsInterceptor rlsInterceptor;
+
     @InjectMocks
     private ApplicationServiceImpl service;
 
@@ -110,17 +121,21 @@ class ApplicationServiceImplTest {
         when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
         when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
         when(checksumService.compute("{}")).thenReturn("template-checksum");
-        when(applicationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, record);
 
         var captor = ArgumentCaptor.forClass(Application.class);
-        verify(applicationRepository).save(captor.capture());
+        verify(applicationRepository).saveAndFlush(captor.capture());
 
         // The mapped entity must be the one persisted, with the checksum of its claims template set.
         assertSame(mapped, captor.getValue());
         assertSame(mapped, result);
         assertEquals("template-checksum", mapped.getClaimsTemplateChecksum());
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationRepository).findByCode("my-app");
     }
 
     @Test
@@ -131,7 +146,39 @@ class ApplicationServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.application.code.already_exists", exception.getError().key());
-        verify(applicationRepository, never()).save(any());
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("create should throw 400 when the code is used by an application that the caller cannot read")
+    void testCreate_shouldThrow400WhenUniqueConstraintIsViolated() {
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(Application.builder().code("my-app").build());
+        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new SQLException("duplicate key value violates unique constraint \"applications_code_key\"", "23505")))
+            .when(applicationRepository).saveAndFlush(any());
+
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.application.code.already_exists", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("create should rethrow a data integrity violation that is not a unique violation")
+    void testCreate_shouldRethrowViolationThatIsNotUnique() {
+        var violation = new DataIntegrityViolationException("check",
+            new SQLException("new row violates check constraint", "23514"));
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(record, userPrincipal)).thenReturn(Application.builder().code("my-app").build());
+        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        doThrow(violation).when(applicationRepository).saveAndFlush(any());
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> service.create(userPrincipal, record));
+
+        assertSame(violation, exception);
     }
 
     @Test
@@ -143,6 +190,10 @@ class ApplicationServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.findById(userPrincipal, id));
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.application.not_found", exception.getError().key());
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationRepository).findById(id);
     }
 
     @Test
@@ -152,6 +203,10 @@ class ApplicationServiceImplTest {
         when(applicationRepository.existsById(id)).thenReturn(true);
 
         assertDoesNotThrow(() -> service.existsById(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationRepository).existsById(id);
     }
 
     @Test
@@ -167,6 +222,47 @@ class ApplicationServiceImplTest {
     }
 
     @Test
+    @DisplayName("ensureChangeable should check that the application exists, then lock it for update")
+    void testEnsureChangeable_shouldLockTheApplicationForUpdate() {
+        var id = UUID.randomUUID();
+        when(applicationRepository.existsById(id)).thenReturn(true);
+        when(applicationRepository.findForUpdateById(id)).thenReturn(Optional.of(new Application()));
+
+        assertDoesNotThrow(() -> service.ensureChangeable(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(applicationRepository).existsById(id);
+        inOrder.verify(applicationRepository).findForUpdateById(id);
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 404 without locking when the caller cannot read the application")
+    void testEnsureChangeable_shouldThrow404WhenApplicationNotReadable() {
+        var id = UUID.randomUUID();
+        when(applicationRepository.existsById(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class, () -> service.ensureChangeable(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.application.not_found", exception.getError().key());
+        verify(applicationRepository, never()).findForUpdateById(any());
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 403 when the caller can read the application but not change it")
+    void testEnsureChangeable_shouldThrow403WhenApplicationNotChangeable() {
+        var id = UUID.randomUUID();
+        when(applicationRepository.existsById(id)).thenReturn(true);
+        when(applicationRepository.findForUpdateById(id)).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ApiException.class, () -> service.ensureChangeable(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+    }
+
+    @Test
     @DisplayName("findViewById should throw when the application does not exist")
     void testFindViewById_shouldThrowWhenAbsent() {
         var id = UUID.randomUUID();
@@ -175,6 +271,10 @@ class ApplicationServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.findViewById(userPrincipal, id));
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.application.not_found", exception.getError().key());
+
+        var inOrder = inOrder(rlsInterceptor, applicationViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationViewRepository).findById(id);
     }
 
     @Test
@@ -186,6 +286,10 @@ class ApplicationServiceImplTest {
         var page = service.findAll(userPrincipal, new ApplicationViewQueryFilterDto(), Pageable.unpaged());
 
         assertEquals(1, page.getTotalElements());
+
+        var inOrder = inOrder(rlsInterceptor, applicationViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationViewRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
@@ -206,12 +310,12 @@ class ApplicationServiceImplTest {
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(checksumService.compute("{}")).thenReturn("new-template-checksum");
-        when(applicationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, record);
 
         var captor = ArgumentCaptor.forClass(Application.class);
-        verify(applicationRepository).save(captor.capture());
+        verify(applicationRepository).saveAndFlush(captor.capture());
         var saved = captor.getValue();
 
         // The persisted entity must be the loaded one, with every record field propagated.
@@ -232,6 +336,10 @@ class ApplicationServiceImplTest {
         assertEquals("existing-checksum", saved.getScriptChecksum());
         assertEquals(OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), saved.getDeployedAt());
         assertEquals("existing-config", saved.getConfiguration());
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(applicationRepository).findById(id);
     }
 
     @Test
@@ -247,7 +355,7 @@ class ApplicationServiceImplTest {
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(checksumService.compute("{}")).thenReturn("kept-checksum");
-        when(applicationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, record);
 
@@ -267,7 +375,43 @@ class ApplicationServiceImplTest {
         var exception = assertThrows(ApiException.class, () -> service.update(userPrincipal, id, record));
         assertEquals(400, exception.getStatusCode());
         assertEquals("error.application.code.already_exists", exception.getError().key());
-        verify(applicationRepository, never()).save(any());
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("update should throw 400 when the code is used by an application that the caller cannot read")
+    void testUpdate_shouldThrow400WhenUniqueConstraintIsViolated() {
+        var id = UUID.randomUUID();
+        var existing = Application.builder().id(id).code("old-code").build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new SQLException("duplicate key value violates unique constraint \"applications_code_key\"", "23505")))
+            .when(applicationRepository).saveAndFlush(any());
+
+        var exception = assertThrows(ApiException.class, () -> service.update(userPrincipal, id, record));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.application.code.already_exists", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("update should rethrow a data integrity violation that is not a unique violation")
+    void testUpdate_shouldRethrowViolationThatIsNotUnique() {
+        var id = UUID.randomUUID();
+        var existing = Application.builder().id(id).code("old-code").build();
+        var violation = new DataIntegrityViolationException("check",
+            new SQLException("new row violates check constraint", "23514"));
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        doThrow(violation).when(applicationRepository).saveAndFlush(any());
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> service.update(userPrincipal, id, record));
+
+        assertSame(violation, exception);
     }
 
     @Test
@@ -282,6 +426,10 @@ class ApplicationServiceImplTest {
         var captor = ArgumentCaptor.forClass(Application.class);
         verify(applicationRepository).delete(captor.capture());
         assertSame(existing, captor.getValue());
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(applicationRepository).findById(id);
     }
 
     @Test
@@ -311,7 +459,7 @@ class ApplicationServiceImplTest {
         assertEquals("error.application.system_reserved", exception.getError().key());
         // The guard runs before the code uniqueness check, so nothing must be looked up nor persisted.
         verify(applicationRepository, never()).findAll(any(Specification.class));
-        verify(applicationRepository, never()).save(any());
+        verify(applicationRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -341,11 +489,17 @@ class ApplicationServiceImplTest {
             .thenReturn(activeRules);
         when(opaService.generate(application, activeRules)).thenReturn("rendered-policy");
         when(checksumService.compute("rendered-policy")).thenReturn("policy-checksum");
+        when(applicationRepository.updatePolicy(id, "rendered-policy", "policy-checksum")).thenReturn(1);
 
-        service.regeneratePolicy(id);
+        service.regeneratePolicy(userPrincipal, id);
 
         // updatePolicy resets deployedAt to null inside the repository so the scheduler redeploys.
         verify(applicationRepository).updatePolicy(id, "rendered-policy", "policy-checksum");
+        verify(applicationRepository, never()).existsById(any());
+
+        var inOrder = inOrder(rlsInterceptor, applicationRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationRepository).findById(id);
     }
 
     @Test
@@ -360,10 +514,48 @@ class ApplicationServiceImplTest {
         when(opaService.generate(application, activeRules)).thenReturn("rendered-policy");
         when(checksumService.compute("rendered-policy")).thenReturn("same-checksum");
 
-        service.regeneratePolicy(id);
+        service.regeneratePolicy(userPrincipal, id);
 
         // The checksum is unchanged: the policy must not be updated nor the deployment status reset.
         verify(applicationRepository, never()).updatePolicy(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("regeneratePolicy should throw 403 when the policies forbid the caller to change the application")
+    void testRegeneratePolicy_shouldThrow403WhenUpdateForbidden() {
+        var id = UUID.randomUUID();
+        var application = Application.builder().id(id).code("payroll").build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(application));
+        when(applicationRuleRepository.findByApplicationIdAndDisabledFalseOrderByPriorityAsc(id)).thenReturn(List.of());
+        when(opaService.generate(application, List.of())).thenReturn("rendered-policy");
+        when(checksumService.compute("rendered-policy")).thenReturn("policy-checksum");
+        // The update matches no row while the application is still there: a policy forbids it.
+        when(applicationRepository.updatePolicy(id, "rendered-policy", "policy-checksum")).thenReturn(0);
+        when(applicationRepository.existsById(id)).thenReturn(true);
+
+        var exception = assertThrows(ApiException.class, () -> service.regeneratePolicy(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("regeneratePolicy should throw 404 when a concurrent request deleted the application")
+    void testRegeneratePolicy_shouldThrow404WhenApplicationDeletedConcurrently() {
+        var id = UUID.randomUUID();
+        var application = Application.builder().id(id).code("payroll").build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(application));
+        when(applicationRuleRepository.findByApplicationIdAndDisabledFalseOrderByPriorityAsc(id)).thenReturn(List.of());
+        when(opaService.generate(application, List.of())).thenReturn("rendered-policy");
+        when(checksumService.compute("rendered-policy")).thenReturn("policy-checksum");
+        // The lookup finds the application, but a concurrent request deletes it first: the update matches no row.
+        when(applicationRepository.updatePolicy(id, "rendered-policy", "policy-checksum")).thenReturn(0);
+        when(applicationRepository.existsById(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class, () -> service.regeneratePolicy(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.application.not_found", exception.getError().key());
     }
 
     @Test
@@ -372,7 +564,7 @@ class ApplicationServiceImplTest {
         var id = UUID.randomUUID();
         when(applicationRepository.findById(id)).thenReturn(Optional.empty());
 
-        var exception = assertThrows(ApiException.class, () -> service.regeneratePolicy(id));
+        var exception = assertThrows(ApiException.class, () -> service.regeneratePolicy(userPrincipal, id));
 
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.application.not_found", exception.getError().key());
@@ -389,7 +581,7 @@ class ApplicationServiceImplTest {
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(checksumService.compute("{}")).thenReturn("template-checksum");
-        when(applicationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, withoutExtraParameters);
 
@@ -406,7 +598,7 @@ class ApplicationServiceImplTest {
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
         when(checksumService.compute("{}")).thenReturn("template-checksum");
-        when(applicationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, withExtraParameters);
 

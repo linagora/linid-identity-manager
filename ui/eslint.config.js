@@ -157,7 +157,7 @@ export default defineConfigWithVueTs(
     },
   },
   {
-    files: ['src/**/*.{ts,js}', 'server/src/**/*.ts'],
+    files: ['src/**/*.{ts,js}', 'public/acl.js', 'server/src/**/*.ts'],
     plugins: {
       headers,
     },
@@ -171,6 +171,14 @@ export default defineConfigWithVueTs(
           trailingNewlines: 2,
         },
       ],
+    },
+  },
+  {
+    // The ACL file is plain JavaScript checked by TypeScript (`// @ts-check`): its types are in its JSDoc
+    files: ['public/acl.js'],
+    rules: {
+      'jsdoc/no-types': 'off',
+      'jsdoc/check-tag-names': ['error', { typed: false }],
     },
   },
   {

@@ -47,11 +47,13 @@
     "CreateFavoriteDialog": {
       "title": "Créer un favori ?",
       "content": "Créer un favori à partir de la recherche actuelle.",
+      "duplicateName": "Le favori '{name}' existe déjà.",
       "fields": {
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },
@@ -69,7 +71,8 @@
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },
@@ -571,23 +574,12 @@
             "afterDate": "La date doit être postérieure à la date du jour."
           }
         }
-      },
-      "organizationalUnit": {
-        "label": "Unité organisationnelle *",
-        "validation": {
-          "required": "Ce champ est requis."
-        }
-      },
-      "roleId": {
-        "label": "Rôle fonctionnel *",
-        "validation": {
-          "required": "Ce champ est requis."
-        }
       }
     }
   },
   "moduleAccountDetailsPage": {
     "error": "Impossible de charger le compte. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Compte introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{firstname} {lastname}",
       "subtitle": "{email}",
@@ -657,12 +649,6 @@
               "FormDialog": {
                 "title": "Modifier {firstname} {lastname}",
                 "fields": {
-                  "externalId": {
-                    "label": "Identifiant *",
-                    "validation": {
-                      "required": "Ce champ est requis."
-                    }
-                  },
                   "firstname": {
                     "label": "Prénom *",
                     "validation": {

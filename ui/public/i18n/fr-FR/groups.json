@@ -15,7 +15,6 @@
       "parentName": "Groupe parent",
       "description": "Description",
       "organizationalUnitName": "Unité organisationnelle",
-      "applicationName": "Application",
       "email": "Email",
       "actions": "Actions"
     },
@@ -46,11 +45,13 @@
     "CreateFavoriteDialog": {
       "title": "Créer un favori ?",
       "content": "Créer un favori à partir de la recherche actuelle.",
+      "duplicateName": "Le favori '{name}' existe déjà.",
       "fields": {
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },
@@ -68,7 +69,8 @@
         "favoriteName": {
           "label": "Nom du favori *",
           "validation": {
-            "required": "Ce champ est requis."
+            "required": "Ce champ est requis.",
+            "pattern": "Le nom ne peut pas être vide."
           }
         }
       },
@@ -102,10 +104,6 @@
           "separator": "ou",
           "value": "{name}"
         },
-        "applicationName": {
-          "type": "Application",
-          "separator": "ou"
-        },
         "email": {
           "type": "Email",
           "separator": "ou"
@@ -118,7 +116,6 @@
           "parentName": "Groupe parent",
           "description": "Description",
           "organizationalUnitId": "Unité organisationnelle",
-          "applicationName": "Application",
           "email": "Email"
         }
       },
@@ -208,9 +205,6 @@
       "organizationalUnitId": {
         "label": "Unité organisationnelle"
       },
-      "applicationId": {
-        "label": "Application"
-      },
       "email": {
         "label": "Email",
         "validation": {
@@ -221,6 +215,7 @@
   },
   "moduleGroupDetailsPage": {
     "error": "Impossible de charger le groupe. Veuillez réessayer plus tard.",
+    "notFoundOrAccessDenied": "Groupe introuvable ou accès refusé.",
     "EntityProfilePanel": {
       "title": "{name}",
       "subtitle": "{code}",
@@ -234,8 +229,7 @@
           "parentName": "Groupe parent",
           "email": "Email",
           "description": "Description",
-          "organizationalUnitName": "Unité organisationnelle",
-          "applicationName": "Application"
+          "organizationalUnitName": "Unité organisationnelle"
         }
       },
       "avatar": {
@@ -315,9 +309,6 @@
                   "organizationalUnitId": {
                     "label": "Unité organisationnelle"
                   },
-                  "applicationId": {
-                    "label": "Application"
-                  },
                   "email": {
                     "label": "Email",
                     "validation": {
@@ -393,6 +384,54 @@
         "noData": "Aucun compte rattaché à ce groupe.",
         "rowsPerPage": "Éléments par page :",
         "paginationLabel": "{start}-{end} sur {total}"
+      }
+    },
+    "managers": {
+      "GenericEditableTableCard": {
+        "title": "Gestionnaires",
+        "deleteButton": "Retirer",
+        "loadError": "Impossible de charger les gestionnaires du groupe. Veuillez réessayer plus tard.",
+        "createSuccess": "Gestionnaire ajouté avec succès.",
+        "createError": "Impossible d'ajouter le gestionnaire. Veuillez réessayer plus tard.",
+        "deleteSuccess": "Gestionnaire retiré avec succès.",
+        "deleteError": "Impossible de retirer le gestionnaire. Veuillez réessayer plus tard.",
+        "columns": {
+          "lastname": "Nom",
+          "firstname": "Prénom",
+          "email": "Email"
+        },
+        "ButtonsCard": {
+          "add": "Ajouter un gestionnaire"
+        },
+        "CreateFormDialog": {
+          "title": "Ajouter un gestionnaire",
+          "ButtonsCard": {
+            "confirm": "Ajouter",
+            "confirmLoading": "Ajout...",
+            "cancel": "Annuler"
+          },
+          "fields": {
+            "accountId": {
+              "label": "Compte *",
+              "validation": {
+                "required": "Ce champ est requis."
+              }
+            }
+          }
+        },
+        "DeleteConfirmationDialog": {
+          "title": "Retirer le gestionnaire {lastname} {firstname}",
+          "content": "Voulez-vous vraiment retirer {lastname} {firstname} des gestionnaires de ce groupe ?",
+          "ButtonsCard": {
+            "confirm": "Retirer",
+            "cancel": "Annuler"
+          }
+        },
+        "GenericEntityTable": {
+          "noData": "Aucun gestionnaire pour ce groupe.",
+          "rowsPerPage": "Éléments par page :",
+          "paginationLabel": "{start}-{end} sur {total}"
+        }
       }
     }
   }

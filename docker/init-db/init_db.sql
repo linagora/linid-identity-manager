@@ -24,10 +24,20 @@ CREATE ROLE superset_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE datalake_user WITH LOGIN PASSWORD 'password';
 CREATE ROLE sync_api_user WITH LOGIN PASSWORD 'password';
 
+-- Role of the API database user in the linid database: only its members may run
+-- the SECURITY DEFINER functions that read what the row-level security policies
+-- hide. The migrations create it when it does not exist, but do not know the
+-- name of the API database user: the membership is given here.
+CREATE ROLE linid_runtime_role NOLOGIN;
+GRANT linid_runtime_role TO linid_user;
+
 -- Account of sync-api in the linid database, limited to the tables it reads
 -- and writes: its grants are given by scripts/init_sync_api_linid_user.sql,
 -- once the linid tables are created by the API migrations.
-CREATE ROLE sync_api_linid_user WITH LOGIN PASSWORD 'password';
+-- BYPASSRLS: sync-api computes the rights of every account, whatever the
+-- row-level security policies of the linid tables. Set here and not by the
+-- migrations, which do not know the name of this account.
+CREATE ROLE sync_api_linid_user WITH LOGIN BYPASSRLS PASSWORD 'password';
 
 -- ============================================================================
 -- Database ownership
@@ -42,6 +52,13 @@ ALTER DATABASE linid OWNER TO linid_user;
 ALTER DATABASE lemon OWNER TO lemon_user;
 ALTER DATABASE superset OWNER TO superset_user;
 ALTER DATABASE datalake OWNER TO datalake_user;
+
+-- Only the LinID accounts connect to the linid database, a second barrier
+-- besides the migrations, which already revoke EXECUTE from PUBLIC on the
+-- SECURITY DEFINER functions, such as search_accounts(), that read the
+-- identity of the accounts. The administrator, a superuser, still connects.
+REVOKE CONNECT ON DATABASE linid FROM PUBLIC;
+GRANT CONNECT ON DATABASE linid TO linid_user, sync_api_linid_user;
 
 -- ============================================================================
 -- LinID database configuration

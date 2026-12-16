@@ -47,11 +47,13 @@
     "CreateFavoriteDialog": {
       "title": "Create a favorite?",
       "content": "Create favorite from current search.",
+      "duplicateName": "The favorite '{name}' already exists.",
       "fields": {
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },
@@ -69,7 +71,8 @@
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },
@@ -571,23 +574,12 @@
             "afterDate": "The date must be after today."
           }
         }
-      },
-      "organizationalUnit": {
-        "label": "Organizational unit *",
-        "validation": {
-          "required": "This field is required."
-        }
-      },
-      "roleId": {
-        "label": "Functional role *",
-        "validation": {
-          "required": "This field is required."
-        }
       }
     }
   },
   "moduleAccountDetailsPage": {
     "error": "Unable to load the account. Please try again later.",
+    "notFoundOrAccessDenied": "Account not found or access denied.",
     "EntityProfilePanel": {
       "title": "{firstname} {lastname}",
       "subtitle": "{email}",
@@ -657,12 +649,6 @@
               "FormDialog": {
                 "title": "Edit {firstname} {lastname}",
                 "fields": {
-                  "externalId": {
-                    "label": "Identifier *",
-                    "validation": {
-                      "required": "This field is required."
-                    }
-                  },
                   "firstname": {
                     "label": "First name *",
                     "validation": {

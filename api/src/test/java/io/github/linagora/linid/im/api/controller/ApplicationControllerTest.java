@@ -26,26 +26,38 @@
 
 package io.github.linagora.linid.im.api.controller;
 
+import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Application;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationView;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.ApplicationService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OpaApplicationDeployerService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
-import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -61,6 +73,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -85,6 +99,12 @@ class ApplicationControllerTest {
     private ApplicationMapper applicationMapper;
 
     @Mock
+    private ManagerService managerService;
+
+    @Mock
+    private ManagerMapper managerMapper;
+
+    @Mock
     private SyncApiService syncApiService;
 
     private ApplicationController controller;
@@ -99,6 +119,7 @@ class ApplicationControllerTest {
             avatarService,
             applicationService,
             applicationMapper,
+            managerService, managerMapper,
             pagedResponseStatusResolver,
             opaApplicationDeployerService,
             syncApiService
@@ -179,7 +200,9 @@ class ApplicationControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(opaApplicationDeployerService).deploy(userPrincipal, id, false);
+        var order = inOrder(applicationService, opaApplicationDeployerService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(opaApplicationDeployerService).deploy(userPrincipal, id, false);
     }
 
     @Test
@@ -194,12 +217,29 @@ class ApplicationControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(opaApplicationDeployerService).deploy(userPrincipal, id, true);
+        var order = inOrder(applicationService, opaApplicationDeployerService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(opaApplicationDeployerService).deploy(userPrincipal, id, true);
+    }
+
+    @ParameterizedTest(name = "force={0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("deploy should propagate the 403 of an application the caller cannot change without deploying it, "
+        + "even when it is already deployed")
+    void testDeploy_shouldPropagateApplicationNotChangeable(final boolean force) {
+        var id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> controller.deploy(userPrincipal, id, force));
+
+        assertEquals(403, exception.getStatusCode());
+        verifyNoInteractions(opaApplicationDeployerService);
     }
 
     @Test
-    @DisplayName("recomputeRights should check that the application is deployed, then answer 202 with the answer of "
-        + "sync-api")
+    @DisplayName("recomputeRights should check that the caller can change the application and that it is deployed, then "
+        + "answer 202 with the answer of sync-api")
     void testRecomputeRights_shouldReturn202WithTheAnswerOfSyncApi() {
         var id = UUID.randomUUID();
         var answer = new RecomputeRightsDTO(true);
@@ -211,18 +251,37 @@ class ApplicationControllerTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(answer, response.getBody());
+        var order = inOrder(applicationService, syncApiService);
+        order.verify(applicationService).ensureChangeable(userPrincipal, id);
+        order.verify(applicationService).findViewById(userPrincipal, id);
+        order.verify(syncApiService).recomputeApplicationRights(id);
     }
 
     @Test
     @DisplayName("recomputeRights should propagate the 404 of an unknown application without calling sync-api")
     void testRecomputeRights_shouldPropagateUnknownApplication() {
         var id = UUID.randomUUID();
-        when(applicationService.findViewById(userPrincipal, id))
-            .thenThrow(new ApiException(404, I18nMessage.of("error.application.not_found")));
+        doThrow(new ApiException(404, I18nMessage.of("error.application.not_found")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
 
         var exception = assertThrows(ApiException.class, () -> controller.recomputeRights(userPrincipal, id));
 
         assertEquals(404, exception.getStatusCode());
+        verifyNoInteractions(syncApiService);
+    }
+
+    @Test
+    @DisplayName("recomputeRights should propagate the 403 of an application the caller cannot change without calling "
+        + "sync-api")
+    void testRecomputeRights_shouldPropagateApplicationNotChangeable() {
+        var id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(applicationService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> controller.recomputeRights(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        verify(applicationService, never()).findViewById(any(), any());
         verifyNoInteractions(syncApiService);
     }
 
@@ -326,5 +385,71 @@ class ApplicationControllerTest {
         application.setHasScript(hasScript);
         application.setDeployedAt(deployedAt);
         return application;
+    }
+
+    @Test
+    @DisplayName("Should find the managers of an application through the manager service")
+    void testFindAllManagers() {
+        var applicationId = UUID.randomUUID();
+        var view = new ManagerView();
+        var dto = ManagerViewDTO.builder().id(UUID.randomUUID()).build();
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        ResponseEntity<Page<ManagerViewDTO>> expected = ResponseEntity.ok(new PageImpl<>(List.of(dto)));
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, filters, pageable))
+            .thenReturn(new PageImpl<>(List.of(view)));
+        when(managerMapper.toDTO(view)).thenReturn(dto);
+        when(pagedResponseStatusResolver.<ManagerViewDTO>resolve(any())).thenReturn(expected);
+
+        var response = controller.findAllManagers(userPrincipal, applicationId, filters, pageable);
+
+        assertSame(expected, response);
+        verify(managerMapper).toDTO(view);
+    }
+
+    @Test
+    @DisplayName("Should propagate the 404 raised when the application of the managers does not exist")
+    void testFindAllManagers_shouldPropagateUnknownApplication() {
+        var applicationId = UUID.randomUUID();
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, filters, pageable))
+            .thenThrow(new ApiException(404, I18nMessage.of("error.application.not_found")));
+
+        var exception = assertThrows(ApiException.class,
+            () -> controller.findAllManagers(userPrincipal, applicationId, filters, pageable));
+
+        assertEquals(404, exception.getStatusCode());
+        verify(pagedResponseStatusResolver, never()).resolve(any());
+    }
+
+    @Test
+    @DisplayName("Should add a manager to an application")
+    void testAddManager() {
+        var applicationId = UUID.randomUUID();
+        var managerRecord = new ManagerRecord(UUID.randomUUID());
+        var entity = new Manager();
+        var dto = ManagerDTO.builder().id(UUID.randomUUID()).build();
+        when(managerService.add(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, managerRecord))
+            .thenReturn(entity);
+        when(managerMapper.toDTO(entity)).thenReturn(dto);
+
+        var response = controller.addManager(userPrincipal, applicationId, managerRecord);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertSame(dto, response.getBody());
+    }
+
+    @Test
+    @DisplayName("Should remove a manager from an application")
+    void testRemoveManager() {
+        var applicationId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+
+        var response = controller.removeManager(userPrincipal, applicationId, accountId);
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(managerService).remove(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, accountId);
     }
 }

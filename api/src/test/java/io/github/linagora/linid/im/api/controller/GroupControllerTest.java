@@ -31,14 +31,23 @@ import io.github.linagora.linid.im.api.model.group.GroupAccountMapper;
 import io.github.linagora.linid.im.api.model.group.GroupAccountRecord;
 import io.github.linagora.linid.im.api.model.group.GroupMapper;
 import io.github.linagora.linid.im.api.model.group.GroupRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
+import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
+import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
+import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Group;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccount;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.GroupView;
 import io.github.linagora.linid.im.api.persistence.model.GroupViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
+import io.github.linagora.linid.im.api.persistence.model.ManagerView;
+import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AvatarService;
 import io.github.linagora.linid.im.api.service.GroupService;
+import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +56,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -65,6 +75,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: GroupController")
@@ -83,6 +95,12 @@ class GroupControllerTest {
     private GroupAccountMapper groupAccountMapper;
 
     @Mock
+    private ManagerService managerService;
+
+    @Mock
+    private ManagerMapper managerMapper;
+
+    @Mock
     private PagedResponseStatusResolver pagedResponseStatusResolver;
 
     private GroupController controller;
@@ -94,11 +112,11 @@ class GroupControllerTest {
     @BeforeEach
     void setUp() {
         controller = new GroupController(avatarService, groupService, groupMapper, groupAccountMapper,
-            pagedResponseStatusResolver);
+            managerService, managerMapper, pagedResponseStatusResolver);
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
-        record = new GroupRecord("developers", "Developers", null, null, null, null, null, Map.of());
+        record = new GroupRecord("developers", "Developers", null, null, null, null, Map.of());
     }
 
     @Test
@@ -176,6 +194,72 @@ class GroupControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Should find the managers of a group through the manager service")
+    void testFindAllManagers() {
+        var groupId = UUID.randomUUID();
+        var view = new ManagerView();
+        var dto = ManagerViewDTO.builder().id(UUID.randomUUID()).build();
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        ResponseEntity<Page<ManagerViewDTO>> expected = ResponseEntity.ok(new PageImpl<>(List.of(dto)));
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, filters, pageable))
+            .thenReturn(new PageImpl<>(List.of(view)));
+        when(managerMapper.toDTO(view)).thenReturn(dto);
+        when(pagedResponseStatusResolver.<ManagerViewDTO>resolve(any())).thenReturn(expected);
+
+        var response = controller.findAllManagers(userPrincipal, groupId, filters, pageable);
+
+        assertSame(expected, response);
+        verify(managerMapper).toDTO(view);
+    }
+
+    @Test
+    @DisplayName("Should propagate the 404 raised when the group of the managers does not exist")
+    void testFindAllManagers_shouldPropagateUnknownGroup() {
+        var groupId = UUID.randomUUID();
+        var filters = new ManagerViewQueryFilterDto();
+        var pageable = Pageable.unpaged();
+        when(managerService.findAll(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, filters, pageable))
+            .thenThrow(new ApiException(404, I18nMessage.of("error.group.not_found")));
+
+        var exception = assertThrows(ApiException.class,
+            () -> controller.findAllManagers(userPrincipal, groupId, filters, pageable));
+
+        assertEquals(404, exception.getStatusCode());
+        verify(pagedResponseStatusResolver, never()).resolve(any());
+    }
+
+    @Test
+    @DisplayName("Should add a manager to a group")
+    void testAddManager() {
+        var groupId = UUID.randomUUID();
+        var managerRecord = new ManagerRecord(UUID.randomUUID());
+        var entity = new Manager();
+        var dto = ManagerDTO.builder().id(UUID.randomUUID()).build();
+        when(managerService.add(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, managerRecord))
+            .thenReturn(entity);
+        when(managerMapper.toDTO(entity)).thenReturn(dto);
+
+        var response = controller.addManager(userPrincipal, groupId, managerRecord);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertSame(dto, response.getBody());
+    }
+
+    @Test
+    @DisplayName("Should remove a manager from a group")
+    void testRemoveManager() {
+        var groupId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+
+        var response = controller.removeManager(userPrincipal, groupId, accountId);
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(managerService).remove(userPrincipal, ManagedResourceTypeEnum.GROUP, groupId, accountId);
     }
 
     @Test

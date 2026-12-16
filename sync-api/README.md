@@ -97,14 +97,14 @@ With this certificate, `Try it out` really starts the recomputations.
 
 ### linid-api database
 
-| Variable                       | Description                                             | Default |
-| ------------------------------ | ------------------------------------------------------- | ------- |
-| `LINID_DATABASE_HOST`          | PostgreSQL host of the linid-api database               | —       |
-| `LINID_DATABASE_PORT`          | PostgreSQL port of the linid-api database               | —       |
-| `LINID_DATABASE_NAME`          | Name of the linid-api database                          | —       |
-| `LINID_DATABASE_USER`          | User of `sync-api` in the linid-api database            | —       |
-| `LINID_DATABASE_PASSWORD`      | Password of this user                                   | —       |
-| `LINID_DATABASE_MAX_POOL_SIZE` | Maximum number of connections to the linid-api database | `5`     |
+| Variable                       | Description                                                                                                                                                                                                                                                                                                         | Default |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `LINID_DATABASE_HOST`          | PostgreSQL host of the linid-api database                                                                                                                                                                                                                                                                           | —       |
+| `LINID_DATABASE_PORT`          | PostgreSQL port of the linid-api database                                                                                                                                                                                                                                                                           | —       |
+| `LINID_DATABASE_NAME`          | Name of the linid-api database                                                                                                                                                                                                                                                                                      | —       |
+| `LINID_DATABASE_USER`          | User of `sync-api` in the linid-api database, with the `BYPASSRLS` attribute and the grants of [`init_sync_api_linid_user.sql`](../docker/init-db/scripts/init_sync_api_linid_user.sql) (see [sync-api access to the LinId database](../docs/installation/prerequisites.md#-sync-api-access-to-the-linid-database)) | —       |
+| `LINID_DATABASE_PASSWORD`      | Password of this user                                                                                                                                                                                                                                                                                               | —       |
+| `LINID_DATABASE_MAX_POOL_SIZE` | Maximum number of connections to the linid-api database                                                                                                                                                                                                                                                             | `5`     |
 
 ### SSL
 
@@ -148,6 +148,32 @@ With this certificate, `Try it out` really starts the recomputations.
 | `LOGGING_LEVEL`          | Root logging level                                                            | `INFO`  |
 | `EXTERNAL_CONFIGURATION` | Path to the external YAML configuration file, holding the `sync-data` section | —       |
 | `SERVER_PORT`            | HTTPS port                                                                    | `8443`  |
+
+### OpenBao
+
+The secrets can be read at startup from the KV engine of [OpenBao](https://openbao.org), or of HashiCorp Vault whose
+API it shares, with Spring Cloud Vault. Each key of a secret is a property: a key named like a variable used as a
+`${...}` placeholder in `application.yaml` (e.g. `DATABASE_PASSWORD`) replaces this variable, which can then be left
+unset. Other keys are ignored, e.g. `SERVER_PORT`, as are the `VAULT_*` variables and
+`EXTERNAL_CONFIGURATION`, read before OpenBao. A variable that is set takes precedence over a key of the same name.
+
+Two secrets are read: `<VAULT_KV_BACKEND>/<VAULT_APPLICATION_NAME>`, then `<VAULT_KV_BACKEND>/<VAULT_DEFAULT_CONTEXT>`
+(`linid`), shared with `linid-api`. Any other `spring.cloud.vault.*` property can be set with its environment variable,
+e.g. `SPRING_CLOUD_VAULT_APP_ROLE_ROLE_ID` and `SPRING_CLOUD_VAULT_APP_ROLE_SECRET_ID` for the `APPROLE` authentication,
+or `SPRING_CLOUD_VAULT_SSL_TRUST_STORE` and `SPRING_CLOUD_VAULT_SSL_TRUST_STORE_PASSWORD` for an OpenBao certificate
+signed by a private CA.
+
+When OpenBao cannot be reached or refuses the access, the startup stops. A missing secret is ignored.
+
+| Variable                 | Description                                                    | Default                |
+| ------------------------ | -------------------------------------------------------------- | ---------------------- |
+| `VAULT_ENABLED`          | Read the secrets from OpenBao                                  | `false`                |
+| `VAULT_URI`              | URL of OpenBao                                                 | `https://openbao:8200` |
+| `VAULT_AUTHENTICATION`   | Authentication method (`TOKEN`, `APPROLE`, `KUBERNETES`, ...)  | `TOKEN`                |
+| `VAULT_TOKEN`            | Token, for the `TOKEN` authentication                          | —                      |
+| `VAULT_APPLICATION_NAME` | Name of the secret of this application                         | `linid-sync-api`       |
+| `VAULT_KV_BACKEND`       | Mount path of the KV engine                                    | `secret`               |
+| `VAULT_DEFAULT_CONTEXT`  | Name of the secret shared by both applications                 | `linid`                |
 
 ---
 

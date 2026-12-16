@@ -38,10 +38,14 @@ import io.github.linagora.linid.im.corelib.exception.ApiException;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,6 +111,19 @@ class AccountCreationValidatorTest {
         assertEquals("error.account.creation.validity_period_start_in_past", ex.getError().key());
     }
 
+    @Test
+    @DisplayName("validate should throw 400 when a functional role is given without organizational unit")
+    void testValidate_shouldThrowWhenRoleWithoutOrganizationalUnit() {
+        AccountRecord account = new AccountRecord("ext-001", "Doe", "John", EMAIL,
+            new PeriodRecord(now.plusDays(1), null), null, UUID.randomUUID(), Map.of());
+        when(commonMapper.startOf(account.validityPeriod())).thenReturn(now.plusDays(1));
+
+        ApiException ex = assertThrows(ApiException.class, () -> validator.validate(account));
+
+        assertEquals(400, ex.getStatusCode());
+        assertEquals("error.account.creation.role_without_organizational_unit", ex.getError().key());
+    }
+
     // -------------------------------------------------------------------------
     // ensureValidityPeriodStartNotNull
     // -------------------------------------------------------------------------
@@ -157,5 +174,36 @@ class AccountCreationValidatorTest {
     @DisplayName("ensureValidityPeriodStartNotInPast should not throw when start is null")
     void testEnsureValidityPeriodStartNotInPast_shouldNotThrowWhenNull() {
         assertDoesNotThrow(() -> validator.ensureValidityPeriodStartNotInPast(null, EMAIL));
+    }
+
+    // -------------------------------------------------------------------------
+    // ensureRoleGivenWithOrganizationalUnit
+    // -------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("ensureRoleGivenWithOrganizationalUnit should throw 400 when only the functional role is given")
+    void testEnsureRoleGivenWithOrganizationalUnit_shouldThrowWhenRoleWithoutUnit() {
+        UUID roleId = UUID.randomUUID();
+
+        ApiException ex = assertThrows(ApiException.class,
+            () -> validator.ensureRoleGivenWithOrganizationalUnit(null, roleId, EMAIL));
+
+        assertEquals(400, ex.getStatusCode());
+        assertEquals("error.account.creation.role_without_organizational_unit", ex.getError().key());
+    }
+
+    @ParameterizedTest
+    @MethodSource("acceptedPlacements")
+    @DisplayName("ensureRoleGivenWithOrganizationalUnit should accept no placement, a unit alone, or a unit and a role")
+    void testEnsureRoleGivenWithOrganizationalUnit_shouldAccept(final UUID organizationalUnit, final UUID roleId) {
+        assertDoesNotThrow(() -> validator.ensureRoleGivenWithOrganizationalUnit(organizationalUnit, roleId, EMAIL));
+    }
+
+    static Stream<Arguments> acceptedPlacements() {
+        return Stream.of(
+            Arguments.of(null, null),
+            Arguments.of(UUID.randomUUID(), null),
+            Arguments.of(UUID.randomUUID(), UUID.randomUUID())
+        );
     }
 }

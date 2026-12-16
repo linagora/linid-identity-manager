@@ -73,14 +73,6 @@
           },
           "q-chip": {}
         },
-        "applicationName": {
-          "q-avatar": {
-            "size": "28px",
-            "color": "brown-8",
-            "textColor": "white"
-          },
-          "q-chip": {}
-        },
         "email": {
           "q-avatar": {
             "size": "28px",

@@ -32,6 +32,7 @@ import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -64,6 +65,7 @@ public class AccountCreationValidator {
         String email = account.email();
         ensureValidityPeriodStartNotNull(validityPeriodStart, email);
         ensureValidityPeriodStartNotInPast(validityPeriodStart, email);
+        ensureRoleGivenWithOrganizationalUnit(account.organizationalUnit(), account.roleId(), email);
     }
 
     /**
@@ -95,6 +97,25 @@ public class AccountCreationValidator {
                 HttpStatus.BAD_REQUEST.value(),
                 I18nMessage.of("error.account.creation.validity_period_start_in_past",
                     Map.of("email", email, "start", validityPeriodStart.toString()))
+            );
+        }
+    }
+
+    /**
+     * Rejects account creation when a functional role is given without an organizational unit: the functional role is
+     * held within an organizational unit.
+     *
+     * @param organizationalUnit the requested organizational unit, possibly {@code null}
+     * @param roleId             the requested functional role, possibly {@code null}
+     * @param email              the account email, used in the error message
+     * @throws ApiException with key {@code error.account.creation.role_without_organizational_unit} (HTTP 400)
+     */
+    public void ensureRoleGivenWithOrganizationalUnit(final UUID organizationalUnit, final UUID roleId,
+                                                      final String email) {
+        if (roleId != null && organizationalUnit == null) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST.value(),
+                I18nMessage.of("error.account.creation.role_without_organizational_unit", Map.of("email", email))
             );
         }
     }

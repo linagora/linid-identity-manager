@@ -51,7 +51,8 @@ Translation configuration is defined in the **`config.json`** file:
       "applications.json",
       "organizational-units.json",
       "roles.json",
-      "groups.json"
+      "groups.json",
+      "administrations.json"
     ]
   }
 }
@@ -77,26 +78,29 @@ resources/i18n/
 │   ├── applications.json
 │   ├── organizational-units.json
 │   ├── roles.json
-│   └── groups.json
+│   ├── groups.json
+│   └── administrations.json
 ├── en-US/
 │   ├── common.json
 │   ├── accounts.json
 │   ├── applications.json
 │   ├── organizational-units.json
 │   ├── roles.json
-│   └── groups.json
+│   ├── groups.json
+│   └── administrations.json
 ```
 
 **File purposes:**
 
-| File                        | Purpose                                                              |
-| --------------------------- | -------------------------------------------------------------------- |
-| `common.json`               | General configuration, home page, badges, and common UI elements     |
-| `accounts.json`             | User account management (activation, suspension, deactivation, etc.) |
-| `applications.json`         | Application management and details                                   |
-| `organizational-units.json` | Organizational unit management                                       |
-| `roles.json`                | Functional role management                                           |
-| `groups.json`               | Group management                                                     |
+| File                        | Purpose                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `common.json`               | General configuration, home page, badges, and common UI elements                                                    |
+| `accounts.json`             | User account management (activation, suspension, deactivation, etc.)                                                |
+| `applications.json`         | Application management and details                                                                                  |
+| `organizational-units.json` | Organizational unit management                                                                                      |
+| `roles.json`                | Functional role management                                                                                          |
+| `groups.json`               | Group management                                                                                                    |
+| `administrations.json`      | Global roles (Administrations tab), their labels (`StatusBadge`) and the legend of their categories (`ColorLegend`) |
 
 **How files are loaded:**
 

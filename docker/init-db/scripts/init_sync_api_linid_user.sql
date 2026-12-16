@@ -1,11 +1,19 @@
 -- Grants of sync_api_linid_user, the account of sync-api in the linid database.
 -- sync-api reads the account data and writes the payloads and the computed
 -- rights: it cannot change the other tables, nor create or alter a table.
--- The audit tables are written by SECURITY DEFINER triggers and need no grant.
+-- The audit table is written by the SECURITY DEFINER trigger function f_audit() and needs no grant.
 GRANT USAGE ON SCHEMA public TO sync_api_linid_user;
 
 GRANT SELECT
     ON accounts, applications, application_roles, account_computed_rights_view, account_payload_view
+    TO sync_api_linid_user;
+
+-- The views run with the rights of their caller (security_invoker), so that the row-level security of their tables
+-- applies: reading account_payload_view also needs SELECT on everything it reads.
+GRANT SELECT
+    ON account_organizational_units_view, account_groups_view, organizational_units_view, groups_view,
+    organizational_units, organizational_unit_status, organizational_unit_relations, organizational_unit_accounts,
+    roles, groups, group_accounts
     TO sync_api_linid_user;
 
 GRANT SELECT, INSERT, UPDATE

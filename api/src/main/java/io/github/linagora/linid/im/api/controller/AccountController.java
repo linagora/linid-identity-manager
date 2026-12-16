@@ -36,6 +36,7 @@ import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitMa
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
+import io.github.linagora.linid.im.api.model.account.AccountSearchResultDTO;
 import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
@@ -51,6 +52,7 @@ import io.github.linagora.linid.im.api.service.AvatarService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,6 +71,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -143,7 +146,9 @@ public class AccountController {
         @Valid @RequestBody final AccountRecord account) {
         log.info("[{}] Received POST request to create account with {}", userPrincipal.getEmail(),
             account);
-        organizationalUnitService.existsById(userPrincipal, account.organizationalUnit());
+        if (account.organizationalUnit() != null) {
+            organizationalUnitService.existsById(userPrincipal, account.organizationalUnit());
+        }
         var entity = accountService.create(userPrincipal, account);
         return ResponseEntity.status(HttpStatus.CREATED).body(accountMapper.toDTO(entity));
     }
@@ -167,6 +172,41 @@ public class AccountController {
         log.info("[{}] Received GET request to list accounts with filters {} and pageable {}",
             userPrincipal.getEmail(), filters, pageable);
         var page = accountService.findAll(userPrincipal, filters, pageable).map(accountMapper::toDTO);
+        return pagedResponseStatusResolver.resolve(page);
+    }
+
+    /**
+     * Searches, among all the accounts, those whose first name, last name or email contains the term, or all of them
+     * without term, so that the caller can attach them or name them manager. Only their identity is returned.
+     *
+     * @param userPrincipal the authenticated user
+     * @param term          the text to find, case ignored, from 2 to 100 characters once trimmed; missing, empty or
+     *                      only spaces to find every account
+     * @param pageable      pagination parameters; the sort is ignored
+     * @return a page of accounts, sorted by last name, first name, then email
+     */
+    @GetMapping("/search")
+    @Operation(summary = "Search any account by first name, last name or email, returning its identity only",
+        description = "Searches all the accounts, row-level security aside, for the SUPER_ADMIN, the administrators "
+            + "manager, the accounts, organizational units, groups and applications administrators, and any "
+            + "organizational unit, group or application manager. Without term, returns every account. Returns a page "
+            + "of accounts, sorted by last name, first name, then email, whatever the sort asked.")
+    @ApiResponse(responseCode = "200", description = "Full list of the accounts found, possibly none")
+    @ApiResponse(responseCode = "206", description = "Partial list of the accounts found (more pages available)")
+    @ApiResponse(responseCode = "400", description = "Term holding a single character, or more than 100 "
+        + "characters, once trimmed, or holding a control character", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller neither SUPER_ADMIN, administrators manager, "
+        + "accounts, organizational units, groups or applications administrator nor manager", content = @Content)
+    public ResponseEntity<Page<AccountSearchResultDTO>> search(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @Parameter(description = "Text to find in the first name, last name or email, case ignored and matched "
+            + "literally, from 2 to 100 characters once trimmed, without control characters; missing, empty or only "
+            + "spaces to find every account", example = "doe")
+        @RequestParam(required = false) final String term,
+        final Pageable pageable) {
+        // The term is not logged: it is not validated yet and may hold line breaks, names or emails.
+        log.info("[{}] Received GET request to search accounts with pageable {}", userPrincipal.getEmail(), pageable);
+        var page = accountService.search(userPrincipal, term, pageable).map(accountMapper::toDTO);
         return pagedResponseStatusResolver.resolve(page);
     }
 
@@ -265,6 +305,7 @@ public class AccountController {
     @Operation(summary = "Update an account's editable attributes")
     @ApiResponse(responseCode = "200", description = "Account successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> update(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -286,6 +327,7 @@ public class AccountController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an account by ID")
     @ApiResponse(responseCode = "204", description = "Account successfully deleted")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to delete this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<Void> deleteById(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -298,7 +340,8 @@ public class AccountController {
 
     /**
      * Starts the immediate recomputation of the rights of an account, relayed to sync-api, which rebuilds its payload
-     * then computes its rights on the deployed applications whose pair changed, in the background.
+     * then computes its rights on the deployed applications whose pair changed, in the background. Only a caller who
+     * can change the account starts it.
      *
      * @param userPrincipal the authenticated user
      * @param id            the account UUID
@@ -308,6 +351,7 @@ public class AccountController {
     @PostMapping("/{id}/recompute-rights")
     @Operation(summary = "Recompute the rights of an account")
     @ApiResponse(responseCode = "202", description = "Recomputation started, or already running for this account")
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     @ApiResponse(responseCode = "502", description = "Error answered by sync-api", content = @Content)
     @ApiResponse(responseCode = "503", description = "sync-api unreachable, or too many recomputations already waiting",
@@ -316,7 +360,7 @@ public class AccountController {
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
         @PathVariable final UUID id) {
         log.info("[{}] Received POST request to recompute the rights of account {}", userPrincipal.getEmail(), id);
-        accountService.existsById(userPrincipal, id);
+        accountService.ensureChangeable(userPrincipal, id);
         return ResponseEntity.accepted().body(syncApiService.recomputeAccountRights(id));
     }
 
@@ -332,6 +376,7 @@ public class AccountController {
     @Operation(summary = "Suspend the account (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Account successfully suspended")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> suspend(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -355,6 +400,7 @@ public class AccountController {
     @Operation(summary = "Deactivate the account (immediate or scheduled)")
     @ApiResponse(responseCode = "200", description = "Account successfully deactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> deactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -378,6 +424,7 @@ public class AccountController {
     @Operation(summary = "Reactivate the account (lifts its suspension)")
     @ApiResponse(responseCode = "200", description = "Account successfully reactivated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> reactivate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -401,6 +448,7 @@ public class AccountController {
     @Operation(summary = "Activate the account when business rules are met")
     @ApiResponse(responseCode = "200", description = "Account successfully activated")
     @ApiResponse(responseCode = "400", description = "Activation rules violated", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account or account status not found", content = @Content)
     public ResponseEntity<AccountViewDTO> activate(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,
@@ -425,6 +473,7 @@ public class AccountController {
     @Operation(summary = "Schedule the validity period start of the account")
     @ApiResponse(responseCode = "200", description = "Validity successfully updated")
     @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
     public ResponseEntity<AccountViewDTO> scheduleActivation(
         @AuthenticationPrincipal final UserPrincipal userPrincipal,

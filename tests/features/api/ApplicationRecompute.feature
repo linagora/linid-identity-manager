@@ -15,7 +15,7 @@ Feature: Test API application recompute endpoint
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
       """
-      grant_type=password&username=admin&password=password&scope=openid email profile roles
+      grant_type=password&username=superadmin&password=password&scope=openid email profile roles
       """
     Then  I expect status code is 200
     And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'

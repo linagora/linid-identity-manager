@@ -170,6 +170,9 @@ jobs:
           pnpm test:ci | sed 's/\x1b\[[0-9;]*m//g' >> coverage.txt
           echo '```' >> coverage.txt
 
+      - name: Run server unit tests
+        run: pnpm --dir server test
+
       - name: Comment PR
         if: success()
         uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
@@ -681,3 +684,4 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "1"
           skip-files: ${{ matrix.skip-files }}
+          timeout: 15m

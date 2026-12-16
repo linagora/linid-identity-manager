@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,6 +47,7 @@ import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitMa
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
+import io.github.linagora.linid.im.api.model.account.AccountSearchResultDTO;
 import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
@@ -60,6 +62,7 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AccountService;
 import io.github.linagora.linid.im.api.service.AvatarService;
@@ -214,6 +217,22 @@ class AccountControllerTest {
         var inOrder = inOrder(organizationalUnitService, accountService);
         inOrder.verify(organizationalUnitService).existsById(userPrincipal, ouId);
         inOrder.verify(accountService).create(userPrincipal, request);
+    }
+
+    @Test
+    @DisplayName("Should create an account without organizational unit, without checking any organizational unit")
+    void testCreate_shouldNotCheckOrganizationalUnitWhenAbsent() {
+        var request = new AccountRecord("ext-001", "Doe", "John", "john@example.com", new PeriodRecord(START, null),
+            null, null, Map.of());
+        var entity = createSampleEntity();
+        when(accountService.create(userPrincipal, request)).thenReturn(entity);
+        when(accountMapper.toDTO(entity)).thenReturn(createSampleDTO(entity));
+
+        ResponseEntity<AccountDTO> response = accountController.create(userPrincipal, request);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        verify(organizationalUnitService, never()).existsById(any(), any());
+        verify(accountService).create(userPrincipal, request);
     }
 
     @Test
@@ -384,10 +403,30 @@ class AccountControllerTest {
     }
 
     @Test
+    @DisplayName("Should search accounts and return the page of their identity only, with the status of the page")
+    void testSearch_shouldReturnThePageOfAccountSearchResultDTOs() {
+        var pageable = PageRequest.of(0, 10);
+        var result = mock(AccountSearchResultProjection.class);
+        var dto = AccountSearchResultDTO.builder().id(UUID.randomUUID()).lastname("Doe").build();
+        when(accountService.search(userPrincipal, "doe", pageable)).thenReturn(new PageImpl<>(List.of(result)));
+        when(accountMapper.toDTO(result)).thenReturn(dto);
+        when(pagedResponseStatusResolver.resolve(any(Page.class)))
+            .thenAnswer(invocation -> ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+                .body(invocation.getArgument(0)));
+
+        ResponseEntity<Page<AccountSearchResultDTO>> response = accountController.search(userPrincipal, "doe",
+            pageable);
+
+        assertEquals(HttpStatus.PARTIAL_CONTENT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(List.of(dto), response.getBody().getContent());
+    }
+
+    @Test
     @DisplayName("Should update account and return 200 with AccountViewDTO")
     void testUpdate_shouldReturn200WithAccountViewDTO() {
         UUID id = UUID.randomUUID();
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
         var entity = createSampleViewEntity();
         var dto = createSampleViewDTO(entity);
         when(accountService.update(userPrincipal, id, record)).thenReturn(entity);
@@ -414,7 +453,8 @@ class AccountControllerTest {
     }
 
     @Test
-    @DisplayName("recomputeRights should check that the account exists, then answer 202 with the answer of sync-api")
+    @DisplayName("recomputeRights should check that the caller can change the account, then answer 202 with the answer of "
+        + "sync-api")
     void testRecomputeRights_shouldReturn202WithTheAnswerOfSyncApi() {
         UUID id = UUID.randomUUID();
         var answer = new RecomputeRightsDTO(true);
@@ -425,7 +465,7 @@ class AccountControllerTest {
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(answer, response.getBody());
         var order = inOrder(accountService, syncApiService);
-        order.verify(accountService).existsById(userPrincipal, id);
+        order.verify(accountService).ensureChangeable(userPrincipal, id);
         order.verify(syncApiService).recomputeAccountRights(id);
     }
 
@@ -434,11 +474,25 @@ class AccountControllerTest {
     void testRecomputeRights_shouldPropagateUnknownAccount() {
         UUID id = UUID.randomUUID();
         doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
-            .when(accountService).existsById(userPrincipal, id);
+            .when(accountService).ensureChangeable(userPrincipal, id);
 
         var exception = assertThrows(ApiException.class, () -> accountController.recomputeRights(userPrincipal, id));
 
         assertEquals(404, exception.getStatusCode());
+        verify(syncApiService, never()).recomputeAccountRights(any());
+    }
+
+    @Test
+    @DisplayName("recomputeRights should propagate the 403 of an account the caller cannot change without calling "
+        + "sync-api")
+    void testRecomputeRights_shouldPropagateAccountNotChangeable() {
+        UUID id = UUID.randomUUID();
+        doThrow(new ApiException(403, I18nMessage.of("error.access.denied")))
+            .when(accountService).ensureChangeable(userPrincipal, id);
+
+        var exception = assertThrows(ApiException.class, () -> accountController.recomputeRights(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
         verify(syncApiService, never()).recomputeAccountRights(any());
     }
 

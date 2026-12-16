@@ -8,6 +8,7 @@ Feature: Test API Account endpoints
   ## 102 Should return 401 when an ID token is used as bearer
   ## 103 Should return 401 when the token is valid but no account matches
   ## 104 Should return 401 without any Authorization header
+  ## 105 Should return 401 when the token carries the email of an account but not its subject
 
   ################## Create (POST /accounts) ##############
   ## 201 Should create an account with valid data
@@ -18,8 +19,10 @@ Feature: Test API Account endpoints
   ## 206 Should return 400 when validity period start is before current date
   ## 207 Should create an account link with an organizational unit
   ## 208 Should create an account with empty extra parameters when they are omitted
-  ## 209 Should return 400 when the functional role is missing
+  ## 209 Should create an account attached to an organizational unit without functional role
   ## 210 Should return 404 when the functional role does not exist
+  ## 211 Should create an account without organizational unit
+  ## 212 Should return 400 when the functional role is given without organizational unit
 
   ################## Find All (GET /accounts) #############
   ## 301 Should return paginated list of accounts
@@ -27,6 +30,7 @@ Feature: Test API Account endpoints
   ################## Find By Id (GET /accounts/{id}) ######
   ## 401 Should return 200 for existing account
   ## 402 Should return 404 for unknown account id
+  ## 403 Should flag the accounts holding an administrator role
 
   ################## Delete (DELETE /accounts/{id}) #######
   ## 501 Should return 204 when deleting existing account
@@ -69,10 +73,10 @@ Feature: Test API Account endpoints
   ## 707 Should return 404 when activating unknown account
 
   ################## Update (PUT /accounts/{id}) #####
-  ## 801 Should update the editable attributes of an existing account
+  ## 801 Should update the editable attributes of an existing account and keep its external identifier
   ## 802 Should return 404 when updating an unknown account
   ## 803 Should return 400 when updating with an invalid
-  ## 804 Should return 400 when updating with an email or external identifier already used
+  ## 804 Should return 400 when updating with an email already used
 
   ################## Find organizational units of an account (GET /accounts/{id}/organizational-units) #####
   ## 901 Should return <ou> for the <user> account
@@ -146,6 +150,25 @@ Feature: Test API Account endpoints
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'GET'
     Then  I expect status code is 401
     And   I expect http header 'WWW-Authenticate' contains 'Bearer'
+
+  Scenario: 105 - Should return 401 when the token carries the email of an account but not its subject
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=impostor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    # The SSO gives impostor the email of admin, but no account has its subject
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/userinfo' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.email}}' is 'admin@example.com'
+    And   I expect '{{response.body.sub}}' is 'impostor'
+    When  I request '{{env.E2E_API_URL}}/accounts' with method 'GET'
+    Then  I expect status code is 401
+    And   I expect http header 'WWW-Authenticate' contains 'invalid_token'
 
   ####################################################
   ################## Create (POST /accounts) ##########
@@ -374,7 +397,7 @@ Feature: Test API Account endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account208Id}}' with method 'DELETE'
     Then I expect status code is 204
 
-  Scenario: 209 - Should return 400 when the functional role is missing
+  Scenario: 209 - Should create an account attached to an organizational unit without functional role
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
@@ -390,8 +413,16 @@ Feature: Test API Account endpoints
         "extraParameters": {}
       }
       """
-    Then I expect status code is 400
-    And  I expect '{{response.body.errorKey}}' is 'error.validation'
+    Then I expect status code is 201
+    And  I store 'account209Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-4000-8000-00000000000a/accounts?email=john209@example.com' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.content.length}}' is '1'
+    And  I expect '{{response.body.content[0].roleId}}' is empty
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account209Id}}' with method 'DELETE'
+    Then I expect status code is 204
 
   Scenario: 210 - Should return 404 when the functional role does not exist
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -414,6 +445,54 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.role.not_found'
 
     When I request '{{env.E2E_API_URL}}/accounts?email=john210@example.com' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+  Scenario: 211 - Should create an account without organizational unit
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-211",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john211@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'account211Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account211Id}}/organizational-units' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.account211Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 212 - Should return 400 when the functional role is given without organizational unit
+    When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-212",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "john212@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then I expect status code is 400
+    And  I expect '{{response.body.errorKey}}' is 'error.account.creation.role_without_organizational_unit'
+
+    When I request '{{env.E2E_API_URL}}/accounts?email=john212@example.com' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.totalElements}}' is '0'
 
@@ -452,6 +531,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.content[0].createdBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.content[0].organizationalUnits}}' is 'Company A'
+    And  I expect '{{response.body.content[0].organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.content[0].organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.content[0].hasAdministratorRole}}' is 'false'
     And  I expect '{{response.body.content[0].extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.content[0].insertDate}}' is not empty
     And  I expect '{{response.body.content[0].updateDate}}' is not empty
@@ -493,6 +575,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.createdBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.organizationalUnits}}' is 'Company A'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
     And  I expect '{{response.body.extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.insertDate}}' is not empty
     And  I expect '{{response.body.updateDate}}' is not empty
@@ -505,6 +590,21 @@ Feature: Test API Account endpoints
     Then I expect status code is 404
     And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
     And  I expect '{{response.body.status}}' is '404'
+
+  Scenario: 403 - Should flag the accounts holding an administrator role
+    # admin holds every global role, superadmin is the SUPER_ADMIN, an auditor holds no administrator role
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'true'
+
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a014' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'true'
+
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000c002' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '0'
 
   ####################################################
   ################## Delete (DELETE /accounts/{id}) ###
@@ -585,6 +685,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.suspensionReason}}' is 'Suspension Reason A'
     And  I expect '{{response.body.suspensionSubreason}}' is 'Suspension Sub-reason A.1'
     And  I expect '{{response.body.suspensionComment}}' is 'Pending review'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -792,6 +895,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.deactivationReason}}' is 'Deactivation Reason A'
     And  I expect '{{response.body.deactivationSubreason}}' is 'Deactivation Sub-reason A.1'
     And  I expect '{{response.body.deactivationComment}}' is 'End of contract'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -923,6 +1029,9 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.reactivationComment}}' is 'Investigation closed, account cleared'
     And  I expect '{{response.body.status}}' is 'INACTIVE'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1071,6 +1180,9 @@ Feature: Test API Account endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
     And  I expect '{{response.body.validityPeriod.start}}' is not empty
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then I expect status code is 204
@@ -1131,6 +1243,8 @@ Feature: Test API Account endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.activationAt}}' is not empty
     And  I expect '{{response.body.status}}' is 'ACTIVE'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
   Scenario: 702 - Should return 404 when no account status row exists yet
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-00000000a001/status/activate' with method 'PUT' with body:
@@ -1224,7 +1338,7 @@ Feature: Test API Account endpoints
   ################## Update (PUT /accounts/{id}) #####
   ####################################################
 
-  Scenario: 801 - Should update the editable attributes of an existing account
+  Scenario: 801 - Should update the editable attributes of an existing account and keep its external identifier
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
@@ -1244,6 +1358,7 @@ Feature: Test API Account endpoints
     Then I expect status code is 201
     And  I store 'accountId' as '{{response.body.id}}' in context
 
+    # The external identifier is ignored: the authentication resolves the account from it
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:
       """
       {
@@ -1256,18 +1371,20 @@ Feature: Test API Account endpoints
       """
     Then I expect status code is 200
     And  I expect '{{response.body.id}}' is '{{ctx.accountId}}'
-    And  I expect '{{response.body.externalId}}' is 'ext-801-updated'
+    And  I expect '{{response.body.externalId}}' is 'ext-801'
     And  I expect '{{response.body.lastname}}' is 'After'
     And  I expect '{{response.body.firstname}}' is 'Updated'
     And  I expect '{{response.body.email}}' is 'updated801@example.com'
     And  I expect '{{response.body.updatedBy}}' is 'admin_fn admin_ln'
     And  I expect '{{response.body.extraParameters | dump}}' is '{"updated":true}'
+    And  I expect '{{response.body.organizationalUnitIds.length}}' is '1'
+    And  I expect '{{response.body.organizationalUnitIds[0]}}' is '00000000-0000-4000-8000-00000000000a'
+    And  I expect '{{response.body.hasAdministratorRole}}' is 'false'
 
     # A payload without extraParameters must preserve the stored value
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:
       """
       {
-        "externalId": "ext-801-updated",
         "lastname": "After",
         "firstname": "Updated",
         "email": "updated801@example.com"
@@ -1283,7 +1400,6 @@ Feature: Test API Account endpoints
     When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000' with method 'PUT' with body:
       """
       {
-        "externalId": "ext-802",
         "lastname": "Doe",
         "firstname": "Jane",
         "email": "update802@example.com"
@@ -1316,7 +1432,6 @@ Feature: Test API Account endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'PUT' with body:
       """
       {
-        "externalId": "<externalId>",
         "lastname": "<lastname>",
         "firstname": "<firstname>",
         "email": "<email>"
@@ -1331,13 +1446,12 @@ Feature: Test API Account endpoints
     Then I expect status code is 204
 
     Examples:
-      | field      | externalId | lastname | firstname | email                 |
-      | email      | ext-803    | Doe      | Jane      | not-an-email          |
-      | externalId |            | Doe      | Jane      | update803@example.com |
-      | lastname   | ext-803    |          | Jane      | update803@example.com |
-      | firstname  | ext-803    | Doe      |           | update803@example.com |
+      | field     | lastname | firstname | email                 |
+      | email     | Doe      | Jane      | not-an-email          |
+      | lastname  |          | Jane      | update803@example.com |
+      | firstname | Doe      |           | update803@example.com |
 
-  Scenario: 804 - Should return 400 when updating with an email or external identifier already used
+  Scenario: 804 - Should return 400 when updating with an email already used
     When I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
       """
       {
@@ -1379,7 +1493,6 @@ Feature: Test API Account endpoints
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.secondAccountId}}' with method 'PUT' with body:
       """
       {
-        "externalId": "ext-804-b",
         "lastname": "Doe",
         "firstname": "Jane",
         "email": "update804-a@example.com"
@@ -1389,24 +1502,10 @@ Feature: Test API Account endpoints
     And  I expect '{{response.body.errorKey}}' is 'error.account.email_already_used'
     And  I expect '{{response.body.status}}' is '400'
 
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.secondAccountId}}' with method 'PUT' with body:
-      """
-      {
-        "externalId": "ext-804-a",
-        "lastname": "Doe",
-        "firstname": "Jane",
-        "email": "update804-b@example.com"
-      }
-      """
-    Then I expect status code is 400
-    And  I expect '{{response.body.errorKey}}' is 'error.account.external_id_already_used'
-    And  I expect '{{response.body.status}}' is '400'
-
     # Updating an account with its own current values must stay allowed
     When I request '{{env.E2E_API_URL}}/accounts/{{ctx.secondAccountId}}' with method 'PUT' with body:
       """
       {
-        "externalId": "ext-804-b",
         "lastname": "Doe",
         "firstname": "Jane",
         "email": "update804-b@example.com"

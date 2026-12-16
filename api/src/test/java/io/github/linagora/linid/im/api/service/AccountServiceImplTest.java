@@ -37,13 +37,16 @@ import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
 import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
@@ -69,23 +72,34 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.ArgumentMatchers;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 
 import java.lang.reflect.Field;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -138,6 +152,11 @@ class AccountServiceImplTest {
     @Mock
     private SpringQueryExecutor executor;
 
+    @Mock
+    private RlsInterceptor rlsInterceptor;
+    @Mock
+    private UserPermissionService userPermissionService;
+
     @InjectMocks
     private AccountServiceImpl accountService;
     private UserPrincipal userPrincipal;
@@ -185,6 +204,10 @@ class AccountServiceImplTest {
         assertEquals("john@example.com", result.getEmail());
         assertEquals(ADMIN_ID, result.getCreatedBy());
         assertEquals(ADMIN_ID, result.getUpdatedBy());
+
+        var inOrder = inOrder(rlsInterceptor, accountCreationValidator);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountCreationValidator).validate(request);
     }
 
     @Test
@@ -340,6 +363,54 @@ class AccountServiceImplTest {
     }
 
     @Test
+    @DisplayName("create should neither check a functional role nor attach the account without organizational unit")
+    void testCreate_shouldNotAttachAccountWithoutOrganizationalUnit() {
+        var request = new AccountRecord("ext-008", "Doe", "John", "john8@example.com",
+            new PeriodRecord(START, null), null, null, Map.of());
+        Account createdAccount = new Account();
+        createdAccount.setId(UUID.randomUUID());
+
+        when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
+        when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
+        when(accountStatusMapper.toAccountStatus(
+            any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new AccountStatus());
+
+        Account result = accountService.create(userPrincipal, request);
+
+        assertEquals(createdAccount, result);
+        verify(accountStatusRepository).save(any(AccountStatus.class));
+        verify(roleRepository, never()).existsById(any());
+        verify(organizationalUnitAccountRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create should attach the account without functional role when only the organizational unit is given")
+    void testCreate_shouldAttachAccountWithoutFunctionalRole() {
+        UUID ouId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        var request = new AccountRecord("ext-009", "Doe", "John", "john9@example.com",
+            new PeriodRecord(START, null), ouId, null, Map.of());
+        Account createdAccount = new Account();
+        createdAccount.setId(accountId);
+
+        when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
+        when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
+        when(accountStatusMapper.toAccountStatus(
+            any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new AccountStatus());
+
+        accountService.create(userPrincipal, request);
+
+        verify(roleRepository, never()).existsById(any());
+        verify(organizationalUnitAccountRepository).save(argThat(ouAccount ->
+            ouAccount.getOrganizationalUnitId().equals(ouId)
+                && ouAccount.getAccountId().equals(accountId)
+                && ouAccount.getRoleId() == null
+        ));
+    }
+
+    @Test
     @DisplayName("create should respect order: validate, persist account, map status, persist status, then create OU link")
     void testCreate_shouldRespectOrderIncludingOULinkCreation() {
         UUID ouId = UUID.randomUUID();
@@ -393,6 +464,11 @@ class AccountServiceImplTest {
             ArgumentMatchers.any(),
             ArgumentMatchers.any(),
             ArgumentMatchers.any());
+
+        var inOrder = inOrder(rlsInterceptor, executor);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(executor).findDistinctPageEntities(
+            ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -420,6 +496,11 @@ class AccountServiceImplTest {
         verify(accountOrganizationalUnitViewRepository).findAll(
             ArgumentMatchers.<Specification<AccountOrganizationalUnitView>>any(),
             ArgumentMatchers.any(Pageable.class));
+
+        var inOrder = inOrder(rlsInterceptor, accountOrganizationalUnitViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountOrganizationalUnitViewRepository).findAll(
+            ArgumentMatchers.<Specification<AccountOrganizationalUnitView>>any(), ArgumentMatchers.any(Pageable.class));
     }
 
     @Test
@@ -446,6 +527,11 @@ class AccountServiceImplTest {
         verify(accountGroupViewRepository).findAll(
             ArgumentMatchers.<Specification<AccountGroupView>>any(),
             ArgumentMatchers.any(Pageable.class));
+
+        var inOrder = inOrder(rlsInterceptor, accountGroupViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountGroupViewRepository).findAll(
+            ArgumentMatchers.<Specification<AccountGroupView>>any(), ArgumentMatchers.any(Pageable.class));
     }
 
     @Test
@@ -455,10 +541,15 @@ class AccountServiceImplTest {
         when(accountRepository.existsById(id)).thenReturn(true);
 
         assertDoesNotThrow(() -> accountService.existsById(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        verify(accountRepository, never()).accountExists(any());
     }
 
     @Test
-    @DisplayName("Should throw 404 when the account does not exist")
+    @DisplayName("Should throw 404 when the account does not exist or the caller cannot read it")
     void testExistsById_shouldThrow404WhenAccountDoesNotExist() {
         UUID id = UUID.randomUUID();
         when(accountRepository.existsById(id)).thenReturn(false);
@@ -468,6 +559,251 @@ class AccountServiceImplTest {
 
         assertEquals(404, exception.getStatusCode());
         assertEquals("error.account.not_found", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("existsAsReference should not throw, without the search check, when the caller reads the account")
+    void testExistsAsReference_shouldNotThrowWhenTheCallerReadsTheAccount() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+
+        assertDoesNotThrow(() -> accountService.existsAsReference(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        verify(accountRepository, never()).accountExists(any());
+    }
+
+    @Test
+    @DisplayName("existsAsReference should not throw when row-level security hides the account from a caller who may "
+        + "search accounts")
+    void testExistsAsReference_shouldNotThrowWhenTheAccountIsHiddenFromASearcher() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+        when(accountRepository.accountExists(id)).thenReturn(true);
+
+        assertDoesNotThrow(() -> accountService.existsAsReference(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        inOrder.verify(accountRepository).accountExists(id);
+    }
+
+    @Test
+    @DisplayName("existsAsReference should throw 404 when the account does not exist, or the caller can neither read "
+        + "nor search it")
+    void testExistsAsReference_shouldThrow404WhenAccountDoesNotExist() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+        when(accountRepository.accountExists(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.existsAsReference(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.account.not_found", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("search should trim the term, check that the caller can search, then return the page of accounts "
+        + "found")
+    void testSearch_shouldReturnTheAccountsFound() {
+        var pageable = PageRequest.of(1, 20);
+        Page<AccountSearchResultProjection> page = new PageImpl<>(List.of(mock(AccountSearchResultProjection.class)));
+        allowSearch();
+        when(accountRepository.search("doe", pageable)).thenReturn(page);
+
+        assertEquals(page, accountService.search(userPrincipal, "  doe ", pageable));
+
+        var inOrder = inOrder(userPermissionService, rlsInterceptor, accountRepository);
+        inOrder.verify(userPermissionService).findByUser(userPrincipal);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).search("doe", pageable);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    @DisplayName("search should search all the accounts when the term is missing, empty or only spaces")
+    void testSearch_shouldSearchAllTheAccountsWithoutTerm(final String term) {
+        var pageable = PageRequest.of(0, 10);
+        allowSearch();
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, term, pageable));
+
+        verify(accountRepository).search(null, pageable);
+    }
+
+    @Test
+    @DisplayName("search should ignore the sort asked by the caller: the accounts are always sorted by last name, "
+        + "first name, then email")
+    void testSearch_shouldIgnoreTheSortOfTheCaller() {
+        allowSearch();
+
+        accountService.search(userPrincipal, "doe", PageRequest.of(2, 5, Sort.by("email")));
+
+        verify(accountRepository).search("doe", PageRequest.of(2, 5));
+    }
+
+    @ParameterizedTest
+    @MethodSource("searchingPermissions")
+    @DisplayName("search should let the SUPER_ADMIN, the administrators manager, the accounts, organizational units, "
+        + "groups and applications administrators and the managers search accounts")
+    void testSearch_shouldLetTheCallersWhoNameAccountsSearch(final UserPermissionsDTO permissions) {
+        when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, "doe", PageRequest.of(0, 10)));
+
+        verify(accountRepository).search("doe", PageRequest.of(0, 10));
+    }
+
+    static Stream<UserPermissionsDTO> searchingPermissions() {
+        return Stream.of(
+            UserPermissionsDTO.builder().superAdmin(true).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ADMINISTRATORS_MANAGER")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ORGANIZATIONAL_UNITS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("GROUPS_ADMIN")).build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("APPLICATIONS_AUDITOR", "APPLICATIONS_ADMIN")).build(),
+            UserPermissionsDTO.builder().organizationalUnitIds(List.of(UUID.randomUUID())).build(),
+            UserPermissionsDTO.builder().groupIds(List.of(UUID.randomUUID())).build(),
+            UserPermissionsDTO.builder().applicationIds(List.of(UUID.randomUUID())).build()
+        );
+    }
+
+    static Stream<UserPermissionsDTO> nonSearchingPermissions() {
+        return Stream.of(
+            UserPermissionsDTO.builder().build(),
+            UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_AUDITOR", "ORGANIZATIONAL_UNITS_AUDITOR",
+                "GROUPS_AUDITOR", "ROLES_AUDITOR", "APPLICATIONS_AUDITOR")).build(),
+            // The roles administrators attach no account and name no manager.
+            UserPermissionsDTO.builder().globalRoles(List.of("ROLES_ADMIN")).build()
+        );
+    }
+
+    private void allowSearch() {
+        when(userPermissionService.findByUser(userPrincipal))
+            .thenReturn(UserPermissionsDTO.builder().globalRoles(List.of("ACCOUNTS_ADMIN")).build());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 100})
+    @DisplayName("search should accept a term of 2 and of 100 characters")
+    void testSearch_shouldAcceptTheBounds(final int length) {
+        var term = "a".repeat(length);
+        allowSearch();
+
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, " " + term + " ", PageRequest.of(0, 10)));
+
+        verify(accountRepository).search(term, PageRequest.of(0, 10));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", " a "})
+    @DisplayName("search should throw 400, before any query, when the term holds a single character once trimmed")
+    void testSearch_shouldThrow400WhenTheTermIsTooShort(final String term) {
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, term, PageRequest.of(0, 10)));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_length", exception.getError().key());
+        assertEquals(Map.of("min", 2, "max", 100), exception.getError().context());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    @DisplayName("search should throw 400, before any query, when the trimmed term holds 101 characters")
+    void testSearch_shouldThrow400WhenTheTermIsTooLong() {
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, " " + "a".repeat(101) + " ", PageRequest.of(0, 10)));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_length", exception.getError().key());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ab\u0000", "a\tb", "a\u007fb", "\t\n", "ab\n"})
+    @DisplayName("search should throw 400, before any query, when the term holds a control character")
+    void testSearch_shouldThrow400WhenTheTermHoldsAControlCharacter(final String term) {
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, term, PageRequest.of(0, 10)));
+
+        assertEquals(400, exception.getStatusCode());
+        assertEquals("error.account.search.term_control_character", exception.getError().key());
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    @DisplayName("search should count the characters of the term, not their UTF-16 units")
+    void testSearch_shouldCountCharactersNotUtf16Units() {
+        var emoji = "\uD83D\uDE00";
+        var pageable = PageRequest.of(0, 10);
+        var exception = assertThrows(ApiException.class, () -> accountService.search(userPrincipal, emoji, pageable));
+        assertEquals("error.account.search.term_length", exception.getError().key());
+
+        allowSearch();
+        assertDoesNotThrow(() -> accountService.search(userPrincipal, emoji.repeat(100), pageable));
+        verify(accountRepository).search(emoji.repeat(100), pageable);
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonSearchingPermissions")
+    @DisplayName("search should throw 403 without searching when the caller is neither the SUPER_ADMIN, the "
+        + "administrators manager, an accounts, organizational units, groups or applications administrator nor a "
+        + "manager")
+    void testSearch_shouldThrow403WhenTheCallerCannotSearch(final UserPermissionsDTO permissions) {
+        when(userPermissionService.findByUser(userPrincipal)).thenReturn(permissions);
+
+        var exception = assertThrows(ApiException.class,
+            () -> accountService.search(userPrincipal, "doe", PageRequest.of(0, 10)));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
+        verify(accountRepository, never()).search(any(), any());
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should check that the account exists, then lock it for update")
+    void testEnsureChangeable_shouldLockTheAccountForUpdate() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.of(new Account()));
+
+        assertDoesNotThrow(() -> accountService.ensureChangeable(userPrincipal, id));
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
+        inOrder.verify(accountRepository).findForUpdateById(id);
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 404 without locking when the caller cannot read the account")
+    void testEnsureChangeable_shouldThrow404WhenAccountNotReadable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(false);
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(404, exception.getStatusCode());
+        assertEquals("error.account.not_found", exception.getError().key());
+        verify(accountRepository, never()).findForUpdateById(any());
+    }
+
+    @Test
+    @DisplayName("ensureChangeable should throw 403 when the caller can read the account but not change it")
+    void testEnsureChangeable_shouldThrow403WhenAccountNotChangeable() {
+        UUID id = UUID.randomUUID();
+        when(accountRepository.existsById(id)).thenReturn(true);
+        when(accountRepository.findForUpdateById(id)).thenReturn(Optional.empty());
+
+        var exception = assertThrows(ApiException.class, () -> accountService.ensureChangeable(userPrincipal, id));
+
+        assertEquals(403, exception.getStatusCode());
+        assertEquals("error.access.denied", exception.getError().key());
     }
 
     @Test
@@ -482,6 +818,10 @@ class AccountServiceImplTest {
 
         assertNotNull(result);
         assertEquals(id, result.getId());
+
+        var inOrder = inOrder(rlsInterceptor, accountDistinctViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountDistinctViewRepository).findFirstById(id);
     }
 
     @Test
@@ -505,11 +845,10 @@ class AccountServiceImplTest {
         existing.setId(id);
         var view = new AccountDistinctView();
         view.setId(id);
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
 
         when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
         when(accountRepository.findAccountByEmail(record.email())).thenReturn(Optional.of(existing));
-        when(accountRepository.findAccountByExternalId(record.externalId())).thenReturn(Optional.of(existing));
         when(accountRepository.saveAndFlush(existing)).thenReturn(existing);
         when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
 
@@ -518,6 +857,10 @@ class AccountServiceImplTest {
         assertSame(view, result);
         verify(accountMapper).applyUpdate(existing, record, ADMIN_ID);
         verify(accountRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).findById(id);
     }
 
     @Test
@@ -528,7 +871,7 @@ class AccountServiceImplTest {
         existing.setId(id);
         var other = new Account();
         other.setId(UUID.randomUUID());
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
 
         when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
         when(accountRepository.findAccountByEmail("jane@example.com")).thenReturn(Optional.of(other));
@@ -541,31 +884,56 @@ class AccountServiceImplTest {
     }
 
     @Test
-    @DisplayName("update should throw 400 when the external identifier is already used by another account")
-    void testUpdate_shouldThrow400WhenExternalIdUsedByAnotherAccount() {
+    @DisplayName("update should throw 400 when the email is used by an account that the caller cannot read")
+    void testUpdate_shouldThrow400WhenEmailUniqueConstraintIsViolated() {
         UUID id = UUID.randomUUID();
         var existing = new Account();
         existing.setId(id);
-        var other = new Account();
-        other.setId(UUID.randomUUID());
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
+        var sqlException = new SQLException(
+            "duplicate key value violates unique constraint \"accounts_email_key\"", "23505");
 
         when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
         when(accountRepository.findAccountByEmail("jane@example.com")).thenReturn(Optional.empty());
-        when(accountRepository.findAccountByExternalId("ext-002")).thenReturn(Optional.of(other));
+        doThrow(new DataIntegrityViolationException("duplicate",
+            new ConstraintViolationException("could not execute statement", sqlException, "accounts_email_key")))
+            .when(accountRepository).saveAndFlush(existing);
 
         ApiException exception = assertThrows(ApiException.class,
             () -> accountService.update(userPrincipal, id, record));
 
         assertEquals(400, exception.getStatusCode());
-        assertEquals("error.account.external_id_already_used", exception.getError().key());
+        assertEquals("error.account.email_already_used", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("update should rethrow a data integrity violation that is not a unique violation")
+    void testUpdate_shouldRethrowViolationThatIsNotUnique() {
+        UUID id = UUID.randomUUID();
+        var existing = new Account();
+        existing.setId(id);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
+        var sqlException = new SQLException(
+            "insert or update on table \"accounts\" violates foreign key constraint \"accounts_updated_by_fkey\"",
+            "23503");
+        var violation = new DataIntegrityViolationException("foreign key",
+            new ConstraintViolationException("could not execute statement", sqlException, "accounts_updated_by_fkey"));
+
+        when(accountRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(accountRepository.findAccountByEmail("jane@example.com")).thenReturn(Optional.empty());
+        doThrow(violation).when(accountRepository).saveAndFlush(existing);
+
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> accountService.update(userPrincipal, id, record));
+
+        assertSame(violation, exception);
     }
 
     @Test
     @DisplayName("update should throw 404 when the account does not exist")
     void testUpdate_shouldThrow404WhenAccountNotFound() {
         UUID id = UUID.randomUUID();
-        var record = new AccountUpdateRecord("ext-002", "Smith", "Jane", "jane@example.com", null);
+        var record = new AccountUpdateRecord("Smith", "Jane", "jane@example.com", null);
         when(accountRepository.findById(id)).thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class,
@@ -586,6 +954,10 @@ class AccountServiceImplTest {
         accountService.deleteById(userPrincipal, id);
 
         verify(accountRepository).deleteById(id);
+
+        var inOrder = inOrder(rlsInterceptor, accountDistinctViewRepository);
+        inOrder.verify(rlsInterceptor, times(2)).securize(userPrincipal);
+        inOrder.verify(accountDistinctViewRepository).findFirstById(id);
     }
 
     @Test
@@ -603,25 +975,47 @@ class AccountServiceImplTest {
     }
 
     @Test
-    @DisplayName("Should get account by email")
-    void testGetAccountByEmail_shouldReturnOptional() {
+    @DisplayName("Should get account by external identifier, compared as is")
+    void testGetAccountByExternalId_shouldReturnOptional() {
         UUID id = UUID.randomUUID();
         var entity = new Account();
         entity.setId(id);
-        when(accountRepository.findAccountByEmail("email")).thenReturn(Optional.of(entity));
+        when(accountRepository.findAccountByExternalId("User-Sub")).thenReturn(Optional.of(entity));
 
-        var account = accountService.getAccountByEmail("email");
+        var account = accountService.getAccountByExternalId("User-Sub");
 
         assertTrue(account.isPresent());
         assertEquals(entity, account.get());
+        verify(accountRepository).findAccountByExternalId("User-Sub");
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securizeAsSystem();
+        inOrder.verify(accountRepository).findAccountByExternalId("User-Sub");
     }
 
     @Test
-    @DisplayName("Should get empty account on null email")
-    void testGetAccountByEmail_shouldReturnOptionalOnNull() {
-        assertTrue(accountService.getAccountByEmail(null).isEmpty());
-        assertTrue(accountService.getAccountByEmail("").isEmpty());
-        assertTrue(accountService.getAccountByEmail("  ").isEmpty());
+    @DisplayName("Should get empty account on blank external identifier")
+    void testGetAccountByExternalId_shouldReturnOptionalOnBlank() {
+        assertTrue(accountService.getAccountByExternalId(null).isEmpty());
+        assertTrue(accountService.getAccountByExternalId("").isEmpty());
+        assertTrue(accountService.getAccountByExternalId("  ").isEmpty());
+        verify(accountRepository, never()).findAccountByExternalId(any());
+        verify(rlsInterceptor, never()).securizeAsSystem();
+    }
+
+    @Test
+    @DisplayName("getAccountByExternalId should run in its own read-only transaction")
+    void testGetAccountByExternalId_shouldRunInItsOwnTransaction() throws NoSuchMethodException {
+        var method = AccountServiceImpl.class.getMethod("getAccountByExternalId", String.class);
+
+        // Resolved as the transactional proxy does: the full access of securizeAsSystem() must never reach the
+        // rest of a calling transaction.
+        var attribute = new AnnotationTransactionAttributeSource()
+            .getTransactionAttribute(method, AccountServiceImpl.class);
+
+        assertNotNull(attribute);
+        assertEquals(TransactionDefinition.PROPAGATION_REQUIRES_NEW, attribute.getPropagationBehavior());
+        assertTrue(attribute.isReadOnly());
     }
 
     @Test
@@ -708,6 +1102,10 @@ class AccountServiceImplTest {
         assertEquals(ADMIN_ID, existing.getUpdatedBy());
         verify(accountSuspensionValidator).validate(existing, record, id);
         verify(accountStatusRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
     }
 
     @Test
@@ -794,6 +1192,10 @@ class AccountServiceImplTest {
         assertEquals(ADMIN_ID, existing.getUpdatedBy());
         verify(accountDeactivationValidator).validate(existing, record, id);
         verify(accountStatusRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
     }
 
     @Test
@@ -879,6 +1281,10 @@ class AccountServiceImplTest {
         assertEquals(ADMIN_ID, existing.getUpdatedBy());
         verify(accountReactivationValidator).validate(existing, record, id);
         verify(accountStatusRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
     }
 
     @Test
@@ -978,6 +1384,10 @@ class AccountServiceImplTest {
         assertEquals(ADMIN_ID, existing.getUpdatedBy());
         verify(accountValidityValidator).validate(existing, record, id);
         verify(accountStatusRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
     }
 
     @Test
@@ -1063,6 +1473,10 @@ class AccountServiceImplTest {
         assertEquals(ADMIN_ID, existing.getUpdatedBy());
         verify(accountActivationValidator).validate(eq(existing), any(), eq(id));
         verify(accountStatusRepository).saveAndFlush(existing);
+
+        var inOrder = inOrder(rlsInterceptor, accountRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(accountRepository).existsById(id);
     }
 
     @Test

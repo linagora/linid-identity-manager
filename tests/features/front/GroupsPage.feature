@@ -16,7 +16,7 @@ Feature: Test Group homepage display
     When  I set the text "admin" in the HTML element "input#userfield"
     And   I set the text "password" in the HTML element "input#passwordfield"
     And   I click on "button.btn-success"
-    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     ####################################################
     ################## Group Homepage ##################
@@ -45,8 +45,6 @@ Feature: Test Group homepage display
     And   I expect the HTML element '[data-cy="cell-description_{{ctx.groupId}}"]' contains "Developers working on the API."
     And   I expect the HTML element '[data-cy="cell-organizationalUnitName_{{ctx.groupId}}"]' to be visible
     And   I expect the HTML element '[data-cy="cell-organizationalUnitName_{{ctx.groupId}}"]' contains "Dept A1-1"
-    And   I expect the HTML element '[data-cy="cell-applicationName_{{ctx.groupId}}"]' to be visible
-    And   I expect the HTML element '[data-cy="cell-applicationName_{{ctx.groupId}}"]' contains "LINID - Identity Manager"
     And   I expect the HTML element '[data-cy="cell-email_{{ctx.groupId}}"]' to be visible
     And   I expect the HTML element '[data-cy="cell-email_{{ctx.groupId}}"]' contains "backend-developers@example.com"
     And   I expect the HTML element '[data-cy="cell-table_actions_{{ctx.groupId}}"]' to be visible

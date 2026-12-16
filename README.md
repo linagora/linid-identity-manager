@@ -147,6 +147,10 @@ task start:demo
 
 > ⚠️ These credentials are public development values: never use them in a real deployment.
 
+`admin` holds every global role, but the demo configuration lists no module (`"modules": []` in
+`docker/demo/resources/config.template.json`): the interface shows no tab and `admin` stays on the homepage. `user1`
+and `user2` only exist in LemonLDAP::NG, without LinID account: the API rejects their token.
+
 ---
 
 ### 📝 Notes
@@ -207,8 +211,10 @@ LinId is highly configurable and supports multiple configuration domains:
 
 * YAML-based configuration files
 * Environment-based overrides
+* Secrets read from [OpenBao](https://openbao.org) (API and `sync-api`)
 
 > See: [docs/configuration/application/](docs/configuration/application/config-files.md)
+> and [secrets with OpenBao](docs/configuration/application/config-files.md#8-secrets--openbao)
 
 ---
 
@@ -301,8 +307,10 @@ Planned documentation:
 * Branding
 * Externalized translations (i18n)
 * Customizable dashboard (Apache Superset™)
+* Access control rules in a runtime ACL file, replaced by mounting a file at `/app/spa/acl.js`, without rebuild
 
-> See: [docs/configuration/ui/](docs/configuration/ui/theming.md)
+> See: [docs/configuration/ui/](docs/configuration/ui/theming.md),
+> [access control](docs/configuration/ui/access-control.md#-acl-file)
 
 ---
 

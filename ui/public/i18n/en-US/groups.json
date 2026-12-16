@@ -15,7 +15,6 @@
       "parentName": "Parent group",
       "description": "Description",
       "organizationalUnitName": "Organizational unit",
-      "applicationName": "Application",
       "email": "Email",
       "actions": "Actions"
     },
@@ -46,11 +45,13 @@
     "CreateFavoriteDialog": {
       "title": "Create a favorite?",
       "content": "Create favorite from current search.",
+      "duplicateName": "The favorite '{name}' already exists.",
       "fields": {
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },
@@ -68,7 +69,8 @@
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },
@@ -102,10 +104,6 @@
           "separator": "or",
           "value": "{name}"
         },
-        "applicationName": {
-          "type": "Application",
-          "separator": "or"
-        },
         "email": {
           "type": "Email",
           "separator": "or"
@@ -118,7 +116,6 @@
           "parentName": "Parent group",
           "description": "Description",
           "organizationalUnitId": "Organizational unit",
-          "applicationName": "Application",
           "email": "Email"
         }
       },
@@ -208,9 +205,6 @@
       "organizationalUnitId": {
         "label": "Organizational unit"
       },
-      "applicationId": {
-        "label": "Application"
-      },
       "email": {
         "label": "Email",
         "validation": {
@@ -221,6 +215,7 @@
   },
   "moduleGroupDetailsPage": {
     "error": "Unable to load the group. Please try again later.",
+    "notFoundOrAccessDenied": "Group not found or access denied.",
     "EntityProfilePanel": {
       "title": "{name}",
       "subtitle": "{code}",
@@ -234,8 +229,7 @@
           "parentName": "Parent group",
           "email": "Email",
           "description": "Description",
-          "organizationalUnitName": "Organizational unit",
-          "applicationName": "Application"
+          "organizationalUnitName": "Organizational unit"
         }
       },
       "avatar": {
@@ -315,9 +309,6 @@
                   "organizationalUnitId": {
                     "label": "Organizational unit"
                   },
-                  "applicationId": {
-                    "label": "Application"
-                  },
                   "email": {
                     "label": "Email",
                     "validation": {
@@ -393,6 +384,54 @@
         "noData": "No account attached to this group.",
         "rowsPerPage": "Rows per page:",
         "paginationLabel": "{start}-{end} of {total}"
+      }
+    },
+    "managers": {
+      "GenericEditableTableCard": {
+        "title": "Managers",
+        "deleteButton": "Remove",
+        "loadError": "Unable to load the group managers. Please try again later.",
+        "createSuccess": "Manager successfully added.",
+        "createError": "Unable to add the manager. Please try again later.",
+        "deleteSuccess": "Manager successfully removed.",
+        "deleteError": "Unable to remove the manager. Please try again later.",
+        "columns": {
+          "lastname": "Last name",
+          "firstname": "First name",
+          "email": "Email"
+        },
+        "ButtonsCard": {
+          "add": "Add a manager"
+        },
+        "CreateFormDialog": {
+          "title": "Add a manager",
+          "ButtonsCard": {
+            "confirm": "Add",
+            "confirmLoading": "Adding...",
+            "cancel": "Cancel"
+          },
+          "fields": {
+            "accountId": {
+              "label": "Account *",
+              "validation": {
+                "required": "This field is required."
+              }
+            }
+          }
+        },
+        "DeleteConfirmationDialog": {
+          "title": "Remove manager {lastname} {firstname}",
+          "content": "Do you really want to remove {lastname} {firstname} from the managers of this group?",
+          "ButtonsCard": {
+            "confirm": "Remove",
+            "cancel": "Cancel"
+          }
+        },
+        "GenericEntityTable": {
+          "noData": "No manager for this group.",
+          "rowsPerPage": "Rows per page:",
+          "paginationLabel": "{start}-{end} of {total}"
+        }
       }
     }
   }

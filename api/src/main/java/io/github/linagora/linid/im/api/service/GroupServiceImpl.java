@@ -30,19 +30,20 @@ import io.github.linagora.linid.im.api.model.group.GroupAccountRecord;
 import io.github.linagora.linid.im.api.model.group.GroupMapper;
 import io.github.linagora.linid.im.api.model.group.GroupRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.Group;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccount;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccountView;
 import io.github.linagora.linid.im.api.persistence.model.GroupAccountViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.model.GroupAncestor;
 import io.github.linagora.linid.im.api.persistence.model.GroupView;
 import io.github.linagora.linid.im.api.persistence.model.GroupViewQueryFilterDto;
-import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
+import io.github.linagora.linid.im.api.persistence.model.Manager;
 import io.github.linagora.linid.im.api.persistence.repository.GroupAccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GroupAccountViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GroupAncestorRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GroupRepository;
 import io.github.linagora.linid.im.api.persistence.repository.GroupViewRepository;
+import io.github.linagora.linid.im.api.persistence.repository.ManagerRepository;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
@@ -51,18 +52,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.CHECK_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.FOREIGN_KEY_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.UNIQUE_VIOLATION;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.hasSqlState;
+import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.violatedConstraint;
+
 /**
  * Default implementation of {@link GroupService}.
  *
  * <p>Provides CRUD operations for groups, enforcing the uniqueness of the group code, the existence of the
- * referenced parent group, organizational unit and application, and the absence of cycles in the group
- * hierarchy.</p>
+ * referenced parent group and organizational unit, and the absence of cycles in the group
+ * hierarchy. Also manages the accounts attached to a group, and makes the creator of a group one of its managers
+ * when they manage its organizational unit.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -80,7 +89,7 @@ public class GroupServiceImpl implements GroupService {
     private final GroupViewRepository groupViewRepository;
 
     /**
-     * Repository used to read the ancestors of a group from the recursive ancestors view.
+     * Repository used to read the ancestors of a group from the ancestors view over the group closure table.
      */
     private final GroupAncestorRepository groupAncestorRepository;
 
@@ -95,37 +104,68 @@ public class GroupServiceImpl implements GroupService {
     private final GroupAccountViewRepository groupAccountViewRepository;
 
     /**
-     * Repository used to check the existence of accounts to attach.
+     * Repository used to make the creator of a group one of its managers.
      */
-    private final AccountRepository accountRepository;
+    private final ManagerRepository managerRepository;
 
     /**
-     * Service used to check the existence of the referenced organizational unit.
+     * Service used to check the existence of the accounts to attach.
+     */
+    private final AccountService accountService;
+
+    /**
+     * Service used to check the existence of the referenced organizational unit, and whether the creator of a
+     * group manages it.
      */
     private final OrganizationalUnitService organizationalUnitService;
-
-    /**
-     * Service used to check the existence of the referenced application.
-     */
-    private final ApplicationService applicationService;
 
     /**
      * Mapper used to convert group entities and DTOs.
      */
     private final GroupMapper mapper;
 
+    /**
+     * Interceptor setting the RLS context of the calling user for the current transaction.
+     */
+    private final RlsInterceptor rlsInterceptor;
+
     @Override
     public Group create(final UserPrincipal userPrincipal, final GroupRecord group) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (groupRepository.existsByCode(group.code())) {
             throw codeAlreadyExists(group.code());
         }
 
-        ensureReferencesExist(userPrincipal, group);
+        ensureOrganizationalUnitExists(userPrincipal, group);
         ensureParentIsValid(null, group.parentId());
 
-        var entity = mapper.toEntity(group, userPrincipal);
+        Group entity;
 
-        return groupRepository.save(entity);
+        // The check above only finds the groups that the caller can read, while the unique constraint covers all of
+        // them; a concurrent request can also take the code, or delete a reference, after the checks.
+        try {
+            entity = groupRepository.saveAndFlush(mapper.toEntity(group, userPrincipal));
+        } catch (DataIntegrityViolationException e) {
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw codeAlreadyExists(group.code());
+            }
+
+            if (hasSqlState(e, FOREIGN_KEY_VIOLATION)) {
+                throw referenceNotFound(e, group);
+            }
+
+            throw e;
+        }
+
+        var organizationalUnitId = group.organizationalUnitId();
+
+        if (organizationalUnitId != null
+            && organizationalUnitService.isManagedBy(userPrincipal, organizationalUnitId, userPrincipal.getId())) {
+            saveManager(userPrincipal, entity.getId(), userPrincipal.getId());
+        }
+
+        return entity;
     }
 
     @Override
@@ -133,6 +173,8 @@ public class GroupServiceImpl implements GroupService {
     public Page<GroupView> findAll(final UserPrincipal userPrincipal,
                                    final GroupViewQueryFilterDto filters,
                                    final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(GroupView.class, filters);
 
         return groupViewRepository.findAll(specification, pageable);
@@ -141,18 +183,24 @@ public class GroupServiceImpl implements GroupService {
     @Override
     @Transactional(readOnly = true)
     public Group findById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         return groupRepository.findById(id).orElseThrow(() -> groupNotFound(id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public GroupView findViewById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         return groupViewRepository.findById(id).orElseThrow(() -> groupNotFound(id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public void existsById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         if (groupRepository.existsById(id)) {
             return;
         }
@@ -165,6 +213,8 @@ public class GroupServiceImpl implements GroupService {
     public Page<GroupAccountView> findAllAccounts(final UserPrincipal userPrincipal,
                                                   final GroupAccountViewQueryFilterDto filters,
                                                   final Pageable pageable) {
+        rlsInterceptor.securize(userPrincipal);
+
         var specification = new SpringQueryFilterSpecification<>(GroupAccountView.class, filters);
 
         return groupAccountViewRepository.findAll(specification, pageable);
@@ -174,14 +224,10 @@ public class GroupServiceImpl implements GroupService {
     public GroupAccount attachAccount(final UserPrincipal userPrincipal,
                                       final UUID groupId,
                                       final GroupAccountRecord record) {
-        existsById(userPrincipal, groupId);
+        rlsInterceptor.securize(userPrincipal);
 
-        if (!accountRepository.existsById(record.accountId())) {
-            throw new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.account.not_found", Map.of("id", record.accountId().toString()))
-            );
-        }
+        existsById(userPrincipal, groupId);
+        accountService.existsAsReference(userPrincipal, record.accountId());
 
         if (groupAccountRepository.existsByGroupIdAndAccountId(groupId, record.accountId())) {
             throw new ApiException(
@@ -204,6 +250,8 @@ public class GroupServiceImpl implements GroupService {
 
     @Override
     public void detachAccount(final UserPrincipal userPrincipal, final UUID groupId, final UUID accountId) {
+        rlsInterceptor.securize(userPrincipal);
+
         existsById(userPrincipal, groupId);
 
         var relation = groupAccountRepository.findByGroupIdAndAccountId(groupId, accountId)
@@ -217,13 +265,15 @@ public class GroupServiceImpl implements GroupService {
 
     @Override
     public Group update(final UserPrincipal userPrincipal, final UUID id, final GroupRecord group) {
+        rlsInterceptor.securize(userPrincipal);
+
         var entity = findById(userPrincipal, id);
 
         if (groupRepository.existsByCodeAndIdNot(group.code(), id)) {
             throw codeAlreadyExists(group.code());
         }
 
-        ensureReferencesExist(userPrincipal, group);
+        ensureOrganizationalUnitExists(userPrincipal, group);
         ensureParentIsValid(id, group.parentId());
 
         entity.setCode(group.code());
@@ -232,7 +282,6 @@ public class GroupServiceImpl implements GroupService {
         entity.setDescription(group.description());
         entity.setEmail(group.email());
         entity.setOrganizationalUnitId(group.organizationalUnitId());
-        entity.setApplicationId(group.applicationId());
 
         if (group.extraParameters() != null) {
             entity.setExtraParameters(group.extraParameters());
@@ -240,37 +289,77 @@ public class GroupServiceImpl implements GroupService {
 
         entity.setUpdatedBy(userPrincipal.getId());
 
-        return groupRepository.save(entity);
+        try {
+            // Flush so that a rejection by the database surfaces here rather than at commit time: a cycle, or a code
+            // taken or a reference deleted by a concurrent request after the checks above.
+            return groupRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            // On an update of groups, each SQLState has a single cause: a check violation is a cycle (the
+            // ck_groups_parent_id_not_self constraint or the group_closures_refresh() trigger), a unique violation is
+            // the code, and a foreign key violation is a reference deleted by a concurrent request (the parent group or
+            // the organizational unit).
+            if (hasSqlState(e, CHECK_VIOLATION)) {
+                throw parentCycle(id, group.parentId());
+            }
+
+            if (hasSqlState(e, UNIQUE_VIOLATION)) {
+                throw codeAlreadyExists(group.code());
+            }
+
+            if (hasSqlState(e, FOREIGN_KEY_VIOLATION)) {
+                throw referenceNotFound(e, group);
+            }
+
+            throw e;
+        }
     }
 
     @Override
     public void deleteById(final UserPrincipal userPrincipal, final UUID id) {
+        rlsInterceptor.securize(userPrincipal);
+
         var entity = findById(userPrincipal, id);
 
         groupRepository.delete(entity);
     }
 
     /**
-     * Ensures the organizational unit and the application referenced by the record exist, delegating the 404
-     * {@link ApiException} to their own services. Absent references are skipped.
+     * Saves the given account as a manager of the given group, the authenticated user being the author.
+     *
+     * @param userPrincipal the authenticated user performing the operation
+     * @param groupId       the identifier of the managed group
+     * @param accountId     the identifier of the manager account
+     * @return the saved {@link Manager}
+     */
+    private Manager saveManager(final UserPrincipal userPrincipal, final UUID groupId, final UUID accountId) {
+        var entity = Manager.builder()
+            .groupId(groupId)
+            .accountId(accountId)
+            .createdBy(userPrincipal.getId())
+            .updatedBy(userPrincipal.getId())
+            .build();
+
+        return managerRepository.save(entity);
+    }
+
+    /**
+     * Ensures the organizational unit referenced by the record exists, delegating the 404 {@link ApiException} to its
+     * own service. An absent reference is skipped.
      *
      * @param userPrincipal the authenticated user
-     * @param group         the request record carrying the optional references
+     * @param group         the request record carrying the optional organizational unit
      */
-    private void ensureReferencesExist(final UserPrincipal userPrincipal, final GroupRecord group) {
+    private void ensureOrganizationalUnitExists(final UserPrincipal userPrincipal, final GroupRecord group) {
         if (group.organizationalUnitId() != null) {
             organizationalUnitService.existsById(userPrincipal, group.organizationalUnitId());
-        }
-
-        if (group.applicationId() != null) {
-            applicationService.findById(userPrincipal, group.applicationId());
         }
     }
 
     /**
      * Ensures the candidate parent group exists and that attaching the group to it does not create a cycle: the
-     * group must be neither the parent itself nor one of the parent's ancestors, read from the recursive
-     * ancestors view.
+     * group must be neither the parent itself nor one of the parent's ancestors, read from the ancestors view over
+     * the group closure table. The database rejects cycles as well, including one closed by a concurrent parent
+     * change committed after this check: {@link #update} flushes and turns that rejection into the same 400 error.
      *
      * @param id       the identifier of the group being updated, {@code null} on creation
      * @param parentId the identifier of the candidate parent group, possibly {@code null}
@@ -292,13 +381,30 @@ public class GroupServiceImpl implements GroupService {
             throw parentCycle(id, parentId);
         }
 
-        var ancestorIds = groupAncestorRepository.findAllByGroupId(parentId).stream()
-            .map(GroupAncestor::getAncestorId)
-            .toList();
-
-        if (ancestorIds.contains(id)) {
+        if (groupAncestorRepository.existsByGroupIdAndAncestorId(parentId, id)) {
             throw parentCycle(id, parentId);
         }
+    }
+
+    /**
+     * Builds the 404 {@link ApiException} of the reference whose foreign key the database rejected. The foreign keys
+     * of {@code groups} are unnamed: PostgreSQL names them {@code groups_<column>_fkey}.
+     *
+     * @param exception the foreign key violation raised by the flush
+     * @param group     the request record carrying the references
+     * @return the 404 exception of the missing reference, or {@code exception} when its constraint is not known
+     */
+    private RuntimeException referenceNotFound(final DataIntegrityViolationException exception,
+                                               final GroupRecord group) {
+        return switch (violatedConstraint(exception)) {
+            case "groups_parent_id_fkey" -> groupNotFound(group.parentId());
+            case "groups_oun_id_fkey" -> new ApiException(
+                HttpStatus.NOT_FOUND.value(),
+                I18nMessage.of("error.organizational.unit.not_found",
+                    Map.of("id", group.organizationalUnitId().toString()))
+            );
+            case null, default -> exception;
+        };
     }
 
     /**

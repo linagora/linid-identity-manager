@@ -90,8 +90,10 @@ After the login, the interface loads the permissions of the user from `GET /me/p
   `GET /accounts/search`: the row-level security lets its managers, and the groups administrators, read only the
   accounts of their scope, but attach any account.
 
-The lifecycle actions of the accounts and of the organizational units are not restricted yet: they will be with the
-lifecycle panel of LinPulsar.
+The lifecycle actions (activate, suspend, deactivate, etc.) of an account, and its **Recompute rights** button, are
+shown to the users who edit it (`canEditAccount`). Those of an organizational unit are shown to its managers
+(`canManageOrganizationalUnit`), not to the OU administrator. The other users still see the banners and the info
+texts of the lifecycle.
 
 ---
 

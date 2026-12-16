@@ -34,11 +34,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatusEnum;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitView;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.lang.reflect.Field;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +109,50 @@ class OrganizationalUnitMapperTest {
     }
 
     @Test
+    @DisplayName("toDTO should expose no parentId when the organizational unit has no parent")
+    void testToDTO_shouldMapNullParentIdWithoutParent() {
+        OrganizationalUnitView view = new OrganizationalUnitView();
+        OrganizationalUnitDistinctView distinctView = new OrganizationalUnitDistinctView();
+
+        assertNull(mapper.toDTO(view).getParentId());
+        assertNull(mapper.toDTO(distinctView).getParentId());
+
+        view.setParents(List.of());
+        distinctView.setParents(List.of());
+
+        assertNull(mapper.toDTO(view).getParentId());
+        assertNull(mapper.toDTO(distinctView).getParentId());
+    }
+
+    @Test
+    @DisplayName("toDTO should expose the identifier of the parent when the organizational unit has one parent")
+    void testToDTO_shouldMapParentIdWithOneParent() {
+        OrganizationalUnitRelationViewDTO parent = relationTo(UUID.randomUUID());
+        OrganizationalUnitView view = new OrganizationalUnitView();
+        view.setParents(List.of(parent));
+        OrganizationalUnitDistinctView distinctView = new OrganizationalUnitDistinctView();
+        distinctView.setParents(List.of(parent));
+
+        assertEquals(parent.getParent(), mapper.toDTO(view).getParentId());
+        assertEquals(parent.getParent(), mapper.toDTO(distinctView).getParentId());
+    }
+
+    @Test
+    @DisplayName("toDTO should expose the identifier of the first parent when the organizational unit has several parents")
+    void testToDTO_shouldMapParentIdWithSeveralParents() {
+        OrganizationalUnitRelationViewDTO first = relationTo(UUID.randomUUID());
+        OrganizationalUnitRelationViewDTO second = relationTo(UUID.randomUUID());
+        OrganizationalUnitView view = new OrganizationalUnitView();
+        view.setParents(List.of(first, second));
+        view.setParentId(second.getParent());
+        OrganizationalUnitDistinctView distinctView = new OrganizationalUnitDistinctView();
+        distinctView.setParents(List.of(first, second));
+
+        assertEquals(first.getParent(), mapper.toDTO(view).getParentId());
+        assertEquals(first.getParent(), mapper.toDTO(distinctView).getParentId());
+    }
+
+    @Test
     @DisplayName("toEntity should default extraParameters to an empty map when the record omits them")
     void testToEntity_shouldDefaultExtraParameters() {
         var userPrincipal = new UserPrincipal();
@@ -116,5 +162,9 @@ class OrganizationalUnitMapperTest {
         var entity = mapper.toEntity(record, userPrincipal);
 
         assertEquals(Map.of(), entity.getExtraParameters());
+    }
+
+    private static OrganizationalUnitRelationViewDTO relationTo(UUID parentId) {
+        return OrganizationalUnitRelationViewDTO.builder().id(UUID.randomUUID()).parent(parentId).build();
     }
 }

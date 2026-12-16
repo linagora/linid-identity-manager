@@ -11,7 +11,8 @@ RUN --mount=type=secret,id=maven_settings \
     fi
 
 FROM eclipse-temurin:25-jre
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# Only java runs here: the pebble service manager shipped by the Ubuntu base image is removed
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 WORKDIR /app
 COPY --from=build /app/target/*.jar linid-identity-manager-sync-api.jar
 EXPOSE 8443

@@ -576,6 +576,11 @@ main,
   overflow: hidden;
 }
 
+/* Tree card below the table */
+.generics-table-page .generic-tree-card {
+  margin-top: 1rem;
+}
+
 /* ===== Generic details page ===== */
 
 .generic-details-page--content--main .q-card__section {

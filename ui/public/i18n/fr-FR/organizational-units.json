@@ -21,6 +21,33 @@
       "rowsPerPage": "Éléments par page :",
       "paginationLabel": "{start}-{end} sur {total}"
     },
+    "GenericTreeCard": {
+      "title": "Arborescence des unités organisationnelles",
+      "loadError": "Impossible de charger l'arborescence des unités organisationnelles. Veuillez réessayer plus tard.",
+      "GenericTree": {
+        "filterLabel": "Rechercher une unité organisationnelle",
+        "filterHint": "Saisissez tout ou partie du nom",
+        "noNodesLabel": "Aucune unité organisationnelle disponible.",
+        "noResultsLabel": "Aucune unité organisationnelle ne correspond à la recherche.",
+        "types": {
+          "root": {
+            "label": "Linagora"
+          },
+          "COMPANY": {
+            "label": "{name}"
+          },
+          "DIVISION": {
+            "label": "{name}"
+          },
+          "DEPARTMENT": {
+            "label": "{name}"
+          },
+          "TEAM": {
+            "label": "{name}"
+          }
+        }
+      }
+    },
     "DeleteFavoriteDialog": {
       "title": "Supprimer un favori ?",
       "content": "Confirmer la suppression du favori \"{label}\" ?",

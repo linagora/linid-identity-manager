@@ -6,6 +6,14 @@
     "generic-entity-table": {
       "q-table": {}
     },
+    "generic-tree-card": {
+      "q-card": {},
+      "GenericTree": {
+        "q-tree": {
+          "defaultExpandAll": true
+        }
+      }
+    },
     "lin-pulsar-smart-filter": {
       "q-field": {
         "dense": false,

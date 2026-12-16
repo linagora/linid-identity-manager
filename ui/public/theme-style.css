@@ -630,6 +630,11 @@ main,
   margin-top: -1rem;
 }
 
+/* Back button: the icon stays on the same line as a long label */
+.entity-profile-panel--navigation-section .q-btn .q-btn__content {
+  flex-wrap: nowrap;
+}
+
 /* Entity details: information cards */
 .generic-details-page .entity-details-card--container {
   display: grid;

@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Undefined]
+
+### Added
+
+#### Backend
+
+- Added the **first parent** (`parentId`) of an organizational unit to the response of `GET /organizational-units`,
+  `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
+  `PUT /organizational-units/{id}/status/reactivate`: the first of its `parents`, sorted by name, or `null` for the
+  root.
+
+#### Frontend
+
+- Added the **tree of the organizational units** below the table of the Organizational units page, with a search that
+  keeps the ancestors of the matching units. A click on a unit opens its page. A unit with several parents is shown
+  once, under the first one.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

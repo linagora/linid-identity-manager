@@ -18,6 +18,7 @@ Feature: Test API Organizational unit endpoints
   ################## Find All (GET /organizational-units) #############
   ## 301 Should return paginated list of organizational-units
   ## 302 Should filter organizational units by functional role
+  ## 303 Should return the first parent of each organizational unit, and no parent for the root
 
   ################## Find By Id (GET /organizational-units/{id}) ######
   ## 401 Should return 200 for existing organizational unit
@@ -275,6 +276,25 @@ Feature: Test API Organizational unit endpoints
     When I request '{{env.E2E_API_URL}}/organizational-units/00000000-0000-4000-8000-00000000000e' with method 'GET'
     Then I expect status code is 200
     And  I expect '{{response.body.roleNames}}' is 'Viewer'
+
+  Scenario Outline: 303 - Should return <parentId> as the parent of <name>
+    When I request '{{env.E2E_API_URL}}/organizational-units?name=<name>' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '1'
+    And  I expect '{{(response.body.content[0].parents and response.body.content[0].parents.length) | dump}}' is '<parents>'
+    And  I expect '{{response.body.content[0].parentId | dump}}' is '<parentId>'
+    And  I store 'ouId' as '{{response.body.content[0].id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.parentId | dump}}' is '<parentId>'
+
+    # Team Delta is under Dept A2-1 and Dept B1-1: the parents are sorted by name.
+    Examples:
+      | name        | parents | parentId                               |
+      | root        | null    | null                                   |
+      | Division A1 | 1       | "00000000-0000-4000-8000-00000000000a" |
+      | Team Delta  | 2       | "00000000-0000-4000-8000-0000000000b1" |
 
   #################################################################
   ################## Find By Id (GET /organizational-units/{id}) ##
@@ -593,6 +613,7 @@ Feature: Test API Organizational unit endpoints
     And  I expect '{{response.body.suspensionSubreason}}' is 'MERGER'
     And  I expect '{{response.body.suspensionComment}}' is 'Suspended pending department merger'
     And  I expect '{{response.body.isSuspended}}' is "false"
+    And  I expect '{{response.body.parentId}}' is '{{ctx.rootID}}'
 
     When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouID}}' with method 'GET'
     Then I expect status code is 200
@@ -825,6 +846,7 @@ Feature: Test API Organizational unit endpoints
     Then I expect status code is 200
     And  I expect '{{response.body.id}}' is '{{ctx.ouID}}'
     And  I expect '{{response.body.reactivationComment}}' is 'Reactivated after review'
+    And  I expect '{{response.body.parentId}}' is '{{ctx.rootID}}'
     And  I expect '{{response.body.isSuspended}}' is "false"
     And  I expect '{{response.body.status}}' is 'ACTIVE'
 

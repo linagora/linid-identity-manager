@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   positive, coral negative, amber warning, cyan info) in `ui/public/config.json` and in the e2e and demo configurations,
   and `theme-style.css` now starts with `--lid-*` design tokens to adapt the theme per deployment.
 
+### Fixed
+
+#### Security
+
+- Fixed CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 and CVE-2026-97053 affecting the Go standard
+  library of `pebble`, removed from the images of `linid-api` and `sync-api`, which do not use it.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

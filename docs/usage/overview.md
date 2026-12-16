@@ -46,8 +46,12 @@ Organizational Units (OU) allow you to structure your organization.
 ### What you can do:
 
 * Create hierarchical structures
+* See how the units are nested in the tree below the list, search it by name, and open a unit by clicking it
 * Group users by team, department, or role
 * Apply consistent policies across groups
+
+The tree only holds the units you can read: the topmost ones are its roots. A unit with several parents is shown once,
+under the first one you can read, by name.
 
 ### Why it matters:
 

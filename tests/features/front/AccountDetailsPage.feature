@@ -82,6 +82,7 @@ Feature: Test Account details page display
   ## 179 Recompute rights - button opens the confirmation dialog
   ## 180 Recompute rights - cancelling closes the dialog
   ## 181 Recompute rights - confirming computes the rights of the account on the deployed applications
+  ## 182 Immediate revalidation - success, deactivated account re-validated after form submission
 
   Scenario: Roundtrip about Account Details
 
@@ -1215,3 +1216,49 @@ Feature: Test Account details page display
     And   I expect '{{ctx.dbResults[2].roles}}' is '["editor", "reader"]'
     And   I expect '{{ctx.dbResults[2].claims}}' is '{"sub": "user3", "email": "user3@example.com", "roles": ["editor", "reader"]}'
     And   I expect '{{ctx.dbResults[2].to_compute}}' is 'false'
+
+    ## 182 Immediate revalidation - success, deactivated account re-validated after form submission
+    # a dedicated account, deactivated through the database: the seeded deactivated accounts are used by other scenarios
+    Given I set http header 'Content-Type' with 'application/json'
+    When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "revalidate-me",
+        "lastname": "Revalidated",
+        "firstname": "Rita",
+        "email": "revalidate-me@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        }
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'revalidateAccountId' as '{{response.body.id}}' in context
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "UPDATE account_status SET validity_period = tstzrange(now() - interval '30 days', now() - interval '5 days', '[)'), activation_at = now() - interval '30 days' WHERE act_id = $1" with values:
+      """
+      [
+        "{{ctx.revalidateAccountId}}"
+      ]
+      """
+
+    And  I click on '[data-cy="entity-profile-panel_back-button"]'
+    Then I expect current url contains "{{ env.E2E_FRONT_URL }}/accounts"
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    And  I click on '[data-cy="lin-pulsar-filter-panel_item-email"]'
+    And  I set the text "revalidate-me@example.com" in the HTML element '[data-cy="text-search-filter-panel_input"]'
+    And  I click on '[data-cy="text-search-filter-panel_search"]'
+    Then I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
+    When I click on '[data-cy="see-button_{{ctx.revalidateAccountId}}"]'
+    Then I expect the HTML element '[data-cy="lifecycle-panel"]' to be visible
+    And  I expect the HTML element '[data-cy="lifecycle-banners-card_deactivated"]' to be visible
+    When I click on '[data-cy="lifecycle-banners-card_deactivated_revalidation.immediate"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I set the text "Re-validated by e2e immediate flow" in the HTML element '[data-cy="field_statusComment"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element ".q-notification__message" to be visible
+    And  I expect the HTML element ".q-notification__message" contains "Le compte pourra être réactivé dans 60 minutes"
+    And  I expect the HTML element '[data-cy="lifecycle-banners-card_deactivated"]' not exists
+    And  I expect the HTML element '[data-cy="lifecycle-banners-card_deactivationWarning"]' to be visible

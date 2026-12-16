@@ -103,6 +103,19 @@ public class OrganizationalUnitViewDTO {
     private List<OrganizationalUnitRelationViewDTO> parents;
 
     /**
+     * Identifier of the first parent organizational unit, in the order of {@link #parents}.
+     *
+     * <p>{@code null} for the root, and when the caller cannot read any of the parents.</p>
+     */
+    @Schema(
+        description = "Identifier of the first parent organizational unit of the parents list. Null for the root, and "
+            + "when the caller cannot read any of the parents",
+        example = "550e8400-e29b-41d4-a716-446655440001",
+        nullable = true
+    )
+    private UUID parentId;
+
+    /**
      * Names of all parent organizational units associated with the current organizational unit.
      *
      * <p>When multiple parents are associated with the organizational unit, their names are represented as a

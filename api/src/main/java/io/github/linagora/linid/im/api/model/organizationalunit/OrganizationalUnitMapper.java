@@ -31,6 +31,8 @@ import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitView;
+import java.util.List;
+import java.util.UUID;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -81,6 +83,7 @@ public interface OrganizationalUnitMapper {
      * @param organizationalUnit the source entity
      * @return the mapped DTO
      */
+    @Mapping(target = "parentId", source = "parents")
     OrganizationalUnitViewDTO toDTO(OrganizationalUnitView organizationalUnit);
 
     /**
@@ -95,5 +98,19 @@ public interface OrganizationalUnitMapper {
      * @param organizationalUnit the source entity
      * @return the mapped DTO
      */
+    @Mapping(target = "parentId", source = "parents")
     OrganizationalUnitViewDTO toDTO(OrganizationalUnitDistinctView organizationalUnit);
+
+    /**
+     * Returns the identifier of the first parent of an organizational unit.
+     *
+     * @param parents the parents of the organizational unit, possibly {@code null}
+     * @return the identifier of the first parent, or {@code null} without parent
+     */
+    default UUID firstParentId(final List<OrganizationalUnitRelationViewDTO> parents) {
+        if (parents == null || parents.isEmpty()) {
+            return null;
+        }
+        return parents.getFirst().getParent();
+    }
 }

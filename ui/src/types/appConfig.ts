@@ -26,7 +26,6 @@
 
 import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
 import type { AccountLifecycleAction } from './accountLifecycleUi';
-import type { OrganizationalUnitLifecycleAction } from './organizationalUnitLifecycleUi';
 import type { Remote } from './remotes';
 import type { ThemeVariables } from './theme';
 
@@ -79,17 +78,6 @@ export interface AppConfig {
    */
   accountLifecycleFields: Record<
     AccountLifecycleAction,
-    LinPulsarAttributeConfiguration[]
-  >;
-
-  // ─── Organizational units ────────────────────────────────────────────────────
-
-  /**
-   * Form field configurations for each OU lifecycle action dialog, keyed by action identifier (e.g.
-   * `"suspension.immediate"`, `"suspension.scheduled"`).
-   */
-  organizationalUnitLifecycleFields: Record<
-    OrganizationalUnitLifecycleAction,
     LinPulsarAttributeConfiguration[]
   >;
 }

@@ -29,7 +29,6 @@ import ExportApplicationScriptBtn from 'components/btn/ExportApplicationScriptBt
 import OrganizationalUnitCreateChildBtn from 'components/btn/OrganizationalUnitCreateChildBtn.vue';
 import OrganizationalUnitParentField from 'components/field/OrganizationalUnitParentField.vue';
 import AccountLifecyclePanel from 'components/panel/AccountLifecyclePanel.vue';
-import OrganizationalUnitLifecyclePanel from 'components/panel/OrganizationalUnitLifecyclePanel.vue';
 import { appConfig } from './config';
 import { defineBoot } from '#q-app';
 
@@ -66,7 +65,6 @@ export default defineBoot(async ({ router }): Promise<void> => {
       AccountLifecyclePanel,
       ExportApplicationScriptBtn,
       OrganizationalUnitCreateChildBtn,
-      OrganizationalUnitLifecyclePanel,
       OrganizationalUnitParentField,
     },
   });

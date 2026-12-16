@@ -45,9 +45,6 @@ vi.mock('components/field/OrganizationalUnitParentField.vue', () => ({
 vi.mock('components/panel/AccountLifecyclePanel.vue', () => ({
   default: {},
 }));
-vi.mock('components/panel/OrganizationalUnitLifecyclePanel.vue', () => ({
-  default: {},
-}));
 
 /**
  * Runs the boot file with the given ACL file in the configuration, and returns the ACL file given to `init`.

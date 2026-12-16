@@ -1,17 +1,17 @@
 DO
 $$
     BEGIN
-        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'audit_trigger_role') THEN
-            CREATE ROLE audit_trigger_role NOLOGIN;
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'linid_audit_trigger_role') THEN
+            CREATE ROLE linid_audit_trigger_role NOLOGIN;
         END IF;
     END
 $$;
 
-GRANT CREATE ON SCHEMA public TO audit_trigger_role;
+GRANT CREATE ON SCHEMA public TO linid_audit_trigger_role;
 
--- f_audit() reads the author and the related rows of a change as audit_trigger_role: the RLS policies of the audited
--- tables must not hide them. Also given when another LinID database created the role.
-ALTER ROLE audit_trigger_role BYPASSRLS;
+-- f_audit() reads the author and the related rows of a change as linid_audit_trigger_role: the RLS policies of the
+-- audited tables must not hide them. Also given when another LinID database created the role.
+ALTER ROLE linid_audit_trigger_role BYPASSRLS;
 
 CREATE TABLE audit
 (
@@ -100,7 +100,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-ALTER FUNCTION f_audit() OWNER TO audit_trigger_role;
+ALTER FUNCTION f_audit() OWNER TO linid_audit_trigger_role;
 
 -- By default, PUBLIC can execute a function: any database account could attach this SECURITY DEFINER function to its
 -- own temporary table and write forged audit records under any table name. Creating a trigger needs this privilege,
@@ -109,7 +109,7 @@ REVOKE EXECUTE ON FUNCTION f_audit() FROM PUBLIC;
 
 REVOKE INSERT, UPDATE, DELETE ON audit FROM PUBLIC;
 
-GRANT INSERT ON audit TO audit_trigger_role;
+GRANT INSERT ON audit TO linid_audit_trigger_role;
 
 COMMENT ON TABLE audit IS 'Audit table storing every INSERT, UPDATE and DELETE operation performed on the audited tables, the ones with a trigger executing f_audit().';
 

@@ -16,7 +16,7 @@ task setup:e2e
 task start:e2e
 ```
 
-The `lin-pulsar` image is pulled from Docker Hub (`linagora/lin-pulsar:v0.4.1`), its version is pinned in `docker-compose.yml`.
+The `lin-pulsar` image is pulled from Docker Hub (`linagora/lin-pulsar:v0.4.3`), its version is pinned in `docker-compose.yml`.
 
 ## Services
 

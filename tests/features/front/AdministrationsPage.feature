@@ -9,7 +9,7 @@ Feature: Test Administrations page
   # number of scrolls needed.
 
   ################## SUPER_ADMIN ##################
-  ## 101 Should display the administrations page with the translated role of each holder
+  ## 101 Should display the administrations page with the translated role of each holder, coloured by category, and the legend of every category
   ## 102 Should filter the global roles by role and by last name
   ## 103 Should grant an administrator role, then an auditor role, and list them
   ## 104 Should show an error and leave the list unchanged when the account already holds the role
@@ -51,7 +51,7 @@ Feature: Test Administrations page
     ################## SUPER_ADMIN #####################
     ####################################################
 
-    ## 101 Should display the administrations page with the translated role of each holder
+    ## 101 Should display the administrations page with the translated role of each holder, coloured by category, and the legend of every category
     When I click on '[data-cy="item_moduleAdministrationsPage"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/administrations"
     And  I expect the HTML element '.generics-table-page--actions [data-cy="form-dialog-button"]' contains "Attribuer un rôle"
@@ -71,16 +71,39 @@ Feature: Test Administrations page
     And  I expect the HTML element '[data-cy="item-row"]:first-child' contains "admin_ln"
     And  I expect the HTML element '[data-cy="item-row"]:nth-child(2)' contains "Administrateur des comptes"
     And  I expect the HTML element '[data-cy="item-row"]:nth-child(2)' contains "rls-accounts-admin"
+    # The roles of a category share one colour: ACCOUNTS_AUDITOR comes 3rd, ADMINISTRATORS_MANAGER 5th,
+    # APPLICATIONS_ADMIN 7th
+    And  I expect the HTML element '[data-cy="item-row"]:first-child .q-badge.bg-light-blue-8' to be visible
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(3)' contains "Auditeur des comptes"
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(3) .q-badge.bg-light-blue-8' to be visible
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(5)' contains "Gestionnaire des administrateurs"
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(5) .q-badge.bg-deep-purple-6' to be visible
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(7)' contains "Administrateur des applications"
+    And  I expect the HTML element '[data-cy="item-row"]:nth-child(7) .q-badge.bg-green-7' to be visible
+    # The legend lists every category, whatever the rows shown
+    And  I expect the HTML element '[data-cy="color-legend"]' to be visible
+    And  I expect the HTML element '[data-cy="color-legend"]' contains "Catégories des rôles"
+    And  I expect the HTML element '[data-cy="color-legend"] .color-legend--item' appear 6 times on screen
+    And  I expect the HTML element '[data-cy="color-legend_ACCOUNTS"]' contains "Comptes"
+    And  I expect the HTML element '[data-cy="color-legend_ACCOUNTS"] .q-icon.text-light-blue-8' to be visible
+    And  I expect the HTML element '[data-cy="color-legend_ACCOUNTS"] .q-icon' contains "circle"
+    And  I expect the HTML element '[data-cy="color-legend_APPLICATIONS"]' contains "Applications"
+    And  I expect the HTML element '[data-cy="color-legend_ADMINISTRATORS"] .q-icon.text-deep-purple-6' to be visible
+    And  I expect the HTML element '[data-cy="color-legend_ORGANIZATIONAL_UNITS"] .q-icon.text-teal-7' to be visible
+    And  I expect the HTML element '[data-cy="color-legend_GROUPS"] .q-icon.text-orange-8' to be visible
+    And  I expect the HTML element '[data-cy="color-legend_ROLES"] .q-icon.text-pink-6' to be visible
+    And  I expect the HTML element '[data-cy="color-legend_APPLICATIONS"] .q-icon.text-green-7' to be visible
 
     ## 102 Should filter the global roles by role and by last name
     When I click on ".lin-pulsar-smart-filter"
     And  I click on '[data-cy="lin-pulsar-filter-panel_item-role"]'
-    And  I click on '.list-search-filter-panel--list .q-item:contains("ADMINISTRATORS_MANAGER") .q-checkbox'
+    And  I click on '.list-search-filter-panel--list .q-item:contains("Gestionnaire des administrateurs") .q-checkbox'
     And  I click on '[data-cy="list-search-filter-panel_search"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 2 times on screen
     And  I expect the HTML element '.generic-entity-table' contains "rls-administrators-manager@example.com"
     And  I expect the HTML element '.generic-entity-table' contains "admin@example.com"
     And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_role"]' to be visible
+    And  I expect the HTML element '[data-cy="lin-pulsar-filter-chip_role"]' contains "Gestionnaire des administrateurs"
 
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 10 times on screen
@@ -106,7 +129,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -118,7 +141,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_AUDITOR")'
+    And  I click on '.q-menu .q-item:contains("Auditeur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -141,7 +164,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("ACCOUNTS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des comptes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '.q-notification__message' contains "Impossible d'attribuer le rôle : ce compte le détient peut-être déjà."
     And  I expect the HTML element '[data-cy="form-dialog"]' to be visible
@@ -206,7 +229,7 @@ Feature: Test Administrations page
     ## 203 Should grant an administrator role, then an auditor role, list them, then revoke them
     When I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("GROUPS_ADMIN")'
+    And  I click on '.q-menu .q-item:contains("Administrateur des groupes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."
@@ -218,7 +241,7 @@ Feature: Test Administrations page
     And  I scroll to "bottom" into ".q-menu"
     And  I click on '.q-menu .q-item:contains("user8_ln user8_fn (user8@example.com)")'
     And  I click on '[data-cy="field_role"]'
-    And  I click on '.q-menu .q-item:contains("GROUPS_AUDITOR")'
+    And  I click on '.q-menu .q-item:contains("Auditeur des groupes")'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Le rôle a été attribué."

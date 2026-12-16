@@ -35,22 +35,70 @@
             "required": true,
             "inputSettings": {
               "values": [
-                "ADMINISTRATORS_MANAGER",
-                "ACCOUNTS_ADMIN",
-                "ACCOUNTS_AUDITOR",
-                "ORGANIZATIONAL_UNITS_ADMIN",
-                "ORGANIZATIONAL_UNITS_AUDITOR",
-                "GROUPS_ADMIN",
-                "GROUPS_AUDITOR",
-                "ROLES_ADMIN",
-                "ROLES_AUDITOR",
-                "APPLICATIONS_ADMIN",
-                "APPLICATIONS_AUDITOR"
-              ]
+                {
+                  "value": "ADMINISTRATORS_MANAGER",
+                  "label": "Gestionnaire des administrateurs"
+                },
+                {
+                  "value": "ACCOUNTS_ADMIN",
+                  "label": "Administrateur des comptes"
+                },
+                {
+                  "value": "ACCOUNTS_AUDITOR",
+                  "label": "Auditeur des comptes"
+                },
+                {
+                  "value": "ORGANIZATIONAL_UNITS_ADMIN",
+                  "label": "Administrateur des unités organisationnelles"
+                },
+                {
+                  "value": "ORGANIZATIONAL_UNITS_AUDITOR",
+                  "label": "Auditeur des unités organisationnelles"
+                },
+                {
+                  "value": "GROUPS_ADMIN",
+                  "label": "Administrateur des groupes"
+                },
+                {
+                  "value": "GROUPS_AUDITOR",
+                  "label": "Auditeur des groupes"
+                },
+                {
+                  "value": "ROLES_ADMIN",
+                  "label": "Administrateur des rôles"
+                },
+                {
+                  "value": "ROLES_AUDITOR",
+                  "label": "Auditeur des rôles"
+                },
+                {
+                  "value": "APPLICATIONS_ADMIN",
+                  "label": "Administrateur des applications"
+                },
+                {
+                  "value": "APPLICATIONS_AUDITOR",
+                  "label": "Auditeur des applications"
+                }
+              ],
+              "optionLabel": "label"
             }
           }
         ],
         "emitOnSubmit": "global-role-granted"
+      }
+    },
+    {
+      "zone": "moduleAdministrationsPage.header.after",
+      "plugin": "LinPulsar/ColorLegend",
+      "props": {
+        "items": [
+          "ADMINISTRATORS",
+          "ACCOUNTS",
+          "ORGANIZATIONAL_UNITS",
+          "GROUPS",
+          "ROLES",
+          "APPLICATIONS"
+        ]
       }
     },
     {
@@ -90,47 +138,47 @@
         "options": {
           "items": [
             {
-              "label": "ADMINISTRATORS_MANAGER",
+              "label": "Gestionnaire des administrateurs",
               "value": "ADMINISTRATORS_MANAGER"
             },
             {
-              "label": "ACCOUNTS_ADMIN",
+              "label": "Administrateur des comptes",
               "value": "ACCOUNTS_ADMIN"
             },
             {
-              "label": "ACCOUNTS_AUDITOR",
+              "label": "Auditeur des comptes",
               "value": "ACCOUNTS_AUDITOR"
             },
             {
-              "label": "ORGANIZATIONAL_UNITS_ADMIN",
+              "label": "Administrateur des unités organisationnelles",
               "value": "ORGANIZATIONAL_UNITS_ADMIN"
             },
             {
-              "label": "ORGANIZATIONAL_UNITS_AUDITOR",
+              "label": "Auditeur des unités organisationnelles",
               "value": "ORGANIZATIONAL_UNITS_AUDITOR"
             },
             {
-              "label": "GROUPS_ADMIN",
+              "label": "Administrateur des groupes",
               "value": "GROUPS_ADMIN"
             },
             {
-              "label": "GROUPS_AUDITOR",
+              "label": "Auditeur des groupes",
               "value": "GROUPS_AUDITOR"
             },
             {
-              "label": "ROLES_ADMIN",
+              "label": "Administrateur des rôles",
               "value": "ROLES_ADMIN"
             },
             {
-              "label": "ROLES_AUDITOR",
+              "label": "Auditeur des rôles",
               "value": "ROLES_AUDITOR"
             },
             {
-              "label": "APPLICATIONS_ADMIN",
+              "label": "Administrateur des applications",
               "value": "APPLICATIONS_ADMIN"
             },
             {
-              "label": "APPLICATIONS_AUDITOR",
+              "label": "Auditeur des applications",
               "value": "APPLICATIONS_AUDITOR"
             }
           ]

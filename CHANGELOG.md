@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Frontend
+
+- Added the **ACL file**: the ACL functions called by the `acl` rules of the module configurations are loaded at
+  startup from `/acl.js`, a JavaScript file served with the SPA, or from the path set in the new `aclFile` entry of
+  `config.json`, resolved against the root of the application. A deployment changes the access control of the interface
+  by mounting its own file at `/app/spa/acl.js`, without rebuilding the image or restarting the server: the change
+  applies on the next page load. A `config.json` without `aclFile` loads the file of the image and behaves as before.
+
+#### Documentation
+
+- Added the **ACL file** to the access control documentation (`docs/configuration/ui/access-control.md`): replacing the
+  file, its format and its security, and the `Cache-Control` of the JavaScript files to the UI server configuration
+  (`docs/configuration/ui/server-config.md`).
+
+### Changed
+
+#### Frontend
+
+- Moved the **ACL functions of LinId** from `ui/src/acl/rules.ts`, built into the image, to `ui/public/acl.js`, a module
+  that imports nothing, type-checked with `// @ts-check`.
+- The **UI server** sends the JavaScript files (`.js`, `.mjs`) served outside `/assets/`, such as `/acl.js`, with the
+  `Cache-Control` of `index.html` (`cache.html`), so that the browser does not keep an old version of a replaced file,
+  and answers `404` instead of `index.html` when one of them is missing. The fingerprinted `remoteEntry-<hash>.js` gets
+  the `Cache-Control` of the assets (`cache.assets`).
+
+## [0.13.0] - 2026-12-15
+
+### Added
+
 #### Backend
 
 - Added the **reading of the secrets from OpenBao** (or HashiCorp Vault) at startup in `linid-api` and `sync-api`,
@@ -74,8 +103,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Frontend
 
 - Added the **Administrations tab**: it lists the global roles held by the accounts, with the translated label of each
-  role, filters on the role, the last name and the email, and lets the user grant a role to any account, found with
-  an account picker based on `GET /accounts/search`, and revoke it after a confirmation.
+  role and a badge coloured by the category of the role, explained by a legend above the list, filters on the role, the
+  last name and the email, and lets the user grant a role to any account, found with an account picker based on
+  `GET /accounts/search`, and revoke it after a confirmation. The role filter, its chip and the grant dialog list the
+  roles by their label. The legend and the labels of the role chip need the `linagora/lin-pulsar` image `v0.4.3`.
 - Added the **access control of the interface**: each user sees only the tabs, pages and actions that their permissions
   allow, loaded from `GET /me/permissions` after the login and reloaded before each change of page. The module
   configurations carry `acl` rules calling the ACL functions of LinId (`ui/src/acl/rules.ts`). Auditors get read-only
@@ -216,6 +247,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Backend
 
+- Renamed the PostgreSQL role **`audit_trigger_role` to `linid_audit_trigger_role`**: PostgreSQL roles are global to
+  the cluster, so a role of another application with the same name was taken for the LinID one and given the audit
+  functions and `BYPASSRLS`. The existing migrations were changed: existing development and E2E databases must be
+  recreated.
 - Fixed the **deletion of an organizational unit relation**, which left in `organizational_unit_closures` the paths
   from the former ancestors to the child and its descendants: they are now rebuilt from
   `organizational_unit_relations`, keeping the paths still reached through another parent.
@@ -242,6 +277,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the **colours of the e2e and demo pages**: their configurations kept the default colours instead of those of
   the design, and lacked its `background` and `background-search-bar` theme variables.
+- Fixed the **renaming of a smart-filter favorite**, which replaced its saved filter with the current search, or
+  emptied it when no filter was active and hid the favorite: renaming now only changes its name. Renaming a favorite to
+  its current name is allowed, and a name made only of spaces is refused when creating or renaming a favorite, with the
+  new `validation.pattern` message of the `CreateFavoriteDialog` and `RenameFavoriteDialog` name fields. Added the
+  missing `CreateFavoriteDialog.duplicateName` message. Brought by the `linagora/lin-pulsar` image `v0.4.2`.
 
 ## [0.12.3] - 2026-12-07
 
@@ -1033,3 +1073,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.12.1]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.1
 [0.12.2]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.2
 [0.12.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.3
+[0.13.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.13.0

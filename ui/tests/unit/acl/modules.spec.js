@@ -26,8 +26,8 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { linidAclFunctions } from 'src/acl/rules';
 import { describe, expect, it } from 'vitest';
+import aclFile from '../../../public/acl.js';
 
 const MODULES_DIR = join(__dirname, '../../../public/modules');
 
@@ -85,7 +85,7 @@ describe('Test configurations: ACL of the modules', () => {
       expect(rule.every((element) => typeof element === 'string')).toBe(true);
 
       const name = rule[0].replace(/^!/, '');
-      expect(Object.keys(linidAclFunctions)).toContain(name);
+      expect(Object.keys(aclFile.functions)).toContain(name);
     }
   );
 });

@@ -397,6 +397,44 @@
           }
         }
       }
+    },
+    "color-legend": {
+      "ADMINISTRATORS": {
+        "q-icon": {
+          "color": "deep-purple-6",
+          "size": "xs"
+        }
+      },
+      "ACCOUNTS": {
+        "q-icon": {
+          "color": "light-blue-8",
+          "size": "xs"
+        }
+      },
+      "ORGANIZATIONAL_UNITS": {
+        "q-icon": {
+          "color": "teal-7",
+          "size": "xs"
+        }
+      },
+      "GROUPS": {
+        "q-icon": {
+          "color": "orange-8",
+          "size": "xs"
+        }
+      },
+      "ROLES": {
+        "q-icon": {
+          "color": "pink-6",
+          "size": "xs"
+        }
+      },
+      "APPLICATIONS": {
+        "q-icon": {
+          "color": "green-7",
+          "size": "xs"
+        }
+      }
     }
   }
 }

@@ -19,7 +19,7 @@ CREATE TRIGGER tg_account_payloads_set_update_date
     FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
-GRANT SELECT ON account_payloads TO audit_trigger_role;
+GRANT SELECT ON account_payloads TO linid_audit_trigger_role;
 
 CREATE TRIGGER tg_account_payloads_audit
     AFTER INSERT OR UPDATE OR DELETE

@@ -98,11 +98,13 @@
     "CreateFavoriteDialog": {
       "title": "Create a favorite?",
       "content": "Create favorite from current search.",
+      "duplicateName": "The favorite '{name}' already exists.",
       "fields": {
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },
@@ -120,7 +122,8 @@
         "favoriteName": {
           "label": "Favorite's name *",
           "validation": {
-            "required": "This field is required."
+            "required": "This field is required.",
+            "pattern": "The name cannot be blank."
           }
         }
       },

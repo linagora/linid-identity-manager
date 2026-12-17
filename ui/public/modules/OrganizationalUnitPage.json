@@ -8,6 +8,35 @@
   "i18nRemote": "LinPulsar/EmptyI18n",
   "apiEndpoint": "organizational-units",
   "basePath": "/organizational-units",
+  "zones": [
+    {
+      "zone": "moduleOrganizationalUnitsPage.content.after",
+      "plugin": "LinPulsar/GenericTreeCard",
+      "props": {
+        "url": "/organizational-units?sort=name,asc&sort=id,asc",
+        "idKey": "id",
+        "parentIdKey": "parentId",
+        "typeKey": "type",
+        "nodesQuerySize": 50,
+        "nodeTypes": [
+          { "type": "root" },
+          { "type": "COMPANY" },
+          { "type": "DIVISION" },
+          { "type": "DEPARTMENT" },
+          { "type": "TEAM" }
+        ],
+        "searchEnabled": true,
+        "enableActions": false,
+        "navigationRoutes": {
+          "root": "/organizational-units/{{ item.id }}",
+          "COMPANY": "/organizational-units/{{ item.id }}",
+          "DIVISION": "/organizational-units/{{ item.id }}",
+          "DEPARTMENT": "/organizational-units/{{ item.id }}",
+          "TEAM": "/organizational-units/{{ item.id }}"
+        }
+      }
+    }
+  ],
   "options": {
     "layout": "LinPulsar/BaseLayout",
     "addNavigationMenu": true,

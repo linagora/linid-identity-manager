@@ -54,7 +54,7 @@ FROM organizational_units child
                            'id', r.our_id,
                            'parent', r.parent_id
                    )
-                   ORDER BY parent.name
+                   ORDER BY parent.name, r.parent_id
            ) AS parents
     FROM organizational_unit_relations r
              JOIN organizational_units parent

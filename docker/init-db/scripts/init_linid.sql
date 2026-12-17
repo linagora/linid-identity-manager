@@ -58,7 +58,7 @@ VALUES ('00000000-0000-4000-8000-00000000a013', 'norole', 'norole@example.com', 
 ON CONFLICT (email) DO NOTHING;
 
 INSERT
-INTO account_status (act_id, validity_period, created_by, updated_by)
+INTO lifecycles (act_id, validity_period, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-00000000a013',
         tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
         '00000000-0000-4000-8000-00000000a001',
@@ -73,7 +73,7 @@ VALUES ('00000000-0000-4000-8000-00000000a014', 'superadmin', 'superadmin@exampl
 ON CONFLICT (email) DO NOTHING;
 
 INSERT
-INTO account_status (act_id, validity_period, created_by, updated_by)
+INTO lifecycles (act_id, validity_period, created_by, updated_by)
 VALUES ('00000000-0000-4000-8000-00000000a014',
         tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
         '00000000-0000-4000-8000-00000000a001',
@@ -105,7 +105,7 @@ FROM (VALUES ('00000000-0000-4000-8000-00000000c001', 'rls-accounts-admin'),
 ON CONFLICT (email) DO NOTHING;
 
 INSERT
-INTO account_status (act_id, validity_period, created_by, updated_by)
+INTO lifecycles (act_id, validity_period, created_by, updated_by)
 SELECT a.act_id,
        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
        '00000000-0000-4000-8000-00000000a001',
@@ -144,7 +144,7 @@ ON CONFLICT (code) DO NOTHING;
 
 -- Lifecycle test accounts. Each row covers one case of the lifecycle UI
 -- matrix from issue #112. UUIDs are deterministic so that e2e scenarios can
--- target them directly through /accounts/{id}. account_status rows below are
+-- target them directly through /accounts/{id}. lifecycles rows below are
 -- expressed relatively to now() so the cases stay valid regardless of when
 -- the test environment is rebuilt.
 INSERT
@@ -207,10 +207,10 @@ VALUES ('00000000-0000-4000-8000-0000000000c1', 'lifecycle-c1',
         '00000000-0000-4000-8000-00000000a001')
 ON CONFLICT (email) DO NOTHING;
 
--- Account status for basic users (user1-5 only).
--- Admin is excluded to allow testing of 404 when no status account row exists yet.
+-- Lifecycle for basic users (user1-5 only).
+-- Admin is excluded to allow testing of 404 when no account lifecycle row exists yet.
 INSERT
-INTO account_status (act_id, validity_period, created_by, updated_by)
+INTO lifecycles (act_id, validity_period, created_by, updated_by)
 SELECT a.act_id,
        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
        '00000000-0000-4000-8000-00000000a001',
@@ -221,7 +221,7 @@ WHERE a.external_id IN ('user1', 'user2', 'user3', 'user4', 'user5',
 ON CONFLICT (act_id) DO NOTHING;
 
 INSERT
-INTO account_status (act_id, validity_period, suspension_period, activation_at,
+INTO lifecycles (act_id, validity_period, suspension_period, activation_at,
                      suspension_reason, suspension_subreason, suspension_comment,
                      deactivation_reason, deactivation_subreason, deactivation_comment,
                      reactivation_comment,
@@ -413,7 +413,7 @@ VALUES ('00000000-0000-4000-8000-0000000000d1', 'dialog-d1',
 ON CONFLICT (email) DO NOTHING;
 
 INSERT
-INTO account_status (act_id, validity_period, suspension_period, activation_at,
+INTO lifecycles (act_id, validity_period, suspension_period, activation_at,
                      suspension_reason, suspension_subreason, suspension_comment,
                      deactivation_reason, deactivation_subreason, deactivation_comment,
                      reactivation_comment,
@@ -763,7 +763,7 @@ $$
                 '00000000-0000-4000-8000-0000000000e1', admin_id, admin_id)
         ON CONFLICT (parent_id, child_id) DO NOTHING;
 
-        UPDATE organizational_unit_status
+        UPDATE lifecycles
         SET suspension_period = tstzrange(now() - interval '5 days', NULL, '[)'),
             suspension_reason     = 'OU Suspension Reason',
             suspension_subreason  = 'OU Suspension Sub-reason',
@@ -780,7 +780,7 @@ $$
                 '00000000-0000-4000-8000-0000000000e3', admin_id, admin_id)
         ON CONFLICT (parent_id, child_id) DO NOTHING;
 
-        UPDATE organizational_unit_status
+        UPDATE lifecycles
         SET suspension_period = tstzrange(now() - interval '5 days', now() + interval '30 days', '[)'),
             suspension_reason     = 'OU Suspension Reason',
             suspension_subreason  = 'OU Suspension Sub-reason',

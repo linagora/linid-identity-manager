@@ -30,7 +30,7 @@ package io.github.linagora.linid.im.api.persistence.model;
  * Computed organizational unit lifecycle status exposed by the {@code organizational_units_view}
  * database view.
  *
- * <p>The value is derived from the suspension period of the {@code organizational_unit_status}
+ * <p>The value is derived from the suspension period of the {@code lifecycles}
  * row: a suspension period covering the current instant demotes the organizational unit to
  * {@link #SUSPENDED}, otherwise it is {@link #ACTIVE}.</p>
  */

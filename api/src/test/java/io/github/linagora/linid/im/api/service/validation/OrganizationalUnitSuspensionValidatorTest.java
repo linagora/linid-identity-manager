@@ -32,8 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleSuspensionRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -61,15 +61,16 @@ class OrganizationalUnitSuspensionValidatorTest {
         return Range.closedOpen(start.toZonedDateTime(), end.toZonedDateTime());
     }
 
-    private static OrganizationalUnitSuspensionRecord record(final OffsetDateTime start, final OffsetDateTime end) {
-        return new OrganizationalUnitSuspensionRecord(new PeriodRecord(start, end), "REASON", "SUBREASON", "comment");
+    private static LifecycleSuspensionRecord record(final OffsetDateTime start, final OffsetDateTime end) {
+        return new LifecycleSuspensionRecord(null, OU_ID, new PeriodRecord(start, end), "REASON", "SUBREASON",
+            "comment");
     }
 
     @Test
     @DisplayName("validate should accept a coherent suspension period in the future")
     void testValidate_shouldAcceptValidRequest() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
-        OrganizationalUnitSuspensionRecord record = record(now.plusDays(1), now.plusDays(10));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.plusDays(1), now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, OU_ID));
     }
@@ -77,8 +78,8 @@ class OrganizationalUnitSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension start is after end")
     void testValidate_shouldThrowWhenPeriodIncoherent() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
-        OrganizationalUnitSuspensionRecord record = record(now.plusDays(10), now.plusDays(1));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.plusDays(10), now.plusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, OU_ID));
@@ -90,8 +91,8 @@ class OrganizationalUnitSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension start is in the past and not idempotent")
     void testValidate_shouldThrowWhenStartInPast() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
-        OrganizationalUnitSuspensionRecord record = record(now.minusDays(1), now.plusDays(10));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(now.minusDays(1), now.plusDays(10));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, OU_ID));
@@ -104,9 +105,9 @@ class OrganizationalUnitSuspensionValidatorTest {
     @DisplayName("validate should accept a past start when it equals the persisted start (idempotent)")
     void testValidate_shouldAcceptIdempotentPastStart() {
         OffsetDateTime start = now.minusDays(1);
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(start, now.plusDays(10)));
-        OrganizationalUnitSuspensionRecord record = record(start, now.plusDays(10));
+        LifecycleSuspensionRecord record = record(start, now.plusDays(10));
 
         assertDoesNotThrow(() -> validator.validate(status, record, OU_ID));
     }
@@ -114,8 +115,8 @@ class OrganizationalUnitSuspensionValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when suspension end is in the past")
     void testValidate_shouldThrowWhenEndInPast() {
-        OrganizationalUnitStatus status = new OrganizationalUnitStatus();
-        OrganizationalUnitSuspensionRecord record = record(null, now.minusDays(1));
+        Lifecycle status = new Lifecycle();
+        LifecycleSuspensionRecord record = record(null, now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, OU_ID));

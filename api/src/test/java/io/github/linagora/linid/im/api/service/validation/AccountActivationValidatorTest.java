@@ -30,9 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleActivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -63,9 +63,9 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("validate should accept a valid activation request")
     void testValidate_shouldAcceptValidRequest() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(5), now.plusDays(30)));
-        AccountActivationRecord record = new AccountActivationRecord(now.minusHours(1));
+        LifecycleActivationRecord record = new LifecycleActivationRecord(ACCOUNT_ID, null, now.minusHours(1));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -73,7 +73,7 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("ensureNotAlreadyActivated should throw 400 when activationAt is already set")
     void testEnsureNotAlreadyActivated_shouldThrowWhenAlreadyActivated() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setActivationAt(now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -86,13 +86,13 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("ensureNotAlreadyActivated should not throw when activationAt is null")
     void testEnsureNotAlreadyActivated_shouldNotThrowWhenNull() {
-        assertDoesNotThrow(() -> validator.ensureNotAlreadyActivated(new AccountStatus(), ACCOUNT_ID));
+        assertDoesNotThrow(() -> validator.ensureNotAlreadyActivated(new Lifecycle(), ACCOUNT_ID));
     }
 
     @Test
     @DisplayName("ensureValidityStartExists should throw 400 when validity period is null")
     void testEnsureValidityStartExists_shouldThrowWhenValidityNull() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureValidityStartExists(status, ACCOUNT_ID));
@@ -104,7 +104,7 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("ensureValidityStartExists should throw 400 when validity has no lower bound")
     void testEnsureValidityStartExists_shouldThrowWhenLowerBoundMissing() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(Range.infiniteOpen(now.plusDays(30).toZonedDateTime()));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -118,7 +118,7 @@ class AccountActivationValidatorTest {
     @DisplayName("ensureValidityStartExists should return the lower bound as OffsetDateTime")
     void testEnsureValidityStartExists_shouldReturnLowerBound() {
         OffsetDateTime start = now.minusDays(5);
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(start, now.plusDays(30)));
 
         OffsetDateTime result = validator.ensureValidityStartExists(status, ACCOUNT_ID);
@@ -146,7 +146,7 @@ class AccountActivationValidatorTest {
     @DisplayName("ensureActivationAfterStart should throw 400 when activationAt is before validity start")
     void testEnsureActivationAfterStart_shouldThrowWhenBeforeStart() {
         OffsetDateTime validityStart = now.minusDays(5);
-        AccountActivationRecord record = new AccountActivationRecord(now.minusDays(10));
+        LifecycleActivationRecord record = new LifecycleActivationRecord(ACCOUNT_ID, null, now.minusDays(10));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureActivationAfterStart(record, validityStart, ACCOUNT_ID));
@@ -159,7 +159,7 @@ class AccountActivationValidatorTest {
     @DisplayName("ensureActivationAfterStart should accept boundary equality (activationAt == start)")
     void testEnsureActivationAfterStart_shouldAcceptBoundary() {
         OffsetDateTime validityStart = now.minusDays(5);
-        AccountActivationRecord record = new AccountActivationRecord(validityStart);
+        LifecycleActivationRecord record = new LifecycleActivationRecord(ACCOUNT_ID, null, validityStart);
 
         assertDoesNotThrow(() -> validator.ensureActivationAfterStart(record, validityStart, ACCOUNT_ID));
     }
@@ -167,7 +167,7 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("ensureActivationNotInFuture should throw 400 when activationAt is in the future")
     void testEnsureActivationNotInFuture_shouldThrowWhenInFuture() {
-        AccountActivationRecord record = new AccountActivationRecord(now.plusHours(1));
+        LifecycleActivationRecord record = new LifecycleActivationRecord(ACCOUNT_ID, null, now.plusHours(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.ensureActivationNotInFuture(record, now, ACCOUNT_ID));
@@ -179,7 +179,7 @@ class AccountActivationValidatorTest {
     @Test
     @DisplayName("ensureActivationNotInFuture should accept boundary equality (activationAt == now)")
     void testEnsureActivationNotInFuture_shouldAcceptBoundary() {
-        AccountActivationRecord record = new AccountActivationRecord(now);
+        LifecycleActivationRecord record = new LifecycleActivationRecord(ACCOUNT_ID, null, now);
 
         assertDoesNotThrow(() -> validator.ensureActivationNotInFuture(record, now, ACCOUNT_ID));
     }

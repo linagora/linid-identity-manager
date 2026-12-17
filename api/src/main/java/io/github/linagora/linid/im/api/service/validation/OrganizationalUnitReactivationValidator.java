@@ -27,8 +27,8 @@
 package io.github.linagora.linid.im.api.service.validation;
 
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleReactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import java.time.OffsetDateTime;
@@ -39,10 +39,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /organizational-units/{id}/status/reactivation} request.
+ * Validates a {@code PUT /lifecycles/reactivate} request on an organizational unit.
  *
  * <p>The mandatory justification comment is enforced by {@code @NotBlank} on
- * {@link OrganizationalUnitReactivationRecord}; this validator ensures there is an active
+ * {@link LifecycleReactivationRecord}; this validator ensures there is an active
  * suspension to lift.</p>
  */
 @Component
@@ -58,14 +58,14 @@ public class OrganizationalUnitReactivationValidator {
      * Ensures the organizational unit currently has a suspension to lift (a suspension period
      * exists and its end is not already in the past).
      *
-     * @param current              the persisted {@link OrganizationalUnitStatus}
+     * @param current              the persisted {@link Lifecycle}
      * @param record               the reactivation request record
      * @param organizationalUnitId the organizational unit UUID, used to enrich error messages
      * @throws ApiException with key {@code error.organizational.unit.status.not_suspended} (HTTP 400)
      *     when no suspension is set or it has already ended
      */
-    public void validate(final OrganizationalUnitStatus current,
-                         final OrganizationalUnitReactivationRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleReactivationRecord record,
                          final UUID organizationalUnitId) {
         ensureSuspended(current, organizationalUnitId);
     }
@@ -74,11 +74,11 @@ public class OrganizationalUnitReactivationValidator {
      * Rejects reactivation when the organizational unit has no suspension period set or when its
      * suspension end is already in the past (nothing left to lift).
      *
-     * @param current              the persisted organizational unit status
+     * @param current              the persisted organizational unit lifecycle
      * @param organizationalUnitId the organizational unit UUID, used in the error message
      * @throws ApiException with key {@code error.organizational.unit.status.not_suspended} (HTTP 400)
      */
-    public void ensureSuspended(final OrganizationalUnitStatus current, final UUID organizationalUnitId) {
+    public void ensureSuspended(final Lifecycle current, final UUID organizationalUnitId) {
         OffsetDateTime suspensionEnd = commonMapper.endOf(current.getSuspensionPeriod());
         if (current.getSuspensionPeriod() == null
             || (suspensionEnd != null && suspensionEnd.isBefore(OffsetDateTime.now()))) {

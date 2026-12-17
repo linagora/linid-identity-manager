@@ -27,8 +27,8 @@
 package io.github.linagora.linid.im.api.service.validation;
 
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleSuspensionRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -36,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /organizational-units/{id}/status/suspension} request.
+ * Validates a {@code PUT /lifecycles/suspend} request on an organizational unit.
  *
  * <p>Generic temporal rules are delegated to {@link PeriodValidator} so they stay shared with the
  * account suspension validator.</p>
@@ -58,13 +58,13 @@ public class OrganizationalUnitSuspensionValidator {
     /**
      * Runs every suspension rule against the persisted state and the incoming request record.
      *
-     * @param current              the persisted {@link OrganizationalUnitStatus}
+     * @param current              the persisted {@link Lifecycle}
      * @param record               the suspension request record
      * @param organizationalUnitId the organizational unit UUID, used to enrich error messages
      * @throws io.github.linagora.linid.im.corelib.exception.ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final OrganizationalUnitStatus current,
-                         final OrganizationalUnitSuspensionRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleSuspensionRecord record,
                          final UUID organizationalUnitId) {
         OffsetDateTime now = OffsetDateTime.now();
         Map<String, Object> context = Map.of("id", organizationalUnitId.toString());

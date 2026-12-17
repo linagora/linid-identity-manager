@@ -48,51 +48,60 @@ import org.hibernate.annotations.DynamicInsert;
 import org.hibernate.annotations.Type;
 
 /**
- * JPA entity representing the status lifecycle of an account.
+ * JPA entity representing the lifecycle of an account or of an organizational unit.
  *
- * <p>Maps to the {@code account_status} table. There is a one-to-one relationship with
- * {@link Account} enforced by the unique index on {@code act_id}. Inherits audit fields
- * from {@link AbstractEntity}.</p>
+ * <p>Maps to the {@code lifecycles} table. Each row belongs to exactly one {@link Account} or one
+ * {@link OrganizationalUnit}: exactly one of {@code act_id} and {@code oun_id} is set, as enforced by
+ * the {@code ck_lifecycles_one_resource} constraint, and each of them is unique. The lifecycle of an
+ * account is created by the API with the account; that of an organizational unit is created by a
+ * database trigger whenever the unit is inserted. The validity period, the activation timestamp and
+ * the deactivation fields only apply to an account and stay {@code null} for an organizational unit.
+ * Inherits audit fields from {@link AbstractEntity}.</p>
  */
 @Entity
-@Table(name = "account_status")
+@Table(name = "lifecycles")
 @DynamicInsert
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class AccountStatus extends AbstractEntity {
+public class Lifecycle extends AbstractEntity {
 
     /**
-     * Unique identifier of the account status record, auto-generated as UUID.
+     * Unique identifier of the lifecycle record, auto-generated as UUID.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "ast_id")
+    @Column(name = "lfc_id")
     @FilterType(type = UUID.class)
     private UUID id;
 
     /**
-     * Identifier of the owning account.
+     * Identifier of the owning account. {@code null} for the lifecycle of an organizational unit.
      */
-    @Column(name = "act_id", nullable = false)
+    @Column(name = "act_id")
     @FilterType(type = UUID.class)
     private UUID accountId;
 
     /**
+     * Identifier of the owning organizational unit. {@code null} for the lifecycle of an account.
+     */
+    @Column(name = "oun_id")
+    @FilterType(type = UUID.class)
+    private UUID organizationalUnitId;
+
+    /**
      * Time range during which the account is considered valid. Stored as {@code TSTZRANGE}.
-     * Always non-{@code null} on persisted rows ({@code NOT NULL} column) and guaranteed to
-     * carry a finite lower bound by the DB constraint
-     * {@code chk_account_status_validity_has_lower_bound}.
+     * Given at the creation of an account; {@code null} for an organizational unit.
      */
     @Type(PostgreSQLRangeType.class)
-    @Column(name = "validity_period", columnDefinition = "tstzrange", nullable = false)
+    @Column(name = "validity_period", columnDefinition = "tstzrange")
     private Range<ZonedDateTime> validityPeriod;
 
     /**
-     * Time range during which the account is suspended. Stored as {@code TSTZRANGE}.
-     * {@code null} when no suspension is configured.
+     * Time range during which the account or the organizational unit is suspended. Stored as
+     * {@code TSTZRANGE}. {@code null} when no suspension is configured.
      */
     @Type(PostgreSQLRangeType.class)
     @Column(name = "suspension_period", columnDefinition = "tstzrange")
@@ -100,23 +109,23 @@ public class AccountStatus extends AbstractEntity {
 
     /**
      * Timestamp when the account was activated or reactivated.
-     * {@code null} until the account is activated.
+     * {@code null} until the account is activated, and for an organizational unit.
      */
     @Column(name = "activation_at")
     @FilterType(type = Date.class)
     private OffsetDateTime activationAt;
 
     /**
-     * High-level reason code explaining a suspension. {@code null} when the account is not suspended and no
-     * suspension is scheduled.
+     * High-level reason code explaining a suspension. {@code null} when the account or the organizational unit is
+     * not suspended and no suspension is scheduled.
      */
     @Column(name = "suspension_reason")
     @FilterType(type = String.class)
     private String suspensionReason;
 
     /**
-     * More detailed classification of the suspension reason. {@code null} when the account is not suspended and no
-     * suspension is scheduled.
+     * More detailed classification of the suspension reason. {@code null} when the account or the organizational
+     * unit is not suspended and no suspension is scheduled.
      */
     @Column(name = "suspension_subreason")
     @FilterType(type = String.class)
@@ -153,8 +162,8 @@ public class AccountStatus extends AbstractEntity {
     private String deactivationComment;
 
     /**
-     * Free-text comment providing additional context about a reactivation. {@code null} when the account has never
-     * been reactivated.
+     * Free-text comment providing additional context about a reactivation. {@code null} when the account or the
+     * organizational unit has never been reactivated.
      */
     @Column(name = "reactivation_comment")
     @FilterType(type = String.class)

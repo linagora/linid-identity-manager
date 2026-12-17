@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2026 Linagora
+ * Copyright (C) 2026 Linagora
  *
  * This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
  * Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option)
@@ -24,21 +24,46 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
-
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
+import type { Period } from 'src/types/common';
 
 /**
- * Request payload for the {@code PUT /organizational-units/{id}/status/reactivation} endpoint.
- *
- * <p>Reactivation lifts the current suspension and requires a justification comment.</p>
- *
- * @param comment mandatory free-text justification for the reactivation
+ * Lifecycle of an account or of an organizational unit, returned by the `/lifecycles` endpoints. Exactly one of
+ * `accountId` and `organizationalUnitId` is set. The computed status is not part of the lifecycle: it is read on the
+ * account or on the organizational unit.
  */
-@Schema(description = "Request payload for reactivating an organizational unit")
-public record OrganizationalUnitReactivationRecord(
-    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
-        example = "Merger completed, unit reactivated")
-    String comment) {
+export interface LifecycleDTO {
+  /** Unique lifecycle identifier. */
+  id: string;
+  /** Identifier of the account, or null for the lifecycle of an organizational unit. */
+  accountId: string | null;
+  /** Identifier of the organizational unit, or null for the lifecycle of an account. */
+  organizationalUnitId: string | null;
+  /** Account only: period during which the account is considered active. */
+  validityPeriod: Period | null;
+  /** Period during which the account or the organizational unit is suspended. */
+  suspensionPeriod: Period | null;
+  /** Account only: ISO 8601 date-time when the account was activated, or null if never activated. */
+  activationAt: string | null;
+  /** Primary reason for the suspension. */
+  suspensionReason: string | null;
+  /** More specific sub-reason for the suspension. */
+  suspensionSubreason: string | null;
+  /** Free-text comment about the suspension. */
+  suspensionComment: string | null;
+  /** Account only: primary reason for the deactivation. */
+  deactivationReason: string | null;
+  /** Account only: more specific sub-reason for the deactivation. */
+  deactivationSubreason: string | null;
+  /** Account only: free-text comment about the deactivation. */
+  deactivationComment: string | null;
+  /** Free-text comment about the last reactivation. */
+  reactivationComment: string | null;
+  /** Creator identifier. */
+  createdBy: string;
+  /** Last updater identifier. */
+  updatedBy: string;
+  /** Lifecycle creation timestamp in ISO 8601 format. */
+  insertDate: string;
+  /** Lifecycle last update timestamp in ISO 8601 format. */
+  updateDate: string;
 }

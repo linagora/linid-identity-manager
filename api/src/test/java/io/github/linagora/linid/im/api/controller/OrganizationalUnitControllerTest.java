@@ -27,7 +27,6 @@
 package io.github.linagora.linid.im.api.controller;
 
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.github.linagora.linid.im.api.model.manager.ManagerDTO;
 import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
 import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
@@ -36,9 +35,7 @@ import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUn
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
 import io.github.linagora.linid.im.api.persistence.model.Manager;
@@ -67,7 +64,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -290,35 +286,6 @@ class OrganizationalUnitControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-    }
-
-    @Test
-    @DisplayName("Should suspend organizational unit")
-    void testSuspend() {
-        var id = UUID.randomUUID();
-        when(service.suspend(any(), any(), any())).thenReturn(new OrganizationalUnitDistinctView());
-
-        var record = new OrganizationalUnitSuspensionRecord(
-            new PeriodRecord(OffsetDateTime.parse("2100-01-01T00:00:00Z"), null), "REASON", null, null);
-        var response = controller.suspend(userPrincipal, id, record);
-
-        assertNotNull(response);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(service).suspend(userPrincipal, id, record);
-    }
-
-    @Test
-    @DisplayName("Should reactivate organizational unit")
-    void testReactivate() {
-        var id = UUID.randomUUID();
-        when(service.reactivate(any(), any(), any())).thenReturn(new OrganizationalUnitDistinctView());
-
-        var record = new OrganizationalUnitReactivationRecord("Merger completed");
-        var response = controller.reactivate(userPrincipal, id, record);
-
-        assertNotNull(response);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(service).reactivate(userPrincipal, id, record);
     }
 
     @Test

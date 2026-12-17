@@ -59,7 +59,7 @@ FROM accounts_to_insert
     ON CONFLICT (email) DO NOTHING
              RETURNING act_id, external_id, created_by
      )
-INSERT INTO account_status (act_id, validity_period, created_by, updated_by)
+INSERT INTO lifecycles (act_id, validity_period, created_by, updated_by)
 SELECT act_id,
        tstzrange('2024-01-01 00:00:00+00'::timestamptz, NULL, '[)'),
        created_by,

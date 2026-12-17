@@ -53,7 +53,7 @@ public interface AccountMapper {
      * firstname}, {@code email}, {@code extraParameters} defaulting to an empty map) and the
      * principal's identifier ({@code createdBy}, {@code updatedBy}) are mapped.
      * {@code validityPeriod} is intentionally omitted — it is stored in the companion
-     * {@code account_status} row, not on the account itself.
+     * {@code lifecycles} row, not on the account itself.
      *
      * @param record        the creation request record
      * @param userPrincipal the authenticated principal performing the creation

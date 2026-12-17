@@ -26,17 +26,12 @@
 
 package io.github.linagora.linid.im.api.service;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountMapper;
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
-import io.github.linagora.linid.im.api.model.account.AccountStatusMapperImpl;
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleMapperImpl;
 import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
@@ -47,23 +42,18 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFi
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.repository.AccountDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountGroupViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountOrganizationalUnitViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
-import io.github.linagora.linid.im.api.persistence.repository.AccountStatusRepository;
+import io.github.linagora.linid.im.api.persistence.repository.LifecycleRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRepository;
 import io.github.linagora.linid.im.api.persistence.repository.RoleRepository;
-import io.github.linagora.linid.im.api.service.validation.AccountActivationValidator;
 import io.github.linagora.linid.im.api.service.validation.AccountCreationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountDeactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountReactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountSuspensionValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountValidityValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
@@ -119,7 +109,7 @@ class AccountServiceImplTest {
     @Mock
     private AccountDistinctViewRepository accountDistinctViewRepository;
     @Mock
-    private AccountStatusRepository accountStatusRepository;
+    private LifecycleRepository lifecycleRepository;
     @Mock
     private OrganizationalUnitAccountRepository organizationalUnitAccountRepository;
     @Mock
@@ -134,19 +124,9 @@ class AccountServiceImplTest {
     @Mock
     private AccountMapper accountMapper;
     @Spy
-    private AccountStatusMapperImpl accountStatusMapper = new AccountStatusMapperImpl();
+    private LifecycleMapperImpl lifecycleMapper = new LifecycleMapperImpl();
     @Spy
     private CommonMapper commonMapper = new CommonMapper();
-    @Mock
-    private AccountActivationValidator accountActivationValidator;
-    @Mock
-    private AccountSuspensionValidator accountSuspensionValidator;
-    @Mock
-    private AccountDeactivationValidator accountDeactivationValidator;
-    @Mock
-    private AccountReactivationValidator accountReactivationValidator;
-    @Mock
-    private AccountValidityValidator accountValidityValidator;
     @Mock
     private AccountCreationValidator accountCreationValidator;
     @Mock
@@ -163,9 +143,9 @@ class AccountServiceImplTest {
 
     @BeforeEach
     void setUp() throws NoSuchFieldException, IllegalAccessException {
-        Field generatedCommonMapper = AccountStatusMapperImpl.class.getDeclaredField("commonMapper");
+        Field generatedCommonMapper = LifecycleMapperImpl.class.getDeclaredField("commonMapper");
         generatedCommonMapper.setAccessible(true);
-        generatedCommonMapper.set(accountStatusMapper, commonMapper);
+        generatedCommonMapper.set(lifecycleMapper, commonMapper);
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(ADMIN_ID);
         userPrincipal.setEmail("admin@example.com");
@@ -188,9 +168,9 @@ class AccountServiceImplTest {
         when(accountMapper.toAccount(request, userPrincipal)).thenReturn(mappedAccount);
         when(accountRepository.save(any(Account.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(accountStatusMapper.toAccountStatus(any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
-            .thenReturn(new AccountStatus());
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleMapper.toAccountLifecycle(any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new Lifecycle());
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -220,9 +200,9 @@ class AccountServiceImplTest {
         when(accountMapper.toAccount(request, userPrincipal)).thenReturn(new Account());
         when(accountRepository.save(any(Account.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(accountStatusMapper.toAccountStatus(any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
-            .thenReturn(new AccountStatus());
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleMapper.toAccountLifecycle(any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
+            .thenReturn(new Lifecycle());
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -247,7 +227,7 @@ class AccountServiceImplTest {
         assertEquals(400, ex.getStatusCode());
         assertEquals("error.account.creation.validity_period_start_in_past", ex.getError().key());
         verify(accountRepository, never()).save(any());
-        verify(accountStatusRepository, never()).save(any());
+        verify(lifecycleRepository, never()).save(any());
         verify(organizationalUnitAccountRepository, never()).save(any());
     }
 
@@ -259,7 +239,7 @@ class AccountServiceImplTest {
             new PeriodRecord(START, null), ouId, ROLE_ID, Map.of());
         when(roleRepository.existsById(ROLE_ID)).thenReturn(true);
         UUID generatedId = UUID.randomUUID();
-        AccountStatus mockStatus = new AccountStatus();
+        Lifecycle mockStatus = new Lifecycle();
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
         when(accountRepository.save(any(Account.class)))
             .thenAnswer(invocation -> {
@@ -267,19 +247,19 @@ class AccountServiceImplTest {
                 saved.setId(generatedId);
                 return saved;
             });
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             eq(request), any(UserPrincipal.class), argThat(a -> generatedId.equals(a.getId()))))
             .thenReturn(mockStatus);
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
         accountService.create(userPrincipal, request);
 
-        verify(accountStatusMapper).toAccountStatus(
+        verify(lifecycleMapper).toAccountLifecycle(
             eq(request), any(UserPrincipal.class), argThat(a -> generatedId.equals(a.getId())));
-        verify(accountStatusRepository).save(mockStatus);
+        verify(lifecycleRepository).save(mockStatus);
     }
 
     @Test
@@ -289,14 +269,14 @@ class AccountServiceImplTest {
         var request = new AccountRecord("ext-002", "Doe", "John", "john2@example.com",
             new PeriodRecord(START, null), ouId, ROLE_ID, Map.of());
         when(roleRepository.existsById(ROLE_ID)).thenReturn(true);
-        AccountStatus mockStatus = new AccountStatus();
+        Lifecycle mockStatus = new Lifecycle();
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
             .thenReturn(mockStatus);
         when(accountRepository.save(any(Account.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -304,13 +284,13 @@ class AccountServiceImplTest {
         accountService.create(userPrincipal, request);
 
         var inOrder = inOrder(accountCreationValidator, accountMapper, accountRepository,
-            accountStatusMapper, accountStatusRepository);
+            lifecycleMapper, lifecycleRepository);
         inOrder.verify(accountCreationValidator).validate(request);
         inOrder.verify(accountMapper).toAccount(eq(request), any(UserPrincipal.class));
         inOrder.verify(accountRepository).save(any(Account.class));
-        inOrder.verify(accountStatusMapper).toAccountStatus(
+        inOrder.verify(lifecycleMapper).toAccountLifecycle(
             eq(request), any(UserPrincipal.class), any(Account.class));
-        inOrder.verify(accountStatusRepository).save(mockStatus);
+        inOrder.verify(lifecycleRepository).save(mockStatus);
     }
 
     @Test
@@ -323,14 +303,14 @@ class AccountServiceImplTest {
         UUID accountId = UUID.randomUUID();
         Account createdAccount = new Account();
         createdAccount.setId(accountId);
-        AccountStatus mockStatus = new AccountStatus();
+        Lifecycle mockStatus = new Lifecycle();
 
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
         when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
             .thenReturn(mockStatus);
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -372,14 +352,14 @@ class AccountServiceImplTest {
 
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
         when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
-            .thenReturn(new AccountStatus());
+            .thenReturn(new Lifecycle());
 
         Account result = accountService.create(userPrincipal, request);
 
         assertEquals(createdAccount, result);
-        verify(accountStatusRepository).save(any(AccountStatus.class));
+        verify(lifecycleRepository).save(any(Lifecycle.class));
         verify(roleRepository, never()).existsById(any());
         verify(organizationalUnitAccountRepository, never()).save(any());
     }
@@ -396,9 +376,9 @@ class AccountServiceImplTest {
 
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
         when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
-            .thenReturn(new AccountStatus());
+            .thenReturn(new Lifecycle());
 
         accountService.create(userPrincipal, request);
 
@@ -420,14 +400,14 @@ class AccountServiceImplTest {
         when(roleRepository.existsById(ROLE_ID)).thenReturn(true);
         Account createdAccount = new Account();
         createdAccount.setId(accountId);
-        AccountStatus mockStatus = new AccountStatus();
+        Lifecycle mockStatus = new Lifecycle();
 
         when(accountMapper.toAccount(eq(request), any(UserPrincipal.class))).thenReturn(new Account());
         when(accountRepository.save(any(Account.class))).thenReturn(createdAccount);
-        when(accountStatusMapper.toAccountStatus(
+        when(lifecycleMapper.toAccountLifecycle(
             any(AccountRecord.class), any(UserPrincipal.class), any(Account.class)))
             .thenReturn(mockStatus);
-        when(accountStatusRepository.save(any(AccountStatus.class)))
+        when(lifecycleRepository.save(any(Lifecycle.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(organizationalUnitAccountRepository.save(any(OrganizationalUnitAccount.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -435,10 +415,10 @@ class AccountServiceImplTest {
         accountService.create(userPrincipal, request);
 
         var inOrder = inOrder(accountCreationValidator, accountRepository,
-            accountStatusRepository, organizationalUnitAccountRepository);
+            lifecycleRepository, organizationalUnitAccountRepository);
         inOrder.verify(accountCreationValidator).validate(request);
         inOrder.verify(accountRepository).save(any(Account.class));
-        inOrder.verify(accountStatusRepository).save(mockStatus);
+        inOrder.verify(lifecycleRepository).save(mockStatus);
         inOrder.verify(organizationalUnitAccountRepository).save(any(OrganizationalUnitAccount.class));
     }
 
@@ -1016,481 +996,5 @@ class AccountServiceImplTest {
         assertNotNull(attribute);
         assertEquals(TransactionDefinition.PROPAGATION_REQUIRES_NEW, attribute.getPropagationBehavior());
         assertTrue(attribute.isReadOnly());
-    }
-
-    @Test
-    @DisplayName("suspend should throw 404 when account not found")
-    void testSuspend_shouldThrow404WhenAccountNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountSuspensionRecord(
-            new PeriodRecord(START, null), "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(false);
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.suspend(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.not_found", ex.getError().key());
-        verify(accountSuspensionValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("suspend should throw 404 when account status row does not exist")
-    void testSuspend_shouldThrow404WhenStatusNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountSuspensionRecord(
-            new PeriodRecord(START, null), "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.empty());
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.suspend(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.status.not_found", ex.getError().key());
-        verify(accountSuspensionValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("suspend should propagate the exception thrown by the suspension validator")
-    void testSuspend_shouldPropagateValidatorFailure() {
-        UUID id = UUID.randomUUID();
-        var existing = new AccountStatus();
-        var record = new AccountSuspensionRecord(
-            new PeriodRecord(START, null), "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        doThrow(new ApiException(HttpStatus.BAD_REQUEST.value(),
-            I18nMessage.of("error.account.status.suspension_start_in_past",
-                Map.of("id", id.toString()))))
-            .when(accountSuspensionValidator).validate(eq(existing), eq(record), eq(id));
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.suspend(userPrincipal, id, record));
-
-        assertEquals(400, ex.getStatusCode());
-        assertEquals("error.account.status.suspension_start_in_past", ex.getError().key());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("suspend should apply suspension fields, save and return the refreshed view")
-    void testSuspend_shouldApplyFieldsSaveAndReturnView() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        var record = new AccountSuspensionRecord(
-            new PeriodRecord(START, null), "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-
-        AccountDistinctView result = accountService.suspend(userPrincipal, id, record);
-
-        assertSame(view, result);
-        assertEquals("REASON", existing.getSuspensionReason());
-        assertEquals("SUBREASON", existing.getSuspensionSubreason());
-        assertEquals("comment", existing.getSuspensionComment());
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountSuspensionValidator).validate(existing, record, id);
-        verify(accountStatusRepository).saveAndFlush(existing);
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(id);
-    }
-
-    @Test
-    @DisplayName("deactivate should throw 404 when account not found")
-    void testDeactivate_shouldThrow404WhenAccountNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountDeactivationRecord(START, "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(false);
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.deactivate(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.not_found", ex.getError().key());
-        verify(accountDeactivationValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("deactivate should throw 404 when account status row does not exist")
-    void testDeactivate_shouldThrow404WhenStatusNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountDeactivationRecord(START, "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.empty());
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.deactivate(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.status.not_found", ex.getError().key());
-        verify(accountDeactivationValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("deactivate should propagate the exception thrown by the deactivation validator")
-    void testDeactivate_shouldPropagateValidatorFailure() {
-        UUID id = UUID.randomUUID();
-        var existing = new AccountStatus();
-        var record = new AccountDeactivationRecord(START, "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        doThrow(new ApiException(HttpStatus.BAD_REQUEST.value(),
-            I18nMessage.of("error.account.status.deactivation_in_past",
-                Map.of("id", id.toString()))))
-            .when(accountDeactivationValidator).validate(eq(existing), eq(record), eq(id));
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.deactivate(userPrincipal, id, record));
-
-        assertEquals(400, ex.getStatusCode());
-        assertEquals("error.account.status.deactivation_in_past", ex.getError().key());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("deactivate should set validity end to deactivationAt, save and return the refreshed view")
-    void testDeactivate_shouldApplyFieldsSaveAndReturnView() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        existing.setValidityPeriod(commonMapper.toRange(new PeriodRecord(START, null)));
-        OffsetDateTime deactivationAt = START.plusYears(1);
-        var record = new AccountDeactivationRecord(deactivationAt, "REASON", "SUBREASON", "comment");
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-
-        AccountDistinctView result = accountService.deactivate(userPrincipal, id, record);
-
-        assertSame(view, result);
-        assertEquals(START, commonMapper.startOf(existing.getValidityPeriod()));
-        assertEquals(deactivationAt, commonMapper.endOf(existing.getValidityPeriod()));
-        assertEquals("REASON", existing.getDeactivationReason());
-        assertEquals("SUBREASON", existing.getDeactivationSubreason());
-        assertEquals("comment", existing.getDeactivationComment());
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountDeactivationValidator).validate(existing, record, id);
-        verify(accountStatusRepository).saveAndFlush(existing);
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(id);
-    }
-
-    @Test
-    @DisplayName("reactivate should throw 404 when account not found")
-    void testReactivate_shouldThrow404WhenAccountNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountReactivationRecord("comment", null);
-
-        when(accountRepository.existsById(id)).thenReturn(false);
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.reactivate(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.not_found", ex.getError().key());
-        verify(accountReactivationValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("reactivate should throw 404 when account status row does not exist")
-    void testReactivate_shouldThrow404WhenStatusNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountReactivationRecord("comment", null);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.empty());
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.reactivate(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.status.not_found", ex.getError().key());
-        verify(accountReactivationValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("reactivate should propagate the exception thrown by the reactivation validator")
-    void testReactivate_shouldPropagateValidatorFailure() {
-        UUID id = UUID.randomUUID();
-        var existing = new AccountStatus();
-        var record = new AccountReactivationRecord("comment", null);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        doThrow(new ApiException(HttpStatus.BAD_REQUEST.value(),
-            I18nMessage.of("error.account.status.nothing_to_reactivate",
-                Map.of("id", id.toString()))))
-            .when(accountReactivationValidator).validate(eq(existing), eq(record), eq(id));
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.reactivate(userPrincipal, id, record));
-
-        assertEquals(400, ex.getStatusCode());
-        assertEquals("error.account.status.nothing_to_reactivate", ex.getError().key());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("reactivate should close the suspension period, save and return the refreshed view")
-    void testReactivate_shouldApplyFieldsSaveAndReturnView() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        OffsetDateTime suspensionStart = OffsetDateTime.now().minusDays(1);
-        existing.setSuspensionPeriod(commonMapper.toRange(new PeriodRecord(suspensionStart, null)));
-        var record = new AccountReactivationRecord("comment", null);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-
-        AccountDistinctView result = accountService.reactivate(userPrincipal, id, record);
-
-        assertSame(view, result);
-        assertEquals(suspensionStart.toInstant(),
-            commonMapper.startOf(existing.getSuspensionPeriod()).toInstant());
-        assertNotNull(commonMapper.endOf(existing.getSuspensionPeriod()));
-        assertEquals("comment", existing.getReactivationComment());
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountReactivationValidator).validate(existing, record, id);
-        verify(accountStatusRepository).saveAndFlush(existing);
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(id);
-    }
-
-    @Test
-    @DisplayName("reactivate should push the validity end of a deactivated account and preserve its deactivation fields")
-    void testReactivate_shouldPushValidityEndOfDeactivatedAccount() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        OffsetDateTime validityStart = OffsetDateTime.now().minusDays(30);
-        existing.setValidityPeriod(commonMapper.toRange(
-            new PeriodRecord(validityStart, OffsetDateTime.now().minusDays(1))));
-        existing.setDeactivationReason("REASON");
-        existing.setDeactivationSubreason("SUBREASON");
-        existing.setDeactivationComment("deactivation comment");
-        OffsetDateTime newEnd = OffsetDateTime.now().plusYears(1);
-        var record = new AccountReactivationRecord("comment", newEnd);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-
-        AccountDistinctView result = accountService.reactivate(userPrincipal, id, record);
-
-        assertSame(view, result);
-        assertEquals(validityStart.toInstant(),
-            commonMapper.startOf(existing.getValidityPeriod()).toInstant());
-        assertEquals(newEnd.toInstant(),
-            commonMapper.endOf(existing.getValidityPeriod()).toInstant());
-        assertEquals("comment", existing.getReactivationComment());
-        assertEquals("REASON", existing.getDeactivationReason());
-        assertEquals("SUBREASON", existing.getDeactivationSubreason());
-        assertEquals("deactivation comment", existing.getDeactivationComment());
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountReactivationValidator).validate(existing, record, id);
-        verify(accountStatusRepository).saveAndFlush(existing);
-    }
-
-    @Test
-    @DisplayName("updateValidity should throw 404 when account not found")
-    void testUpdateValidity_shouldThrow404WhenAccountNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountValidityRecord(OffsetDateTime.now().plusDays(10));
-
-        when(accountRepository.existsById(id)).thenReturn(false);
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateValidity(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.not_found", ex.getError().key());
-        verify(accountValidityValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("updateValidity should throw 404 when account status row does not exist")
-    void testUpdateValidity_shouldThrow404WhenStatusNotFound() {
-        UUID id = UUID.randomUUID();
-        var record = new AccountValidityRecord(OffsetDateTime.now().plusDays(10));
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.empty());
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateValidity(userPrincipal, id, record));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.status.not_found", ex.getError().key());
-        verify(accountValidityValidator, never()).validate(any(), any(), any());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("updateValidity should set the validity start, preserve the end, save and return the refreshed view")
-    void testUpdateValidity_shouldApplyFieldsSaveAndReturnView() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        OffsetDateTime existingEnd = START.plusYears(2);
-        existing.setValidityPeriod(commonMapper.toRange(new PeriodRecord(START, existingEnd)));
-        OffsetDateTime newStart = START.plusDays(10);
-        var record = new AccountValidityRecord(newStart);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-
-        AccountDistinctView result = accountService.updateValidity(userPrincipal, id, record);
-
-        assertSame(view, result);
-        assertEquals(newStart, commonMapper.startOf(existing.getValidityPeriod()));
-        assertEquals(existingEnd, commonMapper.endOf(existing.getValidityPeriod()));
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountValidityValidator).validate(existing, record, id);
-        verify(accountStatusRepository).saveAndFlush(existing);
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(id);
-    }
-
-    @Test
-    @DisplayName("updateValidity should propagate the exception thrown by the validity validator")
-    void testUpdateValidity_shouldPropagateValidatorFailure() {
-        UUID id = UUID.randomUUID();
-        var existing = new AccountStatus();
-        var record = new AccountValidityRecord(OffsetDateTime.now().plusDays(10));
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        doThrow(new ApiException(HttpStatus.BAD_REQUEST.value(),
-            I18nMessage.of("error.account.status.validity_start_not_in_future",
-                Map.of("id", id.toString()))))
-            .when(accountValidityValidator).validate(eq(existing), eq(record), eq(id));
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateValidity(userPrincipal, id, record));
-
-        assertEquals(400, ex.getStatusCode());
-        assertEquals("error.account.status.validity_start_not_in_future", ex.getError().key());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("updateActivation should throw 404 when no status row exists, without invoking the validator")
-    void testUpdateActivation_shouldThrow404WhenNoStatus() {
-        UUID id = UUID.randomUUID();
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.empty());
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateActivation(userPrincipal, id,
-                new AccountActivationRecord(OffsetDateTime.now())));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.status.not_found", ex.getError().key());
-        verify(accountActivationValidator, never()).validate(any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("updateActivation should propagate the exception thrown by the validator")
-    void testUpdateActivation_shouldPropagateValidatorFailure() {
-        UUID id = UUID.randomUUID();
-        var existing = new AccountStatus();
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        doThrow(new ApiException(HttpStatus.BAD_REQUEST.value(),
-            I18nMessage.of("error.account.status.activation.already_activated",
-                Map.of("id", id.toString()))))
-            .when(accountActivationValidator).validate(eq(existing), any(), eq(id));
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateActivation(userPrincipal, id,
-                new AccountActivationRecord(OffsetDateTime.now())));
-
-        assertEquals(400, ex.getStatusCode());
-        assertEquals("error.account.status.activation.already_activated", ex.getError().key());
-        verify(accountStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("updateActivation should set activationAt and save on happy path")
-    void testUpdateActivation_shouldSucceedOnHappyPath() {
-        UUID id = UUID.randomUUID();
-        var view = new AccountDistinctView();
-        view.setId(id);
-        var existing = new AccountStatus();
-        OffsetDateTime activationAt = OffsetDateTime.now().minusHours(1);
-
-        when(accountRepository.existsById(id)).thenReturn(true);
-        when(accountDistinctViewRepository.findFirstById(id)).thenReturn(Optional.of(view));
-        when(accountStatusRepository.findByAccountId(id)).thenReturn(Optional.of(existing));
-        when(accountStatusRepository.saveAndFlush(existing)).thenReturn(existing);
-
-        AccountDistinctView result = accountService.updateActivation(userPrincipal, id,
-            new AccountActivationRecord(activationAt));
-
-        assertNotNull(result);
-        assertEquals(activationAt, existing.getActivationAt());
-        assertEquals(ADMIN_ID, existing.getUpdatedBy());
-        verify(accountActivationValidator).validate(eq(existing), any(), eq(id));
-        verify(accountStatusRepository).saveAndFlush(existing);
-
-        var inOrder = inOrder(rlsInterceptor, accountRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(accountRepository).existsById(id);
-    }
-
-    @Test
-    @DisplayName("updateActivation should throw 404 when account not found")
-    void testUpdateActivation_shouldThrow404WhenAccountNotFound() {
-        UUID id = UUID.randomUUID();
-        when(accountRepository.existsById(id)).thenReturn(false);
-
-        ApiException ex = assertThrows(ApiException.class,
-            () -> accountService.updateActivation(userPrincipal, id,
-                new AccountActivationRecord(OffsetDateTime.now())));
-
-        assertEquals(404, ex.getStatusCode());
-        assertEquals("error.account.not_found", ex.getError().key());
-        verify(accountActivationValidator, never()).validate(any(), any(), any());
     }
 }

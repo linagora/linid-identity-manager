@@ -24,24 +24,44 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
+import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/validity} endpoint.
+ * Request payload for the {@code PUT /lifecycles/suspend} endpoint, which suspends an account or an
+ * organizational unit.
  *
- * <p>Sets the validity period start (when the account becomes valid). This is an administrative
- * scheduling action, distinct from {@code PUT /accounts/{id}/status/activation} which records the
- * {@code activationAt} timestamp (the moment the user clicked the activation link). The existing
- * validity period end is preserved.</p>
- *
- * @param validityStart timestamp at which the account becomes valid (validity period start)
+ * @param accountId            identifier of the account to suspend, without {@code organizationalUnitId}
+ * @param organizationalUnitId identifier of the organizational unit to suspend, without {@code accountId}
+ * @param suspensionPeriod     time range during which the account or the organizational unit is suspended
+ * @param reason               high-level reason code explaining the suspension
+ * @param subreason            detailed classification of the suspension reason
+ * @param comment              free-text comment about the suspension
  */
-@Schema(description = "Request payload for setting an account validity period start")
-public record AccountValidityRecord(
-    @NotNull @Schema(description = "Validity period start timestamp", example = "2026-01-01T00:00:00Z")
-    OffsetDateTime validityStart) {
+@Schema(description = "Request payload for suspending an account or an organizational unit")
+public record LifecycleSuspensionRecord(
+    @Schema(description = "Identifier of the account to suspend, without organizationalUnitId",
+        example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID accountId,
+
+    @Schema(description = "Identifier of the organizational unit to suspend, without accountId",
+        example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID organizationalUnitId,
+
+    @NotNull @Schema(description = "Time range during which the account or the organizational unit is suspended")
+    PeriodRecord suspensionPeriod,
+
+    @NotBlank @Schema(description = "High-level reason code", example = "DISCIPLINARY")
+    String reason,
+
+    @NotBlank @Schema(description = "Detailed classification of the suspension reason", example = "POLICY_VIOLATION")
+    String subreason,
+
+    @Schema(description = "Free-text comment", example = "Suspended pending investigation")
+    String comment) implements LifecycleTarget {
 }

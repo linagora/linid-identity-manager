@@ -24,32 +24,43 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Request payload for the {@code PUT /organizational-units/{id}/status/suspension} endpoint.
+ * Request payload for the {@code PUT /lifecycles/reactivate} endpoint, which reactivates an account
+ * or an organizational unit.
  *
- * @param suspensionPeriod time range during which the organizational unit is suspended
- * @param reason           high-level reason code explaining the suspension
- * @param subreason        detailed classification of the suspension reason
- * @param comment          free-text comment about the suspension
+ * <p>Reactivation lifts a current suspension, or re-validates a deactivated account (validity period
+ * end in the past). It always requires a justification comment. When {@code validityEnd} is
+ * provided, the account validity period end is pushed to that date, re-validating a deactivated
+ * account; an organizational unit has no validity period and refuses it.</p>
+ *
+ * @param accountId            identifier of the account to reactivate, without {@code organizationalUnitId}
+ * @param organizationalUnitId identifier of the organizational unit to reactivate, without {@code accountId}
+ * @param comment              mandatory free-text justification for the reactivation
+ * @param validityEnd          account only: optional new validity period end used to re-validate a
+ *                             deactivated account; {@code null} when only a suspension is being lifted
  */
-@Schema(description = "Request payload for suspending an organizational unit")
-public record OrganizationalUnitSuspensionRecord(
-    @NotNull @Schema(description = "Time range during which the organizational unit is suspended")
-    PeriodRecord suspensionPeriod,
+@Schema(description = "Request payload for reactivating an account or an organizational unit")
+public record LifecycleReactivationRecord(
+    @Schema(description = "Identifier of the account to reactivate, without organizationalUnitId",
+        example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID accountId,
 
-    @NotBlank @Schema(description = "High-level reason code", example = "REORGANIZATION")
-    String reason,
+    @Schema(description = "Identifier of the organizational unit to reactivate, without accountId",
+        example = "550e8400-e29b-41d4-a716-446655440000")
+    UUID organizationalUnitId,
 
-    @NotBlank @Schema(description = "Detailed classification of the suspension reason", example = "MERGER")
-    String subreason,
+    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
+        example = "Investigation closed, account cleared")
+    String comment,
 
-    @Schema(description = "Free-text comment", example = "Suspended pending department merger")
-    String comment) {
+    @Schema(description = "Account only: optional new validity period end to re-validate a deactivated account",
+        example = "2099-12-31T00:00:00Z")
+    OffsetDateTime validityEnd) implements LifecycleTarget {
 }

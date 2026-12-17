@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Undefined]
+
+### Changed
+
+#### Backend
+
+- Changed the **storage of the lifecycles**: the `account_status` and `organizational_unit_status` tables are replaced
+  by a single `lifecycles` table, whose rows belong to exactly one account or one organizational unit and are deleted
+  with it, with its own Row-Level Security policies (`V39__create_policies_lifecycles.sql`). The existing migrations
+  were renumbered: existing development and E2E databases must be recreated.
+- Changed the **lifecycle endpoints**: `PUT /lifecycles/{suspend,reactivate}` change an account or an organizational
+  unit, and `PUT /lifecycles/{deactivate,activate,schedule-activation}` an account only, given by `accountId` or
+  `organizationalUnitId` in the body. They replace `PUT /accounts/{id}/status/*` and
+  `PUT /organizational-units/{id}/status/*`, and answer the lifecycle, without the computed status, instead of the
+  account or the organizational unit. A request that targets neither or both, an account-only action or field
+  (`validityEnd`) for an organizational unit, or an account request without one of the fields its action needs, gets
+  `400 Bad Request`.
+
+#### Frontend
+
+- Changed the **lifecycle actions** of the account and organizational unit details pages to call the
+  `PUT /lifecycles/*` endpoints; the page reloads the account or the organizational unit after each action.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

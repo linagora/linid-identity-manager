@@ -154,7 +154,9 @@ any table:
   migrations do not know the name of this account, so this attribute is set by the deployment
 * Granted `CONNECT` on the LinId database, since `PUBLIC` no longer has it
 * Granted with [`init_sync_api_linid_user.sql`](../../docker/init-db/scripts/init_sync_api_linid_user.sql), once LinId
-  backend has created its tables
+  backend has created its tables. Among them, `lifecycles` is read through the views of the organizational units, and
+  also holds the lifecycles of the accounts (suspension and deactivation reasons and comments), which `sync-api` can
+  read since it bypasses the Row-Level Security
 * With the `SELECT` grant on each source of the account payloads (`sync-data.job.sources`)
 
 Its writes have a **technical account** of LinId as author: create it, then set the returned `act_id` as

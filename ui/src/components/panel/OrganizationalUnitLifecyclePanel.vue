@@ -91,6 +91,7 @@ import {
   reactivateOrganizationalUnit,
   suspendOrganizationalUnit,
 } from 'src/services/OrganizationalUnitService';
+import type { LifecycleDTO } from 'src/types/lifecycles';
 import type { OrganizationalUnitLifecyclePanelProps } from 'src/types/organizationalUnitLifecyclePanelProps';
 import type {
   OrganizationalUnitDTO,
@@ -267,12 +268,12 @@ function onModifySuspensionEnd(): void {
  * Runs a status-update API call, then notifies the hosting details page through a UI event so it reloads the entity.
  * Surfaces a positive notification on success and a negative one on failure.
  *
- * @param statusUpdate - The status-mutation service call to execute, resolving to the updated OU DTO.
+ * @param statusUpdate - The status-mutation service call to execute, resolving to the updated OU lifecycle.
  * @param successKey - The i18n key used for the success notification.
  * @returns A promise that resolves once the OU status has been updated and the reload event has been emitted.
  */
 async function submitStatus(
-  statusUpdate: () => Promise<OrganizationalUnitDTO>,
+  statusUpdate: () => Promise<LifecycleDTO>,
   successKey: string
 ): Promise<void> {
   try {

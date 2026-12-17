@@ -42,6 +42,7 @@ vi.mock('boot/axios', () => ({
 
 const ROOT_UUID = '00000000-0000-4000-8000-000000000000';
 const OU_UUID = '11111111-1111-4111-8111-111111111111';
+const LIFECYCLE_UUID = '22222222-2222-4222-8222-222222222222';
 
 const buildOuDTO = (overrides = {}) => ({
   id: OU_UUID,
@@ -99,19 +100,16 @@ describe('Test service: organizationalUnitService', () => {
       comment: null,
     };
 
-    it('should PUT to the suspension endpoint and return the raw DTO', async () => {
-      const dto = buildOuDTO({
-        isSuspended: true,
-        suspensionPeriod: payload.suspensionPeriod,
-      });
+    it('should PUT to the suspension endpoint and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, organizationalUnitId: OU_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await suspendOrganizationalUnit(OU_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/organizational-units/${OU_UUID}/status/suspend`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/suspend', {
+        organizationalUnitId: OU_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 
@@ -127,16 +125,16 @@ describe('Test service: organizationalUnitService', () => {
   describe('Test function: reactivateOrganizationalUnit', () => {
     const payload = { comment: 'Merger completed' };
 
-    it('should PUT to the reactivation endpoint and return the raw DTO', async () => {
-      const dto = buildOuDTO({ isSuspended: false });
+    it('should PUT to the reactivation endpoint and return the updated lifecycle', async () => {
+      const dto = { id: LIFECYCLE_UUID, organizationalUnitId: OU_UUID };
       vi.mocked(api.put).mockResolvedValue({ data: dto });
 
       const result = await reactivateOrganizationalUnit(OU_UUID, payload);
 
-      expect(api.put).toHaveBeenCalledWith(
-        `/organizational-units/${OU_UUID}/status/reactivate`,
-        payload
-      );
+      expect(api.put).toHaveBeenCalledWith('/lifecycles/reactivate', {
+        organizationalUnitId: OU_UUID,
+        ...payload,
+      });
       expect(result).toEqual(dto);
     });
 

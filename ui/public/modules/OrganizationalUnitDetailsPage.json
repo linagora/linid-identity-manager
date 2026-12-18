@@ -70,6 +70,7 @@
       "zone": "moduleOrganizationalUnitDetailsPage.content.before",
       "plugin": "LinPulsar/LifecyclePanel",
       "props": {
+        "acl": ["canManageOrganizationalUnit", "{{ entity.id }}"],
         "immediateActionDelay": 60,
         "emitOnSubmit": "organizational-unit-status-updated",
         "actions": {

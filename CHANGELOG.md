@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Undefined]
+
+### Changed
+
+#### Frontend
+
+- Moved the **lifecycle** of the account and organizational unit details pages to the `LifecyclePanel` of LinPulsar:
+  its banners, info texts, dropdowns, dialogs and requests are configured by the `props` of a `LinPulsar/LifecyclePanel`
+  zone, its translations by the `LifecyclePanel` key of the details pages, and its design by the `lifecycle-panel`
+  namespace of the new `design/lifecycle.json` file, shared by both pages. Its actions are now shown only to the users
+  who edit the account, or who manage the organizational unit: read-only users no longer see them.
+- Changed the **notifications of the lifecycle actions**: a refused action shows the generic error of the
+  `LifecyclePanel` instead of the message of the API, the success of a scheduled account action no longer shows its
+  date, and the deactivation warning banner says "today" instead of "in 0 days".
+- Moved the **Recompute rights** button of the account details page from the
+  `moduleAccountDetailsPage.account-lifecycle-panel.actions` zone to the
+  `moduleAccountDetailsPage.lifecycle-panel.lifecycle-buttons-card.append` zone: a module configuration adding a
+  component to the former zone must use the new one.
+- Replaced the **lifecycle translations** of the account and organizational unit details pages (`AccountLifecyclePanel`,
+  `OrganizationalUnitLifecyclePanel`, the `*Banner`, `*InfoText`, `*Actions` and `*Dialog` keys) by the
+  `LifecyclePanel` key of `moduleAccountDetailsPage` and `moduleOrganizationalUnitDetailsPage`: an i18n override of the
+  former keys no longer applies.
+- Replaced the `account-deactivated-warning-banner` **CSS class** of the deactivation warning banner by
+  `lifecycle-banners-card--deactivationWarning`, set by the `LifecyclePanel`: a custom `theme-style.css` styling the
+  former class must use the new one.
+
+### Removed
+
+#### Frontend
+
+- Removed the `immediateActionDelay`, `accountLifecycleFields` and `organizationalUnitLifecycleFields` settings of
+  `config.json`, replaced by the props of the `LinPulsar/LifecyclePanel` zones.
+- Removed the `design/account-banner.json`, `design/organizational-unit-banner.json`, `design/account-info-text.json`
+  and `design/organizational-unit-info-text.json` design files, replaced by `design/lifecycle.json`: a `config.json`
+  still listing them fails to load the UI design, and it must list `design/lifecycle.json`.
+- Removed the `AccountLifecyclePanel` and `OrganizationalUnitLifecyclePanel` local components, with their banners and
+  info texts.
+
+### Fixed
+
+#### Security
+
+- Fixed CVE-2026-150246 affecting the shadow-utils packages (`login`, `passwd` and `login.defs`), removed from the
+  images of `linid-api` and `sync-api`, which do not use them.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

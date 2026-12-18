@@ -439,10 +439,7 @@ The table contains:
 
 The script creates the following test logins, all with the password `password`. The last column tells what each one
 sees in the interface of the development and E2E environments, after the login (see the
-[access control of the interface](../../docs/configuration/ui/access-control.md)). Until the `LifecyclePanel` of
-LinPulsar replaces the two lifecycle panels of LinID, the lifecycle actions (suspend, deactivate, etc.) of an account
-or an organizational unit are shown to every user who opens it, "read-only" users included; the API refuses them to
-the users who cannot change it:
+[access control of the interface](../../docs/configuration/ui/access-control.md)):
 
 | Login                                        | LinID roles                                                                                                    | Interface                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |

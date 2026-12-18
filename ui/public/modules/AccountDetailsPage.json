@@ -65,7 +65,6 @@
     {
       "zone": "moduleAccountDetailsPage.lifecycle-panel.lifecycle-buttons-card.append",
       "plugin": "LinPulsar/ConfirmDialogButton",
-      "acl": ["canEditAccount"],
       "props": {
         "url": "/accounts/{{ entity.id }}/recompute-rights",
         "method": "POST"
@@ -75,6 +74,7 @@
       "zone": "moduleAccountDetailsPage.content.before",
       "plugin": "LinPulsar/LifecyclePanel",
       "props": {
+        "acl": ["canEditAccount"],
         "immediateActionDelay": 60,
         "emitOnSubmit": "account-status-updated",
         "actions": {

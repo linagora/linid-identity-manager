@@ -27,10 +27,11 @@
 package io.github.linagora.linid.im.sync.service;
 
 import io.github.linagora.linid.im.sync.model.recompute.RecomputeRightsDTO;
+import io.github.linagora.linid.im.sync.model.recompute.RecomputeStatusDTO;
 import java.util.UUID;
 
 /**
- * Service interface for starting the jobs recomputing the rights.
+ * Service interface for starting the jobs recomputing the rights, and for telling whether one runs or waits to run.
  */
 public interface RecomputeJobService {
 
@@ -51,4 +52,20 @@ public interface RecomputeJobService {
      * @return whether a recomputation of the application was already running
      */
     RecomputeRightsDTO recomputeApplicationRights(UUID applicationId);
+
+    /**
+     * Tells whether a recomputation of the rights of an account runs or waits to run, on any instance.
+     *
+     * @param accountId the identifier of the account, whose existence is checked by linid-api
+     * @return the status of the recomputation of the account
+     */
+    RecomputeStatusDTO getAccountRecomputeStatus(UUID accountId);
+
+    /**
+     * Tells whether a recomputation of the rights on an application runs or waits to run, on any instance.
+     *
+     * @param applicationId the identifier of the application, whose existence is checked by linid-api
+     * @return the status of the recomputation of the application
+     */
+    RecomputeStatusDTO getApplicationRecomputeStatus(UUID applicationId);
 }

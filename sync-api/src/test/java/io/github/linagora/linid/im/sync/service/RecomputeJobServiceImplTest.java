@@ -51,6 +51,7 @@ import ch.qos.logback.core.read.ListAppender;
 import io.github.linagora.linid.im.sync.batch.AccountRecomputeJobConfig;
 import io.github.linagora.linid.im.sync.batch.ApplicationRecomputeJobConfig;
 import io.github.linagora.linid.im.sync.model.recompute.RecomputeRightsDTO;
+import io.github.linagora.linid.im.sync.model.recompute.RecomputeStatusDTO;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -130,6 +131,24 @@ class RecomputeJobServiceImplTest {
     void tearDown() {
         logger.detachAppender(appender);
         alertLogger.detachAppender(alertAppender);
+    }
+
+    @Test
+    @DisplayName("getAccountRecomputeStatus should answer running while the lock of the account recomputation is held")
+    void testGetAccountRecomputeStatus() {
+        when(sessionLockService.isHeld(LockNamespaces.ACCOUNT_RECOMPUTE, ACCOUNT_ID.hashCode())).thenReturn(true);
+
+        assertEquals(new RecomputeStatusDTO(true), service.getAccountRecomputeStatus(ACCOUNT_ID));
+    }
+
+    @Test
+    @DisplayName("getApplicationRecomputeStatus should answer not running while the lock of the application "
+        + "recomputation is free")
+    void testGetApplicationRecomputeStatus() {
+        when(sessionLockService.isHeld(LockNamespaces.APPLICATION_RECOMPUTE, APPLICATION_ID.hashCode()))
+            .thenReturn(false);
+
+        assertEquals(new RecomputeStatusDTO(false), service.getApplicationRecomputeStatus(APPLICATION_ID));
     }
 
     @Test

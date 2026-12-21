@@ -28,6 +28,7 @@ package io.github.linagora.linid.im.api.service;
 
 import io.github.linagora.linid.im.api.model.sync.CycleStatusDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import java.util.UUID;
 
 /**
@@ -54,6 +55,26 @@ public interface SyncApiService {
      *     be reached or too many recomputations are already waiting, {@code 502} when it answers with an error
      */
     RecomputeRightsDTO recomputeApplicationRights(UUID id);
+
+    /**
+     * Reads from sync-api whether a recomputation of the rights of an account runs or waits to run.
+     *
+     * @param id the account UUID, whose existence is checked by the caller
+     * @return the status of the recomputation of the account
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 503} when sync-api cannot
+     *     be reached, {@code 502} when it answers with an error
+     */
+    RecomputeStatusDTO getAccountRecomputeStatus(UUID id);
+
+    /**
+     * Reads from sync-api whether a recomputation of the rights on an application runs or waits to run.
+     *
+     * @param id the application UUID, whose existence is checked by the caller
+     * @return the status of the recomputation of the application
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 503} when sync-api cannot
+     *     be reached, {@code 502} when it answers with an error
+     */
+    RecomputeStatusDTO getApplicationRecomputeStatus(UUID id);
 
     /**
      * Reads the status of the daily synchronization cycle from sync-api.

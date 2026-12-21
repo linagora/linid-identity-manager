@@ -30,11 +30,12 @@
         }
       }
     },
-    "form-section-claims": {
+    "form-section-scopes": {
       "q-card": {},
       "EntityAttributeField": {
-        "claimsTemplate": {
-          "q-input": {}
+        "scopes": {
+          "q-field": {},
+          "q-option-group": { "inline": true }
         }
       }
     }

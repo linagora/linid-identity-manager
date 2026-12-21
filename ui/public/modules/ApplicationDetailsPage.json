@@ -43,9 +43,7 @@
           "name": "{{ entity.name }}",
           "type": "{{ entity.type }}",
           "domain": "{{ entity.domain }}",
-          "description": "{{ entity.description }}",
-          "claimsTemplate": "{{ entity.claimsTemplate }}",
-          "extraParameters": "{{ entity.extraParameters }}"
+          "description": "{{ entity.description }}"
         },
         "formFields": [
           {
@@ -70,15 +68,43 @@
           {
             "name": "description",
             "input": "TextArea"
-          },
-          {
-            "name": "claimsTemplate",
-            "input": "TextArea",
-            "required": true
           }
         ],
         "emitOnUpdate": "application-updated",
         "acl": ["canManageApplication", "{{ entity.id }}"]
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.sections.scopes.entity-details-card.header-actions",
+      "plugin": "LinPulsar/FormDialogButton",
+      "acl": ["canManageApplication", "{{ entity.id }}"],
+      "props": {
+        "url": "/applications/{{ entity.id }}",
+        "method": "PUT",
+        "fillFormWithEntity": true,
+        "body": {
+          "code": "{{ entity.code }}",
+          "name": "{{ entity.name }}",
+          "type": "{{ entity.type }}",
+          "domain": "{{ entity.domain }}",
+          "description": "{{ entity.description }}",
+          "scopes": "{{ entity.scopes }}",
+          "claimsTemplate": "{{ entity.claimsTemplate }}"
+        },
+        "formFields": [
+          {
+            "name": "scopes",
+            "input": "CheckboxList",
+            "inputSettings": {
+              "values": ["profile", "email", "address", "phone"]
+            }
+          },
+          {
+            "name": "claimsTemplate",
+            "input": "TextArea"
+          }
+        ],
+        "emitOnSubmit": "application-updated"
       }
     },
     {
@@ -449,9 +475,13 @@
         "fieldOrder": ["createdBy", "updatedBy", "insertDate", "updateDate"]
       },
       {
-        "key": "claims",
-        "fieldOrder": ["claimsTemplate"],
+        "key": "scopes",
+        "fieldOrder": ["scopes", "claimsTemplate"],
         "formatters": [
+          {
+            "field": "scopes",
+            "type": "list"
+          },
           {
             "field": "claimsTemplate",
             "type": "jinja"

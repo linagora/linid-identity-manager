@@ -119,11 +119,25 @@
       }
     },
     "sections": {
-      "claims": {
+      "scopes": {
         "entity-details-card": {
           "q-card": {},
           "title-section": {
             "q-card-section": { "horizontal": true }
+          },
+          "form-dialog-button": {
+            "q-btn": {
+              "icon": "edit",
+              "flat": true,
+              "color": "primary",
+              "no-caps": true
+            }
+          },
+          "scopes": {
+            "information-card": {
+              "q-icon": { "color": "secondary", "name": "verified_user" },
+              "q-card": {}
+            }
           },
           "claimsTemplate": {
             "information-card": {

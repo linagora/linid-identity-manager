@@ -12,8 +12,8 @@
       "general": {
         "title": "Informations générales"
       },
-      "claims": {
-        "title": "Gestion des claims"
+      "scopes": {
+        "title": "Scopes standards OIDC"
       }
     },
     "fields": {
@@ -42,10 +42,14 @@
       "description": {
         "label": "Description"
       },
-      "claimsTemplate": {
-        "label": "Modèle de génération des claims *",
-        "validation": {
-          "required": "Ce champ est requis."
+      "scopes": {
+        "label": "Scopes standards OIDC",
+        "hint": "Chaque scope ajoute ses claims standards. openid, qui donne le sub, est toujours ajouté.",
+        "options": {
+          "profile": "Profil (name, given_name, family_name)",
+          "email": "E-mail (email, email_verified)",
+          "address": "Adresse (address)",
+          "phone": "Téléphone (phone_number)"
         }
       }
     }
@@ -324,12 +328,6 @@
                   },
                   "description": {
                     "label": "Description"
-                  },
-                  "claimsTemplate": {
-                    "label": "Modèle de génération des claims *",
-                    "validation": {
-                      "required": "Ce champ est requis."
-                    }
                   }
                 },
                 "ButtonsCard": {
@@ -344,11 +342,50 @@
       }
     },
     "sections": {
-      "claims": {
+      "scopes": {
         "EntityDetailsCard": {
-          "title": "Claims",
+          "title": "Scopes de l'application",
           "attributes": {
-            "claimsTemplate": "Modèle de génération des claims"
+            "scopes": "Scopes standards OIDC",
+            "claimsTemplate": "Scopes spécifiques"
+          },
+          "options": {
+            "scopes": {
+              "openid": "OpenID",
+              "profile": "Profil",
+              "email": "E-mail",
+              "address": "Adresse",
+              "phone": "Téléphone"
+            }
+          },
+          "FormDialogButton": {
+            "title": "Modifier les scopes",
+            "submitSuccess": "Scopes modifiés avec succès.",
+            "submitError": "Impossible de modifier les scopes. Veuillez réessayer plus tard.",
+            "FormDialog": {
+              "title": "Modifier les scopes de {name}",
+              "fields": {
+                "scopes": {
+                  "label": "Scopes standards OIDC",
+                  "hint": "Chaque scope ajoute ses claims standards. openid, qui donne le sub, est toujours ajouté.",
+                  "options": {
+                    "profile": "Profil (name, given_name, family_name)",
+                    "email": "E-mail (email, email_verified)",
+                    "address": "Adresse (address)",
+                    "phone": "Téléphone (phone_number)"
+                  }
+                },
+                "claimsTemplate": {
+                  "label": "Scopes spécifiques",
+                  "hint": "Modèle JSON ajouté après les claims des scopes standards OIDC, peut les remplacer."
+                }
+              },
+              "ButtonsCard": {
+                "confirm": "Enregistrer",
+                "confirmLoading": "Enregistrement...",
+                "cancel": "Annuler"
+              }
+            }
           }
         }
       },

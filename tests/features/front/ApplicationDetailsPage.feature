@@ -34,6 +34,7 @@ Feature: Test Application details page display
   ## 303 Recompute rights button opens the confirmation dialog on a deployed application
   ## 304 Cancelling closes the dialog
   ## 305 Confirming computes the rights of the accounts on the application
+  ## 306 Accounts card - should display the accounts with rights once the recomputation is complete
 
   ################## Test invalid id ####################
   ## 401 Should redirect to the landing page with a message when navigating to a non-existent application
@@ -449,6 +450,10 @@ Feature: Test Application details page display
     # Publishes the policy of the seeded application helpdesk on OPA, unless the scheduled deployment already did
     When I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e003/deploy' with method 'POST'
     Then I expect status code is 200
+    # Deletes the rights already computed on helpdesk, by another feature or an earlier run: its accounts card stays
+    # empty until the recomputation of scenario 305
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    And   I execute sql request "DELETE FROM computed_rights WHERE app_id = '00000000-0000-4000-8000-00000000e003'"
 
     When I click on '[data-cy="entity-profile-panel_back-button"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
@@ -471,6 +476,9 @@ Feature: Test Application details page display
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
     When  I execute sql request "SELECT cpr_id FROM computed_rights WHERE app_id = '00000000-0000-4000-8000-00000000e003' AND act_id IN ('00000000-0000-4000-8000-00000000a005', '00000000-0000-4000-8000-00000000a006')"
     Then  I expect 0 database results
+    # The accounts card is empty until the end of the job, which reloads it
+    And   I expect the HTML element '[data-cy="generic-editable-table-card_title"]:contains("Comptes")' to be visible
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") .q-table__bottom--nodata' contains "Aucun compte n'a accès à cette application."
 
     When I click on '[data-cy="confirm-dialog-button"]'
     Then I expect the HTML element '[data-cy="confirmation_dialog"]' to be visible
@@ -509,6 +517,38 @@ Feature: Test Application details page display
     And   I expect '{{ctx.dbResults[1].roles}}' is '["requester"]'
     And   I expect '{{ctx.dbResults[1].claims}}' is '{"login": "user5@example.com", "allowed": true, "profiles": ["requester"]}'
     And   I expect '{{ctx.dbResults[1].to_compute}}' is 'false'
+
+    ## 306 Accounts card - should display the accounts with rights once the recomputation is complete
+    # The recompute button waits for the end of the job, then reloads the card without reloading the page: its total
+    # becomes the number of accounts allowed on the application, the refused ones not being shown
+    When  I execute sql request "SELECT count(*) AS total FROM computed_rights WHERE app_id = '00000000-0000-4000-8000-00000000e003' AND allow"
+    Then  I store 'rightsAfter' as '{{ctx.dbResults[0].total}}' in context
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") .q-table__bottom' contains "sur {{ctx.rightsAfter}}"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") thead th' appear 9 times on screen
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") thead th:nth-child(1)' contains "Nom"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") thead th:nth-child(6)' contains "Accès"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(9)' contains "À jour"
+    # The first row is the first account by last name, which depends on the accounts of the other features: the API,
+    # sorted the same way, gives it
+    When  I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e003/accounts?allow=true&size=1' with method 'GET'
+    Then  I expect status code is 206
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(1)' contains "{{response.body.content[0].lastname}}"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(2)' contains "{{response.body.content[0].firstname}}"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(5)' contains "{{ {'ACTIVE': 'Actif', 'INACTIVE': 'Inactif', 'SUSPENDED': 'Suspendu'}[response.body.content[0].status] }}"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(6)' contains "Autorisé"
+
+    # Keeps the rights of user4 and user5 only, then opens the page again to reload the card: user4, of the group
+    # support, gets the role agent, and user5 the role requester
+    When  I execute sql request "DELETE FROM computed_rights WHERE app_id = '00000000-0000-4000-8000-00000000e003' AND act_id NOT IN ('00000000-0000-4000-8000-00000000a005', '00000000-0000-4000-8000-00000000a006')"
+    And   I click on '[data-cy="entity-profile-panel_back-button"]'
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/applications"
+    When  I click on '[data-cy="see-button_00000000-0000-4000-8000-00000000e003"]'
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/applications/00000000-0000-4000-8000-00000000e003"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr' appear 2 times on screen
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(1)' contains "user4_ln"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(1) td:nth-child(7)' contains "agent"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(2) td:nth-child(1)' contains "user5_ln"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Comptes") tbody tr:nth-child(2) td:nth-child(7)' contains "requester"
 
   ####################################################
   ################## Test invalid id #################

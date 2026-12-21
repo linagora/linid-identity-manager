@@ -31,14 +31,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuration of the {@code sync-data.job} section: the sources read to build the account payloads, and the
- * template of the payloads.
+ * Configuration of the {@code sync-data.job} section: the sources read to build the account payloads, the template
+ * of the payloads, and the templates of the claims of the OpenID Connect scopes.
  *
  * @param sources settings of each source by name, the name of a table or a view of the linid-api database, empty when
  *     no source is configured
  * @param mapping JSON template of the payload, whose values are Jinjava expressions inserted with the {@code tojson}
  *     filter, and whose variables are the sources, holding the columns of the row of the account
+ * @param scopes  JSON object template of the claims of each standard OpenID Connect scope, by scope name, rendered
+ *     like the claims template of the applications, with the variables {@code payload}, {@code allow} and
+ *     {@code roles}. application.yaml gives a default for the five standard scopes; the external configuration can
+ *     override any of them, its entries being merged with the defaults
  */
 @ConfigurationProperties(prefix = "sync-data.job")
-public record SyncDataProperties(@DefaultValue Map<String, SourceProperties> sources, String mapping) {
+public record SyncDataProperties(@DefaultValue Map<String, SourceProperties> sources, String mapping,
+                                 @DefaultValue Map<String, String> scopes) {
 }

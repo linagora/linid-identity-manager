@@ -210,7 +210,7 @@ class AccountSnapshotLoaderTest {
     }
 
     private AccountSnapshotLoader loader() {
-        return new AccountSnapshotLoader(payloadRepository, new SyncDataProperties(sources, "{}"), sourceRepository,
-            accountLockService);
+        return new AccountSnapshotLoader(payloadRepository, new SyncDataProperties(sources, "{}", Map.of()),
+            sourceRepository, accountLockService);
     }
 }

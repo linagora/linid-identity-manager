@@ -233,7 +233,7 @@ class PayloadServiceImplTest {
     }
 
     private static PayloadServiceImpl service(final String mapping) {
-        return new PayloadServiceImpl(new SyncDataProperties(Map.of(), mapping), new JinjaServiceImpl(),
+        return new PayloadServiceImpl(new SyncDataProperties(Map.of(), mapping, Map.of()), new JinjaServiceImpl(),
             CHECKSUM_SERVICE, JsonMapper.builder().build());
     }
 

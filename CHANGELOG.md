@@ -34,17 +34,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
   `PUT /organizational-units/{id}/status/reactivate`: the first of its `parents`, sorted by name, or `null` for the
   root.
+- Added the **status of a recomputation of the rights**: `GET /accounts/{id}/recompute-rights` and
+  `GET /applications/{id}/recompute-rights` answer `{ "running": true }` from the request of a recomputation to the end
+  of its job, on any `sync-api` instance, which exposes the same endpoints.
 
 #### Frontend
 
 - Added the **tree of the organizational units** below the table of the Organizational units page, with a search that
   keeps the ancestors of the matching units. A click on a unit opens its page. A unit with several parents is shown
   once, under the first one.
+- Added the **Applications card** to the account page, also on the profile of the connected user: the applications the
+  account is allowed on, with the access, the application roles, the date of the computation and whether the rights are
+  outdated.
+- Added the **Accounts card** to the application page, for the applications administrators and auditors and the managers
+  of the application: the accounts allowed on the application, with their identity and status, the access, the
+  application roles, the date of the computation and whether the rights are outdated; the name of an account opens its
+  page for its owner and the accounts administrators and auditors.
+- The **recompute buttons** of the account and application pages wait for the end of the recomputation, then reload
+  these cards.
 
 #### Documentation
 
 - Described the endpoints of the computed rights, their row-level security and the `outdated` flag in
   `docs/advanced/sync-api.md` and `api/README.md`, and their components in the C3 diagram of the API.
+- Described the endpoints of the status of the recomputations in `docs/advanced/sync-api.md` and `sync-api/README.md`,
+  with their relay in the C2 and C3 diagrams, and the cards of the computed rights in `docs/usage/overview.md` and
+  `docs/configuration/ui/access-control.md`.
 
 ### Changed
 

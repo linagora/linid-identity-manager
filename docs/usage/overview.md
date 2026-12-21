@@ -32,6 +32,10 @@ Users are the core entities of the platform.
 * Edit users
 * Assign users to Organizational Units
 * View user attributes and identity data
+* See, in the **Applications** card of an account, the applications the account is allowed on, without the refused ones:
+  access, application roles, date of the computation, and whether the rights are outdated, waiting for a recomputation.
+  The recompute button reloads the card once the recomputation is complete, checking every 2 seconds for 30 minutes at
+  most. Each user sees this card on their own account.
 
 ### Why it matters:
 
@@ -71,6 +75,10 @@ Applications represent the systems connected to LinId.
 * Manage the roles exposed by each application
 * Write **access rules** (OPA/Rego) that decide, per application, which roles a user is granted and whether access is
   allowed
+* See, in the **Accounts** card of an application, the accounts allowed on it, without the refused ones, with their
+  identity, status, access and application roles, sorted by last name; the recompute button reloads the card once the
+  recomputation is complete, checking every 5 seconds for 30 minutes at most, since a recomputation of an application
+  rebuilds the payload of every account
 
 ### Why it matters:
 

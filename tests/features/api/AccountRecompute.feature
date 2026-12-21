@@ -12,6 +12,13 @@ Feature: Test API account recompute and synchronization cycle endpoints
   ## 201 Should return the status of the synchronization cycle
   ## 202 Should answer that the cycle is running while the cycle lock is held
 
+  ################## Status (GET /accounts/{id}/recompute-rights) ##############
+  ## 301 Should answer that no recomputation of the account is running
+  ## 302 Should answer that a recomputation of the account is running while its lock is held
+  ## 303 Should return 404 for the status of an unknown account
+  ## 304 Should return 404 for the status of an account the caller cannot read
+  ## 305 Should answer the status of a recomputation of the account to a reader who cannot start one
+
   Background:
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
@@ -282,3 +289,57 @@ Feature: Test API account recompute and synchronization cycle endpoints
     Then  I expect status code is 200
     And   I expect '{{response.body.running}}' is 'true'
     And   I execute sql request "SELECT pg_advisory_unlock(1, 0)"
+
+  ####################################################
+  ################## Status ##########################
+  ####################################################
+
+  Scenario: 301 - Should answer that no recomputation of the account is running
+    # lifecycle-c14 is recomputed by no other scenario
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/recompute-rights' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.running}}' is 'false'
+
+  Scenario: 302 - Should answer that a recomputation of the account is running while its lock is held
+    # Takes the lock of the recomputation of lifecycle-c14: 3 is LockNamespaces.ACCOUNT_RECOMPUTE, and the key the hash
+    # code of the account UUID
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "sync_api"
+    When  I execute sql request "SELECT pg_advisory_lock(3, -2147467058)"
+    And   I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/recompute-rights' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.running}}' is 'true'
+    And   I execute sql request "SELECT pg_advisory_unlock(3, -2147467058)"
+
+  Scenario: 303 - Should return 404 for the status of an unknown account
+    When I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-000000000000/recompute-rights' with method 'GET'
+    Then I expect status code is 404
+    And  I expect '{{response.body.errorKey}}' is 'error.account.not_found'
+
+  Scenario: 304 - Should return 404 for the status of an account the caller cannot read
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=norole&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    When  I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/recompute-rights' with method 'GET'
+    Then  I expect status code is 404
+    And   I expect '{{response.body.errorKey}}' is 'error.account.not_found'
+
+  Scenario: 305 - Should answer the status of a recomputation of the account to a reader who cannot start one
+    # rls-accounts-auditor reads every account but gets 403 when it recomputes one (RowLevelSecurityAccounts.feature, 105)
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-accounts-auditor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    When  I request '{{env.E2E_API_URL}}/accounts/00000000-0000-4000-8000-0000000000ce/recompute-rights' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.running}}' is 'false'

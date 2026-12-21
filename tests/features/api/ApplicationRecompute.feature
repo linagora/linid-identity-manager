@@ -10,6 +10,13 @@ Feature: Test API application recompute endpoint
   ## 105 Should answer that a recomputation is already running without starting a new one
   ## 106 Should store the payloads of the accounts and the rights on the recomputed application only
 
+  ################## Status (GET /applications/{id}/recompute-rights) ##############
+  ## 201 Should answer that no recomputation of the application is running
+  ## 202 Should answer that a recomputation of the application is running while its lock is held
+  ## 203 Should return 404 for the status of an unknown application
+  ## 204 Should return 404 for the status of an application the caller cannot read
+  ## 205 Should answer the status of a recomputation of the application to a reader who cannot start one
+
   Background:
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
@@ -428,3 +435,58 @@ Feature: Test API application recompute endpoint
 
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
     Then  I expect status code is 204
+
+  ####################################################
+  ################## Status ##########################
+  ####################################################
+
+  Scenario: 201 - Should answer that no recomputation of the application is running
+    # dev-platform is recomputed by no other scenario
+    When I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e002/recompute-rights' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.running}}' is 'false'
+
+  Scenario: 202 - Should answer that a recomputation of the application is running while its lock is held
+    # Takes the lock of the recomputation of dev-platform: 4 is LockNamespaces.APPLICATION_RECOMPUTE, and the key the
+    # hash code of the application UUID
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "sync_api"
+    When  I execute sql request "SELECT pg_advisory_lock(4, -2147442686)"
+    And   I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e002/recompute-rights' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.running}}' is 'true'
+    And   I execute sql request "SELECT pg_advisory_unlock(4, -2147442686)"
+
+  Scenario: 203 - Should return 404 for the status of an unknown application
+    When I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-000000000000/recompute-rights' with method 'GET'
+    Then I expect status code is 404
+    And  I expect '{{response.body.errorKey}}' is 'error.application.not_found'
+
+  Scenario: 204 - Should return 404 for the status of an application the caller cannot read
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=norole&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    When  I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e002/recompute-rights' with method 'GET'
+    Then  I expect status code is 404
+    And   I expect '{{response.body.errorKey}}' is 'error.application.not_found'
+
+  Scenario: 205 - Should answer the status of a recomputation of the application to a reader who cannot start one
+    # rls-applications-auditor reads every application but gets 403 when it recomputes one
+    # (RowLevelSecurityApplications.feature, 207)
+    Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
+    And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
+    When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:
+      """
+      grant_type=password&username=rls-applications-auditor&password=password&scope=openid email profile roles
+      """
+    Then  I expect status code is 200
+    And   I set http header 'Authorization' with 'Bearer {{response.body.access_token}}'
+    And   I set http header 'Content-Type' with 'application/json'
+    When  I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e002/recompute-rights' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.running}}' is 'false'

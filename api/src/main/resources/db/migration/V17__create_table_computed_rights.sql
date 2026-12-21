@@ -42,10 +42,10 @@ COMMENT ON COLUMN computed_rights.act_id IS 'Identifier of the account. Foreign 
 COMMENT ON COLUMN computed_rights.app_id IS 'Identifier of the application. Foreign key to applications, cascaded on delete.';
 COMMENT ON COLUMN computed_rights.allow IS 'Allow value returned by OPA for the account on the application.';
 COMMENT ON COLUMN computed_rights.roles IS 'JSONB array of the application roles returned by OPA for the account.';
-COMMENT ON COLUMN computed_rights.claims IS 'JSONB claims computed from the OPA result and the claims template of the application.';
+COMMENT ON COLUMN computed_rights.claims IS 'JSONB claims of the account for the application: the standard claims of its scopes, in their order, then its specific claims template, which can override them, all rendered with the payload of the account and the OPA result.';
 COMMENT ON COLUMN computed_rights.payload_checksum IS 'Checksum of the account payload (account_payloads.checksum) used by the computation.';
 COMMENT ON COLUMN computed_rights.script_checksum IS 'Checksum of the application script (applications.script_checksum) used by the computation.';
-COMMENT ON COLUMN computed_rights.claims_template_checksum IS 'Checksum of the application claims template (applications.claims_template_checksum) used by the computation.';
+COMMENT ON COLUMN computed_rights.claims_template_checksum IS 'Checksum of the scopes and the claims template of the application (applications.claims_template_checksum) used by the computation.';
 COMMENT ON COLUMN computed_rights.sync_instance_id IS 'Identifier of the sync-api instance that wrote the row.';
 COMMENT ON COLUMN computed_rights.sync_job_execution_id IS 'Identifier of the Spring Batch job execution that wrote the row.';
 COMMENT ON COLUMN computed_rights.created_by IS 'Identifier of the technical account of sync-api that created this record.';
@@ -75,7 +75,7 @@ SELECT rights.payload_checksum IS DISTINCT FROM payload
     OR rights.claims_template_checksum IS DISTINCT FROM claims_template
 $$ LANGUAGE sql;
 
-COMMENT ON FUNCTION computed_rights_outdated(computed_rights, TEXT, TEXT, TEXT) IS 'Returns true when the payload checksum of the account, or the script or claims template checksum of the application, differs from the one stored by the last successful computation of the rights, a NULL checksum included; false when the three are unchanged.';
+COMMENT ON FUNCTION computed_rights_outdated(computed_rights, TEXT, TEXT, TEXT) IS 'Returns true when the payload checksum of the account, or the script checksum or the claims template checksum (scopes and claims template) of the application, differs from the one stored by the last successful computation of the rights, a NULL checksum included; false when the three are unchanged.';
 
 -- An accounts administrator reads the applications linked to accounts: the policies read them through this function,
 -- whatever the row-level security of computed_rights lets the caller read.

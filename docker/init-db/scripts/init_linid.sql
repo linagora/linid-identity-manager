@@ -936,7 +936,7 @@ $rego$;
         INSERT INTO applications (app_id, code, name, description, domain, type, claims_template,
                                   claims_template_checksum, created_by, updated_by)
         SELECT seed.app_id::UUID, seed.code, seed.name, seed.description, seed.domain, 'OIDC', seed.claims_template,
-               encode(sha256(convert_to(seed.claims_template, 'UTF8')), 'hex'), admin_id, admin_id
+               encode(sha256(convert_to(E'openid\n---\n' || seed.claims_template, 'UTF8')), 'hex'), admin_id, admin_id
         FROM (VALUES ('00000000-0000-4000-8000-00000000e001', 'intranet', 'Intranet',
                       'Intranet of the organization.', 'Collaboration',
                       '{ "sub": {{ payload.external_id | tojson }}, "email": {{ payload.email | tojson }}, "roles": {{ roles | tojson }} }'),

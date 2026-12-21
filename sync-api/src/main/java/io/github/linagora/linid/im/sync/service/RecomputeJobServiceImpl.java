@@ -29,6 +29,7 @@ package io.github.linagora.linid.im.sync.service;
 import io.github.linagora.linid.im.sync.batch.AccountRecomputeJobConfig;
 import io.github.linagora.linid.im.sync.batch.ApplicationRecomputeJobConfig;
 import io.github.linagora.linid.im.sync.model.recompute.RecomputeRightsDTO;
+import io.github.linagora.linid.im.sync.model.recompute.RecomputeStatusDTO;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -148,6 +149,32 @@ public class RecomputeJobServiceImpl implements RecomputeJobService {
     public RecomputeRightsDTO recomputeApplicationRights(final UUID applicationId) {
         return recompute(LockNamespaces.APPLICATION_RECOMPUTE, "application", applicationId, applicationRecomputeJob,
             ApplicationRecomputeJobConfig.APPLICATION_ID, ApplicationRecomputeJobConfig.REQUESTED_AT);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The recomputation runs or waits while its lock, taken when it is requested and released at the end of its job,
+     * is held. Another account whose identifier has the same hash code shares this lock: its recomputation is then
+     * seen as running too.</p>
+     */
+    @Override
+    public RecomputeStatusDTO getAccountRecomputeStatus(final UUID accountId) {
+        return new RecomputeStatusDTO(
+            sessionLockService.isHeld(LockNamespaces.ACCOUNT_RECOMPUTE, accountId.hashCode()));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The recomputation runs or waits while its lock, taken when it is requested and released at the end of its job,
+     * is held. Another application whose identifier has the same hash code shares this lock: its recomputation is then
+     * seen as running too.</p>
+     */
+    @Override
+    public RecomputeStatusDTO getApplicationRecomputeStatus(final UUID applicationId) {
+        return new RecomputeStatusDTO(
+            sessionLockService.isHeld(LockNamespaces.APPLICATION_RECOMPUTE, applicationId.hashCode()));
     }
 
     /**

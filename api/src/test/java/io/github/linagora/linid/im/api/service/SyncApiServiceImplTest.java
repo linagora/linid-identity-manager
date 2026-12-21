@@ -37,6 +37,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import io.github.linagora.linid.im.api.model.sync.CycleStatusDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import java.io.IOException;
 import java.util.UUID;
@@ -137,6 +138,29 @@ class SyncApiServiceImplTest {
 
         assertEquals(502, exception.getStatusCode());
         assertEquals("error.sync_api.bad_gateway", exception.getError().key());
+    }
+
+    @Test
+    @DisplayName("getAccountRecomputeStatus should get the status of the recomputation of the account from sync-api")
+    void testGetAccountRecomputeStatus() {
+        server.expect(requestTo("https://sync-api:8443/accounts/" + ACCOUNT_ID + "/recompute-rights"))
+            .andExpect(method(HttpMethod.GET))
+            .andRespond(withSuccess("{\"running\":true}", MediaType.APPLICATION_JSON));
+
+        assertEquals(new RecomputeStatusDTO(true), service.getAccountRecomputeStatus(ACCOUNT_ID));
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("getApplicationRecomputeStatus should get the status of the recomputation of the application from "
+        + "sync-api")
+    void testGetApplicationRecomputeStatus() {
+        server.expect(requestTo("https://sync-api:8443/applications/" + APPLICATION_ID + "/recompute-rights"))
+            .andExpect(method(HttpMethod.GET))
+            .andRespond(withSuccess("{\"running\":false}", MediaType.APPLICATION_JSON));
+
+        assertEquals(new RecomputeStatusDTO(false), service.getApplicationRecomputeStatus(APPLICATION_ID));
+        server.verify();
     }
 
     @Test

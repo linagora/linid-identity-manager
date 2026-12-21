@@ -27,6 +27,7 @@
 package io.github.linagora.linid.im.sync.controller;
 
 import io.github.linagora.linid.im.sync.model.recompute.RecomputeRightsDTO;
+import io.github.linagora.linid.im.sync.model.recompute.RecomputeStatusDTO;
 import io.github.linagora.linid.im.sync.service.RecomputeJobService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -35,6 +36,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,14 +50,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class RecomputeRightsController {
 
     /**
-     * Service starting the recomputations.
+     * Service starting the recomputations and giving their status.
      */
     private final RecomputeJobService recomputeJobService;
 
     /**
      * Creates the controller of the recomputations of the rights.
      *
-     * @param recomputeJobService the service starting the recomputations
+     * @param recomputeJobService the service starting the recomputations and giving their status
      */
     public RecomputeRightsController(final RecomputeJobService recomputeJobService) {
         this.recomputeJobService = recomputeJobService;
@@ -104,5 +106,41 @@ public class RecomputeRightsController {
     public ResponseEntity<RecomputeRightsDTO> recomputeApplicationRights(@PathVariable final UUID id) {
         log.info("Received POST request to recompute the rights of application {}", id);
         return ResponseEntity.accepted().body(recomputeJobService.recomputeApplicationRights(id));
+    }
+
+    /**
+     * Tells whether a recomputation of the rights of an account runs or waits to run, so that a caller can wait for the
+     * end of the one it started.
+     *
+     * <p>Responses: {@code 200} with a {@link RecomputeStatusDTO} whose {@code running} is {@code true} while the lock
+     * of the recomputation of the account is held, by any instance. No {@code 404}: linid-api checks that the account
+     * exists before calling this endpoint.</p>
+     *
+     * @param id the identifier of the account
+     * @return {@code 200} with the status of the recomputation of the account
+     */
+    @GetMapping("/accounts/{id}/recompute-rights")
+    @Operation(summary = "Get the status of the recomputation of the rights of an account")
+    @ApiResponse(responseCode = "200", description = "Status of the recomputation of the account")
+    public ResponseEntity<RecomputeStatusDTO> getAccountRecomputeStatus(@PathVariable final UUID id) {
+        return ResponseEntity.ok(recomputeJobService.getAccountRecomputeStatus(id));
+    }
+
+    /**
+     * Tells whether a recomputation of the rights on an application runs or waits to run, so that a caller can wait
+     * for the end of the one it started.
+     *
+     * <p>Responses: {@code 200} with a {@link RecomputeStatusDTO} whose {@code running} is {@code true} while the lock
+     * of the recomputation of the application is held, by any instance. No {@code 404}: linid-api checks that the
+     * application exists before calling this endpoint.</p>
+     *
+     * @param id the identifier of the application
+     * @return {@code 200} with the status of the recomputation of the application
+     */
+    @GetMapping("/applications/{id}/recompute-rights")
+    @Operation(summary = "Get the status of the recomputation of the rights of all the accounts on an application")
+    @ApiResponse(responseCode = "200", description = "Status of the recomputation of the application")
+    public ResponseEntity<RecomputeStatusDTO> getApplicationRecomputeStatus(@PathVariable final UUID id) {
+        return ResponseEntity.ok(recomputeJobService.getApplicationRecomputeStatus(id));
     }
 }

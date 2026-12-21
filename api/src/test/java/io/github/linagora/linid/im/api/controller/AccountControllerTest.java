@@ -57,6 +57,7 @@ import io.github.linagora.linid.im.api.model.account.AccountViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
@@ -608,5 +609,33 @@ class AccountControllerTest {
         var response = accountController.findAllApplications(userPrincipal, accountId, filters, Pageable.unpaged());
 
         assertSame(resolved, response);
+    }
+
+    @Test
+    @DisplayName("getRecomputeStatus should return the status of the recomputation answered by sync-api")
+    void testGetRecomputeStatus_shouldReturnTheStatusOfSyncApi() {
+        UUID id = UUID.randomUUID();
+        var status = new RecomputeStatusDTO(true);
+        when(syncApiService.getAccountRecomputeStatus(id)).thenReturn(status);
+
+        ResponseEntity<RecomputeStatusDTO> response = accountController.getRecomputeStatus(userPrincipal, id);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(status, response.getBody());
+        var order = inOrder(accountService, syncApiService);
+        order.verify(accountService).existsById(userPrincipal, id);
+        order.verify(syncApiService).getAccountRecomputeStatus(id);
+    }
+
+    @Test
+    @DisplayName("getRecomputeStatus should propagate the 404 of an unknown account without calling sync-api")
+    void testGetRecomputeStatus_shouldPropagateUnknownAccount() {
+        UUID id = UUID.randomUUID();
+        doThrow(new ApiException(404, I18nMessage.of("error.account.not_found")))
+            .when(accountService).existsById(userPrincipal, id);
+
+        assertThrows(ApiException.class, () -> accountController.getRecomputeStatus(userPrincipal, id));
+
+        verify(syncApiService, never()).getAccountRecomputeStatus(any());
     }
 }

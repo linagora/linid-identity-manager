@@ -45,6 +45,7 @@ import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.account.AccountViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
@@ -350,6 +351,30 @@ public class AccountController {
         accountService.deleteById(userPrincipal, id);
         avatarService.deleteQuietly(AvatarEntity.ACCOUNTS, id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Tells whether a recomputation of the rights of an account runs or waits to run, so that the caller who started
+     * one can wait for its end.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the account UUID
+     * @return the status of the recomputation
+     */
+    @GetMapping("/{id}/recompute-rights")
+    @Operation(summary = "Get the status of the recomputation of the rights of an account")
+    @ApiResponse(responseCode = "200", description = "Status of the recomputation")
+    @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
+    @ApiResponse(responseCode = "502", description = "Error answered by sync-api", content = @Content)
+    @ApiResponse(responseCode = "503", description = "sync-api unreachable", content = @Content)
+    public ResponseEntity<RecomputeStatusDTO> getRecomputeStatus(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID id) {
+        // Debug only: a waiting recompute button requests this status every few seconds
+        log.debug("[{}] Received GET request for the status of the recomputation of account {}",
+            userPrincipal.getEmail(), id);
+        accountService.existsById(userPrincipal, id);
+        return ResponseEntity.ok(syncApiService.getAccountRecomputeStatus(id));
     }
 
     /**

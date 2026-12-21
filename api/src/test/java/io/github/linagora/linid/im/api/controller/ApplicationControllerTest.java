@@ -35,6 +35,7 @@ import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
 import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
 import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Application;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
@@ -480,5 +481,33 @@ class ApplicationControllerTest {
             Pageable.unpaged());
 
         assertSame(resolved, response);
+    }
+
+    @Test
+    @DisplayName("getRecomputeStatus should return the status of the recomputation answered by sync-api")
+    void testGetRecomputeStatus_shouldReturnTheStatusOfSyncApi() {
+        UUID id = UUID.randomUUID();
+        var status = new RecomputeStatusDTO(true);
+        when(syncApiService.getApplicationRecomputeStatus(id)).thenReturn(status);
+
+        var response = controller.getRecomputeStatus(userPrincipal, id);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(status, response.getBody());
+        var order = inOrder(applicationService, syncApiService);
+        order.verify(applicationService).existsById(userPrincipal, id);
+        order.verify(syncApiService).getApplicationRecomputeStatus(id);
+    }
+
+    @Test
+    @DisplayName("getRecomputeStatus should propagate the 404 of an unknown application without calling sync-api")
+    void testGetRecomputeStatus_shouldPropagateUnknownApplication() {
+        UUID id = UUID.randomUUID();
+        doThrow(new ApiException(404, I18nMessage.of("error.application.not_found")))
+            .when(applicationService).existsById(userPrincipal, id);
+
+        assertThrows(ApiException.class, () -> controller.getRecomputeStatus(userPrincipal, id));
+
+        verify(syncApiService, never()).getApplicationRecomputeStatus(any());
     }
 }

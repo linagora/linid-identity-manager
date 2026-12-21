@@ -28,6 +28,7 @@ package io.github.linagora.linid.im.api.service;
 
 import io.github.linagora.linid.im.api.model.sync.CycleStatusDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import java.util.Optional;
@@ -81,6 +82,22 @@ public class SyncApiServiceImpl implements SyncApiService {
             .uri("/applications/{id}/recompute-rights", id)
             .retrieve()
             .body(RecomputeRightsDTO.class));
+    }
+
+    @Override
+    public RecomputeStatusDTO getAccountRecomputeStatus(final UUID id) {
+        return call(() -> restClient.get()
+            .uri("/accounts/{id}/recompute-rights", id)
+            .retrieve()
+            .body(RecomputeStatusDTO.class));
+    }
+
+    @Override
+    public RecomputeStatusDTO getApplicationRecomputeStatus(final UUID id) {
+        return call(() -> restClient.get()
+            .uri("/applications/{id}/recompute-rights", id)
+            .retrieve()
+            .body(RecomputeStatusDTO.class));
     }
 
     @Override

@@ -38,6 +38,7 @@ import io.github.linagora.linid.im.api.model.manager.ManagerMapper;
 import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
 import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
+import io.github.linagora.linid.im.api.model.sync.RecomputeStatusDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
@@ -284,6 +285,30 @@ public class ApplicationController {
         applicationService.ensureChangeable(userPrincipal, id);
         var application = opaApplicationDeployerService.deploy(userPrincipal, id, force);
         return ResponseEntity.status(HttpStatus.OK).body(applicationMapper.toDTO(application));
+    }
+
+    /**
+     * Tells whether a recomputation of the rights of all the accounts on an application runs or waits to run, so that
+     * the caller who started one can wait for its end.
+     *
+     * @param userPrincipal the authenticated user
+     * @param id            the application UUID
+     * @return the status of the recomputation
+     */
+    @GetMapping("/{id}/recompute-rights")
+    @Operation(summary = "Get the status of the recomputation of the rights of all the accounts on an application")
+    @ApiResponse(responseCode = "200", description = "Status of the recomputation")
+    @ApiResponse(responseCode = "404", description = "Application not found", content = @Content)
+    @ApiResponse(responseCode = "502", description = "Error answered by sync-api", content = @Content)
+    @ApiResponse(responseCode = "503", description = "sync-api unreachable", content = @Content)
+    public ResponseEntity<RecomputeStatusDTO> getRecomputeStatus(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID id) {
+        // Debug only: a waiting recompute button requests this status every few seconds
+        log.debug("[{}] Received GET request for the status of the recomputation of application {}",
+            userPrincipal.getEmail(), id);
+        applicationService.existsById(userPrincipal, id);
+        return ResponseEntity.ok(syncApiService.getApplicationRecomputeStatus(id));
     }
 
     /**

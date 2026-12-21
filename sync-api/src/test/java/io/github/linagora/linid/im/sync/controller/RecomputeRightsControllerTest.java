@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
 import io.github.linagora.linid.im.sync.model.recompute.RecomputeRightsDTO;
+import io.github.linagora.linid.im.sync.model.recompute.RecomputeStatusDTO;
 import io.github.linagora.linid.im.sync.service.RecomputeJobService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,5 +79,29 @@ class RecomputeRightsControllerTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(new RecomputeRightsDTO(true), response.getBody());
+    }
+
+    @Test
+    @DisplayName("getAccountRecomputeStatus should answer 200 with the status of the recomputation of the account")
+    void testGetAccountRecomputeStatus() {
+        when(recomputeJobService.getAccountRecomputeStatus(ACCOUNT_ID)).thenReturn(new RecomputeStatusDTO(true));
+
+        var response = controller.getAccountRecomputeStatus(ACCOUNT_ID);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(new RecomputeStatusDTO(true), response.getBody());
+    }
+
+    @Test
+    @DisplayName("getApplicationRecomputeStatus should answer 200 with the status of the recomputation of the "
+        + "application")
+    void testGetApplicationRecomputeStatus() {
+        when(recomputeJobService.getApplicationRecomputeStatus(APPLICATION_ID))
+            .thenReturn(new RecomputeStatusDTO(false));
+
+        var response = controller.getApplicationRecomputeStatus(APPLICATION_ID);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(new RecomputeStatusDTO(false), response.getBody());
     }
 }

@@ -74,7 +74,7 @@ Rel_D(bff, api, "Proxies /backend/ with Bearer token", "HTTPS/REST")
 
 ' --- Relationships: backend ---------------------------------------------------
 Rel_U(api, bff, "Fetches JWKS (/auth/oauth2/jwks)", "HTTPS")
-Rel_R(api, sync_api, "Relays recomputation and cycle status requests", "REST/HTTPS, mutual TLS")
+Rel_R(api, sync_api, "Relays recomputation, recomputation status and cycle status requests", "REST/HTTPS, mutual TLS")
 Rel_D(api, opa, "Publishes Rego policies", "REST/HTTP")
 Rel_R(api, superset, "Guest tokens", "REST/HTTPS")
 Rel_D(api, db_linid, "Reads/writes", "JDBC")

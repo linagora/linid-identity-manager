@@ -59,6 +59,29 @@ linid-api relays the recompute buttons and the status of the cycle to `sync-api`
 
 ---
 
+## 📖 Reading the computed rights
+
+linid-api returns the rights computed for an account:
+
+| Endpoint                          | Behavior                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /accounts/{id}/applications` | Paginated list of the applications the account has computed rights on, without the claims |
+
+Each right gives the application (`applicationId`, `code`, `name`), the access (`allow`), the application roles
+(`roles`), the date of the last successful computation (`computedAt`) and `outdated`:
+
+* `outdated` is `true` when the payload of the account, the script or the claims template of the application changed
+  since that computation (same checksums as `account_computed_rights_view.to_compute`): the rights shown are those of
+  the previous version, until the next cycle or a recomputation.
+* An application never computed for the account is not listed.
+* The list filters on `allow`, `name`, `code` and `outdated`, and sorts on `name` (default), `code`, `allow` or
+  `computedAt`, then by name.
+* The account itself, the SUPER_ADMIN, the accounts administrators and auditors and the managers of an organizational
+  unit the account is attached to, or of one of its ancestors, read them; any other caller gets `404`, as when the
+  account cannot be read.
+
+---
+
 ## 🔒 Several instances
 
 Several instances of `sync-api` can run at the same time, on the same databases. PostgreSQL locks keep them from doing

@@ -42,17 +42,23 @@ Every day at 2:00 UTC by default (`SYNC_CRON`), the cycle runs two steps:
 
 linid-api relays the recompute buttons and the status of the cycle to `sync-api`:
 
-| Endpoint                                   | Behavior                                                        |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| `POST /accounts/{id}/recompute-rights`     | Rebuilds the payload of the account, then computes its rights   |
-| `POST /applications/{id}/recompute-rights` | Rebuilds all the payloads, then computes the application rights |
-| `GET /cycle`                               | `{ "running": true }` while a cycle runs, on any instance       |
+| Endpoint                                   | Behavior                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `POST /accounts/{id}/recompute-rights`     | Rebuilds the payload of the account, then computes its rights                |
+| `POST /applications/{id}/recompute-rights` | Rebuilds all the payloads, then computes the application rights              |
+| `GET /accounts/{id}/recompute-rights`      | `{ "running": true }` while a recomputation of the account runs or waits     |
+| `GET /applications/{id}/recompute-rights`  | `{ "running": true }` while a recomputation of the application runs or waits |
+| `GET /cycle`                               | `{ "running": true }` while a cycle runs, on any instance                    |
 
 * The endpoint answers at once `202` `{ "alreadyRunning": false }`, and the job runs in the background.
 * The recomputation of an account or of an application is started only by a caller who can change it: a caller who
   cannot read it gets `404`, the others `403`.
 * Only one recomputation per account or application runs at a time: a second request answers
   `{ "alreadyRunning": true }`.
+* The status of a recomputation is `running` from its request to the end of its job, on any instance: the recompute
+  buttons of the interface wait for it to become `false` before reloading the computed rights. It is read from the
+  lock of the recomputation, keyed by the hash code of the identifier: an account or application sharing this hash code
+  is seen as running too. linid-api answers `404` to a caller who cannot read the account or the application.
 * As in the cycle, only the pairs whose payload, policy or claims template changed are computed.
 * An instance runs `core-size` recomputations and queues `queue-capacity` more at most (`spring.task.execution.pool.*`
   of `application.yaml`, 8 and 16 by default): beyond that, it answers `503`.

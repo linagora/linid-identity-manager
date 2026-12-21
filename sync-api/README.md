@@ -62,11 +62,13 @@ handshake the clients without a certificate signed by a CA of `SSL_CLIENT_TRUSTS
 
 ## Endpoints
 
-| Endpoint                                   | Description                                        |
-| ------------------------------------------ | -------------------------------------------------- |
-| `POST /accounts/{id}/recompute-rights`     | Starts the recomputation of an account             |
-| `POST /applications/{id}/recompute-rights` | Starts the recomputation of an application         |
-| `GET /cycle`                               | Tells whether the synchronization cycle is running |
+| Endpoint                                   | Description                                          |
+| ------------------------------------------ | ---------------------------------------------------- |
+| `POST /accounts/{id}/recompute-rights`     | Starts the recomputation of an account               |
+| `POST /applications/{id}/recompute-rights` | Starts the recomputation of an application           |
+| `GET /accounts/{id}/recompute-rights`      | Tells whether a recomputation of an account runs     |
+| `GET /applications/{id}/recompute-rights`  | Tells whether a recomputation of an application runs |
+| `GET /cycle`                               | Tells whether the synchronization cycle is running   |
 
 ---
 

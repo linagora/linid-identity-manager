@@ -37,6 +37,7 @@ import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFil
 import io.github.linagora.linid.im.api.persistence.repository.ApplicationRepository;
 import io.github.linagora.linid.im.api.persistence.repository.ApplicationRuleRepository;
 import io.github.linagora.linid.im.api.persistence.repository.ApplicationViewRepository;
+import io.github.linagora.linid.im.api.service.validation.ApplicationScopesValidator;
 import io.github.linagora.linid.im.api.service.validation.SystemApplicationValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
@@ -46,7 +47,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
@@ -65,6 +68,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -73,6 +77,11 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: ApplicationServiceImpl")
 class ApplicationServiceImplTest {
+
+    /**
+     * Input of the claims checksum for the scopes [openid] and the claims template {}.
+     */
+    private static final String OPENID_CLAIMS = "openid\n---\n{}";
 
     @Mock
     private ApplicationRepository applicationRepository;
@@ -95,6 +104,9 @@ class ApplicationServiceImplTest {
     @Mock
     private SystemApplicationValidator systemApplicationValidator;
 
+    @Mock
+    private ApplicationScopesValidator applicationScopesValidator;
+
 
     @Mock
     private RlsInterceptor rlsInterceptor;
@@ -111,7 +123,8 @@ class ApplicationServiceImplTest {
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
-        record = new ApplicationRecord("my-app", "My Application", "desc", "OIDC", "{}", "Security", Map.of());
+        record = new ApplicationRecord("my-app", "My Application", "desc", "OIDC", List.of("openid"), "{}", "Security",
+            Map.of());
     }
 
     @Test
@@ -120,7 +133,7 @@ class ApplicationServiceImplTest {
         var mapped = Application.builder().code("my-app").build();
         when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
         when(mapper.toEntity(record, userPrincipal)).thenReturn(mapped);
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.create(userPrincipal, record);
@@ -154,7 +167,7 @@ class ApplicationServiceImplTest {
     void testCreate_shouldThrow400WhenUniqueConstraintIsViolated() {
         when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
         when(mapper.toEntity(record, userPrincipal)).thenReturn(Application.builder().code("my-app").build());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         doThrow(new DataIntegrityViolationException("duplicate",
             new SQLException("duplicate key value violates unique constraint \"applications_code_key\"", "23505")))
             .when(applicationRepository).saveAndFlush(any());
@@ -172,7 +185,7 @@ class ApplicationServiceImplTest {
             new SQLException("new row violates check constraint", "23514"));
         when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
         when(mapper.toEntity(record, userPrincipal)).thenReturn(Application.builder().code("my-app").build());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         doThrow(violation).when(applicationRepository).saveAndFlush(any());
 
         var exception = assertThrows(DataIntegrityViolationException.class,
@@ -309,7 +322,7 @@ class ApplicationServiceImplTest {
             .build();
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("new-template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("new-template-checksum");
         when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, record);
@@ -354,7 +367,7 @@ class ApplicationServiceImplTest {
             .build();
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("kept-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("kept-checksum");
         when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, record);
@@ -385,7 +398,7 @@ class ApplicationServiceImplTest {
         var existing = Application.builder().id(id).code("old-code").build();
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         doThrow(new DataIntegrityViolationException("duplicate",
             new SQLException("duplicate key value violates unique constraint \"applications_code_key\"", "23505")))
             .when(applicationRepository).saveAndFlush(any());
@@ -405,7 +418,7 @@ class ApplicationServiceImplTest {
             new SQLException("new row violates check constraint", "23514"));
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         doThrow(violation).when(applicationRepository).saveAndFlush(any());
 
         var exception = assertThrows(DataIntegrityViolationException.class,
@@ -575,12 +588,12 @@ class ApplicationServiceImplTest {
     @DisplayName("update should keep the stored extra parameters when the record omits them")
     void testUpdate_shouldKeepExtraParametersWhenOmitted() {
         var id = UUID.randomUUID();
-        var withoutExtraParameters = new ApplicationRecord("my-app", "My Application", "desc", "OIDC", "{}",
-            "Security", null);
+        var withoutExtraParameters = new ApplicationRecord("my-app", "My Application", "desc", "OIDC",
+            List.of("openid"), "{}", "Security", null);
         var existing = Application.builder().id(id).code("my-app").extraParameters(Map.of("team", "core")).build();
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, withoutExtraParameters);
@@ -592,16 +605,266 @@ class ApplicationServiceImplTest {
     @DisplayName("update should replace the stored extra parameters when the record provides them")
     void testUpdate_shouldOverrideExtraParametersWhenProvided() {
         var id = UUID.randomUUID();
-        var withExtraParameters = new ApplicationRecord("my-app", "My Application", "desc", "OIDC", "{}",
-            "Security", Map.of("team", "platform"));
+        var withExtraParameters = new ApplicationRecord("my-app", "My Application", "desc", "OIDC",
+            List.of("openid"), "{}", "Security", Map.of("team", "platform"));
         var existing = Application.builder().id(id).code("my-app").extraParameters(Map.of("team", "core")).build();
         when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
         when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
-        when(checksumService.compute("{}")).thenReturn("template-checksum");
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("template-checksum");
         when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(userPrincipal, id, withExtraParameters);
 
         assertEquals(Map.of("team", "platform"), result.getExtraParameters());
+    }
+
+    @Test
+    @DisplayName("create should give the scopes [openid] and the claims template {} when the record omits them")
+    void testCreate_defaults() {
+        var omitted = new ApplicationRecord("my-app", "My Application", null, "OIDC", null, null, null, null);
+        var mapped = Application.builder().code("my-app").build();
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(omitted, userPrincipal)).thenReturn(mapped);
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("default-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create(userPrincipal, omitted);
+
+        assertEquals(List.of("openid"), result.getScopes());
+        assertEquals("{}", result.getClaimsTemplate());
+        assertEquals("default-checksum", result.getClaimsTemplateChecksum());
+        verifyNoInteractions(applicationScopesValidator);
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"''", "'  '", "'\n'"})
+    @DisplayName("create should store a blank claims template as {}")
+    void testCreate_blankTemplate(final String template) {
+        var blank = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("openid"), template, null,
+            null);
+        var mapped = Application.builder().code("my-app").build();
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(blank, userPrincipal)).thenReturn(mapped);
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("blank-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create(userPrincipal, blank);
+
+        assertEquals("{}", result.getClaimsTemplate());
+        assertEquals("blank-checksum", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("create should validate the scopes, store them and compute the checksum from the scopes and the "
+        + "claims template")
+    void testCreate_withScopes() {
+        var scopes = List.of("openid", "email");
+        var withScopes = new ApplicationRecord("my-app", "My Application", null, "OIDC", scopes,
+            "{ \"team\": \"core\" }", null, null);
+        var mapped = Application.builder().code("my-app").build();
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(withScopes, userPrincipal)).thenReturn(mapped);
+        when(checksumService.compute("openid\nemail\n---\n{ \"team\": \"core\" }")).thenReturn("scopes-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create(userPrincipal, withScopes);
+
+        verify(applicationScopesValidator).validate(scopes);
+        assertEquals(scopes, result.getScopes());
+        assertEquals("{ \"team\": \"core\" }", result.getClaimsTemplate());
+        assertEquals("scopes-checksum", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("create should store the scopes in the standard order and compute the checksum from that order")
+    void testCreate_scopesInStandardOrder() {
+        var unordered = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("email", "openid"),
+            "{}", null, null);
+        var mapped = Application.builder().code("my-app").build();
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(unordered, userPrincipal)).thenReturn(mapped);
+        when(checksumService.compute("openid\nemail\n---\n{}")).thenReturn("ordered-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create(userPrincipal, unordered);
+
+        verify(applicationScopesValidator).validate(List.of("email", "openid"));
+        assertEquals(List.of("openid", "email"), result.getScopes());
+        assertEquals("ordered-checksum", result.getClaimsTemplateChecksum());
+    }
+
+    @ParameterizedTest
+    @MethodSource("scopesWithoutOpenid")
+    @DisplayName("create should add openid, first, to scopes that omit it, and compute the checksum with it")
+    void testCreate_addsOpenid(final List<String> requested, final List<String> stored) {
+        var withoutOpenid = new ApplicationRecord("my-app", "My Application", null, "OIDC", requested, "{}", null,
+            null);
+        var mapped = Application.builder().code("my-app").build();
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        when(mapper.toEntity(withoutOpenid, userPrincipal)).thenReturn(mapped);
+        when(checksumService.compute(String.join("\n", stored) + "\n---\n{}")).thenReturn("openid-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create(userPrincipal, withoutOpenid);
+
+        verify(applicationScopesValidator).validate(requested);
+        assertEquals(stored, result.getScopes());
+        assertEquals("openid-checksum", result.getClaimsTemplateChecksum());
+    }
+
+    static Stream<Arguments> scopesWithoutOpenid() {
+        return Stream.of(
+            Arguments.of(List.of(), List.of("openid")),
+            Arguments.of(List.of("phone", "email"), List.of("openid", "email", "phone")));
+    }
+
+    @Test
+    @DisplayName("update should keep openid, and the checksum, when the new scopes only omit openid")
+    void testUpdate_keepsOpenid() {
+        var id = UUID.randomUUID();
+        var withoutOpenid = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("profile"), "{}",
+            null, null);
+        var existing = Application.builder().id(id).code("my-app").scopes(List.of("openid", "profile"))
+            .claimsTemplate("{}").claimsTemplateChecksum("same").build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("openid\nprofile\n---\n{}")).thenReturn("same");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.update(userPrincipal, id, withoutOpenid);
+
+        assertEquals(List.of("openid", "profile"), result.getScopes());
+        assertEquals("same", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("create should not persist an application whose scopes are refused")
+    void testCreate_invalidScopes() {
+        var invalid = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("groups"), "{}", null,
+            null);
+        when(applicationRepository.findByCode("my-app")).thenReturn(Optional.empty());
+        doThrow(new ApiException(400, I18nMessage.of("error.application.scope.invalid")))
+            .when(applicationScopesValidator).validate(List.of("groups"));
+
+        var exception = assertThrows(ApiException.class, () -> service.create(userPrincipal, invalid));
+
+        assertEquals("error.application.scope.invalid", exception.getError().key());
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("update should keep the stored scopes and claims template when the record omits them")
+    void testUpdate_keepsOmittedScopesAndTemplate() {
+        var id = UUID.randomUUID();
+        var omitted = new ApplicationRecord("my-app", "My Application", null, "OIDC", null, null, null, null);
+        var existing = Application.builder()
+            .id(id)
+            .code("my-app")
+            .scopes(List.of("openid", "profile"))
+            .claimsTemplate("{ \"team\": \"core\" }")
+            .claimsTemplateChecksum("kept-checksum")
+            .build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("openid\nprofile\n---\n{ \"team\": \"core\" }")).thenReturn("kept-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.update(userPrincipal, id, omitted);
+
+        assertEquals(List.of("openid", "profile"), result.getScopes());
+        assertEquals("{ \"team\": \"core\" }", result.getClaimsTemplate());
+        assertEquals("kept-checksum", result.getClaimsTemplateChecksum());
+        verifyNoInteractions(applicationScopesValidator);
+    }
+
+    @Test
+    @DisplayName("update should store a blank claims template as {}")
+    void testUpdate_blankTemplate() {
+        var id = UUID.randomUUID();
+        var blank = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("openid"), " ", null, null);
+        var existing = Application.builder()
+            .id(id)
+            .code("my-app")
+            .scopes(List.of("openid"))
+            .claimsTemplate("{ \"team\": \"core\" }")
+            .claimsTemplateChecksum("old-checksum")
+            .build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute(OPENID_CLAIMS)).thenReturn("blank-checksum");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.update(userPrincipal, id, blank);
+
+        assertEquals("{}", result.getClaimsTemplate());
+        assertEquals("blank-checksum", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("update should validate the new scopes and change the checksum when only the scopes change")
+    void testUpdate_scopesOnlyChangeChecksum() {
+        var id = UUID.randomUUID();
+        var scopes = List.of("openid", "email");
+        var withScopes = new ApplicationRecord("my-app", "My Application", null, "OIDC", scopes, "{}", null, null);
+        var existing = Application.builder()
+            .id(id)
+            .code("my-app")
+            .scopes(List.of("openid"))
+            .claimsTemplate("{}")
+            .claimsTemplateChecksum("old")
+            .build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("openid\nemail\n---\n{}")).thenReturn("new");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.update(userPrincipal, id, withScopes);
+
+        verify(applicationScopesValidator).validate(scopes);
+        assertEquals(scopes, result.getScopes());
+        assertEquals("new", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("update should keep the checksum when the same scopes are given in another order")
+    void testUpdate_scopesInAnotherOrderKeepChecksum() {
+        var id = UUID.randomUUID();
+        var unordered = new ApplicationRecord("my-app", "My Application", null, "OIDC",
+            List.of("profile", "openid"), "{}", null, null);
+        var existing = Application.builder()
+            .id(id)
+            .code("my-app")
+            .scopes(List.of("openid", "profile"))
+            .claimsTemplate("{}")
+            .claimsTemplateChecksum("same")
+            .build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        when(checksumService.compute("openid\nprofile\n---\n{}")).thenReturn("same");
+        when(applicationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.update(userPrincipal, id, unordered);
+
+        assertEquals(List.of("openid", "profile"), result.getScopes());
+        assertEquals("same", result.getClaimsTemplateChecksum());
+    }
+
+    @Test
+    @DisplayName("update should not persist an application whose new scopes are refused")
+    void testUpdate_invalidScopes() {
+        var id = UUID.randomUUID();
+        var invalid = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("groups"), "{}", null,
+            null);
+        var existing = Application.builder().id(id).code("my-app").scopes(List.of("openid")).claimsTemplate("{}")
+            .build();
+        when(applicationRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(applicationRepository.findAll(any(Specification.class))).thenReturn(List.of());
+        doThrow(new ApiException(400, I18nMessage.of("error.application.scope.invalid")))
+            .when(applicationScopesValidator).validate(List.of("groups"));
+
+        assertThrows(ApiException.class, () -> service.update(userPrincipal, id, invalid));
+
+        verify(applicationRepository, never()).saveAndFlush(any());
+        assertEquals(List.of("openid"), existing.getScopes());
     }
 }

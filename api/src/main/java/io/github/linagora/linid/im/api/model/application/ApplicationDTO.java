@@ -28,6 +28,7 @@ package io.github.linagora.linid.im.api.model.application;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -76,9 +77,19 @@ public class ApplicationDTO {
     private String type;
 
     /**
-     * Template used to generate the claims of the application.
+     * Standard OpenID Connect scopes of the application, in the standard order (openid, profile, email, address,
+     * phone). Each scope adds its standard claims; {@code openid} is always present.
      */
-    @Schema(description = "Template used to generate the claims of the application")
+    @Schema(description = "Standard OpenID Connect scopes of the application, in the standard order (openid, profile, "
+        + "email, address, phone). Each scope adds its standard claims; openid is always present",
+        example = "[\"openid\", \"email\"]")
+    private List<String> scopes;
+
+    /**
+     * Template of the specific claims of the application, rendered after the claims of the scopes.
+     */
+    @Schema(description = "Template of the specific claims of the application, rendered after the claims of the "
+        + "scopes, whose keys it can override")
     private String claimsTemplate;
 
     /**

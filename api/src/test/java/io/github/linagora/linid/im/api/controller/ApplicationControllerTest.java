@@ -139,7 +139,8 @@ class ApplicationControllerTest {
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
-        record = new ApplicationRecord("my-app", "My Application", null, "OIDC", "{}", "Security", Map.of());
+        record = new ApplicationRecord("my-app", "My Application", null, "OIDC", List.of("openid"), "{}", "Security",
+            Map.of());
     }
 
     @Test

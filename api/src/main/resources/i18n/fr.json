@@ -55,6 +55,8 @@
   "error.lifecycle.account_field": "L'unité organisationnelle {id} ne peut pas être modifiée : le champ {field} ne s'applique qu'à un compte.",
   "error.application.not_found": "Application introuvable : {id}",
   "error.application.code.already_exists": "Une application existe déjà avec le code « {code} »",
+  "error.application.scope.invalid": "Scope « {scope} » inconnu : les scopes sont openid, profile, email, address et phone",
+  "error.application.scope.duplicate": "Le scope « {scope} » est donné plusieurs fois",
   "error.application.script.missing": "Impossible de déployer l'application {applicationId} : il n'y a aucun script dans l'application.",
   "error.application.script.not_found": "Script introuvable pour l'application {id}",
   "error.application.not_deployed": "Impossible de recalculer les droits de l'application {id} : elle n'a pas de script ou n'est pas déployée.",

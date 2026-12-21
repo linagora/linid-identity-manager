@@ -514,7 +514,9 @@
               "confirmLoading": "Requesting...",
               "cancel": "Cancel"
             }
-          }
+          },
+          "completionError": "Unable to know whether the rights recomputation is complete.",
+          "completionTimeout": "The rights recomputation is still running: reload the page later to see its result."
         }
       },
       "CreateFormDialog": {
@@ -590,6 +592,31 @@
         "description": "Description",
         "priority": "Priority",
         "disabled": "Disabled"
+      }
+    },
+    "accounts": {
+      "GenericEditableTableCard": {
+        "title": "Accounts",
+        "loadError": "Unable to load the accounts. Please try again later.",
+        "columns": {
+          "lastname": "Last name",
+          "firstname": "First name",
+          "externalId": "External ID",
+          "email": "Email",
+          "status": "Status",
+          "allow": "Access",
+          "roles": "Roles",
+          "computedAt": "Computed at",
+          "outdated": "Rights"
+        },
+        "EntityLink": {
+          "title": "{lastname}"
+        },
+        "GenericEntityTable": {
+          "noData": "No account has access to this application.",
+          "rowsPerPage": "Rows per page:",
+          "paginationLabel": "{start}-{end} of {total}"
+        }
       }
     }
   }

@@ -112,6 +112,7 @@ const ACL_FUNCTION_NAMES = [
   'canSeeApplication',
   'canSeeAccount',
   'canEditAccount',
+  'canSeeAccountOfComputedRight',
   'isApplicationManager',
 ];
 
@@ -506,6 +507,48 @@ describe('Test file: acl.js', () => {
     ])('canSeeAccount should allow %s: %s', (_, user, entity, expected) => {
       expect(evaluate('canSeeAccount', user, entity)).toBe(expected);
     });
+
+    it.each([
+      ['the owner of the account', NO_ROLE, { accountId: ACCOUNT_ID }, true],
+      [
+        'the accounts administrator',
+        withRole('ACCOUNTS_ADMIN'),
+        { accountId: OTHER_ACCOUNT_ID },
+        true,
+      ],
+      [
+        'the accounts auditor',
+        withRole('ACCOUNTS_AUDITOR'),
+        { accountId: OTHER_ACCOUNT_ID },
+        true,
+      ],
+      ['the SUPER_ADMIN', SUPER_ADMIN, { accountId: OTHER_ACCOUNT_ID }, true],
+      [
+        'an OU manager, the row not giving the organizational units',
+        OU_MANAGER,
+        { accountId: OTHER_ACCOUNT_ID },
+        false,
+      ],
+      [
+        'the applications auditor',
+        withRole('APPLICATIONS_AUDITOR'),
+        { accountId: OTHER_ACCOUNT_ID },
+        false,
+      ],
+      [
+        'a user without role, on another account',
+        NO_ROLE,
+        { accountId: OTHER_ACCOUNT_ID },
+        false,
+      ],
+    ])(
+      'canSeeAccountOfComputedRight should allow %s: %s',
+      (_, user, entity, expected) => {
+        expect(evaluate('canSeeAccountOfComputedRight', user, entity)).toBe(
+          expected
+        );
+      }
+    );
 
     it.each([
       [

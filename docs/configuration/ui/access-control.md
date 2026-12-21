@@ -82,6 +82,12 @@ After the login, the interface loads the permissions of the user from `GET /me/p
 - The managers card of an organizational unit, a group or an application is shown only to the users who read its
   managers: the administrator and the auditor of the domain, and the managers of the object. The other users who read
   the object, such as the accounts administrators, do not see the card.
+- The applications card of an account, with the applications it is allowed on, is shown on the account page, to the
+  users who open it: they are the users the API lets read these rights. The accounts card of an application is shown to
+  the users who read the rights on it, the applications administrator and auditor and the managers of the application;
+  the name of an account opens its page only for its owner and the accounts administrator and auditor
+  (`canSeeAccountOfComputedRight`), since a row does not give the organizational units of the account: a manager of one
+  of these units sees the name as text.
 - A manager who removes themselves stays on the page. When they no longer read the object, the API answers the reload
   of the managers list with `404`: the card shows the load error toast after the success one, for example "Unable to
   load the application managers. Please try again later.", and an empty list. The card and its buttons disappear on
@@ -115,6 +121,7 @@ not use the `hasRole` function of LinPulsar.
 | `isApplicationManager`                                                                                                                                    | id of the application | The managers of the application, not the applications administrator                              |
 | `canSeeAccount`                                                                                                                                           | — (reads the entity)  | The owner of the account, the accounts administrator and auditor, the managers of one of its OUs |
 | `canEditAccount`                                                                                                                                          | — (reads the entity)  | The accounts administrator and the managers of one of its OUs, except on a protected account     |
+| `canSeeAccountOfComputedRight`                                                                                                                            | — (reads the entity)  | The owner of the account (`accountId` of the row), the accounts administrator and auditor        |
 
 ---
 

@@ -82,7 +82,11 @@ Feature: Test Account details page display
   ## 179 Recompute rights - button opens the confirmation dialog
   ## 180 Recompute rights - cancelling closes the dialog
   ## 181 Recompute rights - confirming computes the rights of the account on the deployed applications
-  ## 182 Immediate revalidation - success, deactivated account re-validated after form submission
+  ## 182 Applications card - should display the rights computed for the account once the recomputation is complete
+  ## 183 Immediate revalidation - success, deactivated account re-validated after form submission
+
+  ################## Profile of the connected user ##################
+  ## 201 Applications card - should display the rights of a user without any role on its own profile
 
   Scenario: Roundtrip about Account Details
 
@@ -1134,7 +1138,11 @@ Feature: Test Account details page display
     Then I expect status code is 404
 
     ## 179 Recompute rights - button opens the confirmation dialog
-    # user3 belongs to the groups all-staff and developers: its rights differ on each seeded application
+    # user3 belongs to the groups all-staff and developers: its rights differ on each seeded application. Its rights
+    # already computed, by another feature or an earlier run, are deleted before its page is opened: its applications
+    # card stays empty until the recomputation of scenario 181
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    And   I execute sql request "DELETE FROM computed_rights WHERE act_id = '00000000-0000-4000-8000-00000000a004'"
     When I click on '[data-cy="entity-profile-panel_back-button"]'
     Then I expect current url contains "{{ env.E2E_FRONT_URL }}/accounts"
     When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
@@ -1166,11 +1174,13 @@ Feature: Test Account details page display
     When I request '{{env.E2E_API_URL}}/applications/00000000-0000-4000-8000-00000000e003/deploy' with method 'POST'
     Then I expect status code is 200
 
-    # The account has no rights yet: the rows read below can only come from this recomputation. helpdesk is left out, its
-    # recomputation by ApplicationDetailsPage.feature writing the rights of all the accounts
+    # The account has no rights since scenario 179: the rows read below can only come from this recomputation
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
-    When  I execute sql request "SELECT cpr_id FROM computed_rights WHERE act_id = '00000000-0000-4000-8000-00000000a004' AND app_id IN ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000e002')"
+    When  I execute sql request "SELECT cpr_id FROM computed_rights WHERE act_id = '00000000-0000-4000-8000-00000000a004'"
     Then  I expect 0 database results
+    # The applications card is empty until the end of the job, which reloads it
+    And   I expect the HTML element '[data-cy="generic-editable-table-card_title"]:eq(2)' contains "Applications"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications") .q-table__bottom--nodata' contains "Aucun accès à une application."
 
     When I click on '[data-cy="confirm-dialog-button"]'
     Then I expect the HTML element '[data-cy="confirmation_dialog"]' to be visible
@@ -1217,7 +1227,27 @@ Feature: Test Account details page display
     And   I expect '{{ctx.dbResults[2].claims}}' is '{"sub": "user3", "email": "user3@example.com", "roles": ["editor", "reader"]}'
     And   I expect '{{ctx.dbResults[2].to_compute}}' is 'false'
 
-    ## 182 Immediate revalidation - success, deactivated account re-validated after form submission
+    ## 182 Applications card - should display the rights computed for the account once the recomputation is complete
+    # The recompute button waits for the end of the job, then reloads the card without reloading the page: the
+    # applications the account has access to come sorted by name, with their roles and up-to-date rights: Helpdesk,
+    # refused, is not shown
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th' appear 5 times on screen
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th:nth-child(1)' contains "Application"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th:nth-child(2)' contains "Accès"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th:nth-child(3)' contains "Rôles"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th:nth-child(4)' contains "Calculés le"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) thead th:nth-child(5)' contains "Droits"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr' appear 2 times on screen
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(1) td:nth-child(1)' contains "Development platform"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(1) td:nth-child(2)' contains "Autorisé"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(1) td:nth-child(3)' contains "developer"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(1) td:nth-child(3)' contains "maintainer"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(1) td:nth-child(5)' contains "À jour"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(2) td:nth-child(1)' contains "Intranet"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(2) td:nth-child(2)' contains "Autorisé"
+    And  I expect the HTML element '[data-cy="generic-entity-table"]:eq(2) tbody tr:nth-child(2) td:nth-child(3)' contains "editor"
+
+    ## 183 Immediate revalidation - success, deactivated account re-validated after form submission
     # a dedicated account, deactivated through the database: the seeded deactivated accounts are used by other scenarios
     Given I set http header 'Content-Type' with 'application/json'
     When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
@@ -1262,3 +1292,33 @@ Feature: Test Account details page display
     And  I expect the HTML element ".q-notification__message" contains "Le compte pourra être réactivé dans 60 minutes"
     And  I expect the HTML element '[data-cy="lifecycle-banners-card_deactivated"]' not exists
     And  I expect the HTML element '[data-cy="lifecycle-banners-card_deactivationWarning"]' to be visible
+
+  ####################################################
+  ########## Profile of the connected user ###########
+  ####################################################
+  Scenario: 201 - Applications card - should display the rights of a user without any role on its own profile
+    # norole holds no role: it reads its own account, reached by its URL, and its own rights. Its rights computed by
+    # another feature or an earlier run are replaced in SQL by a single right on intranet
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    And   I execute sql request "DELETE FROM computed_rights WHERE act_id = '00000000-0000-4000-8000-00000000a013'"
+    And   I execute sql request "INSERT INTO computed_rights (act_id, app_id, allow, roles, claims, payload_checksum, script_checksum, claims_template_checksum, sync_instance_id, sync_job_execution_id, created_by, updated_by) VALUES ('00000000-0000-4000-8000-00000000a013', '00000000-0000-4000-8000-00000000e001', true, '[\"reader\"]', '{}', 'e2e', 'e2e', 'e2e', 'e2e', 0, '00000000-0000-4000-8000-00000000a013', '00000000-0000-4000-8000-00000000a013') RETURNING cpr_id"
+    Then  I expect 1 database results
+
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "norole" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url contains "{{ env.E2E_FRONT_URL }}"
+
+    Given I visit the "{{ env.E2E_FRONT_URL }}/accounts/00000000-0000-4000-8000-00000000a013"
+    Then  I expect the HTML element '[data-cy="entity-profile-panel"]' to be visible
+    And   I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "norole_fn norole_ln"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications")' to be visible
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications") tbody tr' appear 1 times on screen
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications") tbody tr:nth-child(1) td:nth-child(1)' contains "Intranet"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications") tbody tr:nth-child(1) td:nth-child(2)' contains "Autorisé"
+    And   I expect the HTML element '.generic-editable-table-card:contains("Applications") tbody tr:nth-child(1) td:nth-child(3)' contains "reader"
+
+    # Deletes the right written above
+    When  I execute sql request "DELETE FROM computed_rights WHERE act_id = '00000000-0000-4000-8000-00000000a013'"

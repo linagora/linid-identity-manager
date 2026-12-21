@@ -26,6 +26,7 @@
 
 package io.github.linagora.linid.im.api.controller;
 
+import io.github.linagora.linid.im.api.model.application.ApplicationAccountRightMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
@@ -36,6 +37,7 @@ import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Application;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationView;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
@@ -44,6 +46,7 @@ import io.github.linagora.linid.im.api.persistence.model.ManagerView;
 import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.ApplicationService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ComputedRightService;
 import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OpaApplicationDeployerService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
@@ -107,6 +110,12 @@ class ApplicationControllerTest {
     @Mock
     private SyncApiService syncApiService;
 
+    @Mock
+    private ComputedRightService computedRightService;
+
+    @Mock
+    private ApplicationAccountRightMapper applicationAccountRightMapper;
+
     private ApplicationController controller;
 
     private UserPrincipal userPrincipal;
@@ -122,7 +131,9 @@ class ApplicationControllerTest {
             managerService, managerMapper,
             pagedResponseStatusResolver,
             opaApplicationDeployerService,
-            syncApiService
+            syncApiService,
+            computedRightService,
+            applicationAccountRightMapper
         );
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
@@ -451,5 +462,23 @@ class ApplicationControllerTest {
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         assertNull(response.getBody());
         verify(managerService).remove(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, accountId);
+    }
+
+    @Test
+    @DisplayName("Should return the accounts with computed rights on the application with the status resolved from "
+        + "the page")
+    void testFindAllAccounts() {
+        var applicationId = UUID.randomUUID();
+        var filters = new ApplicationAccountRightViewQueryFilterDto();
+        var roles = List.of("developer");
+        var resolved = ResponseEntity.ok(new PageImpl<>(List.<Object>of()));
+        when(computedRightService.findAllByApplicationId(userPrincipal, applicationId, filters, roles, "dupont",
+            Pageable.unpaged())).thenReturn(new PageImpl<>(List.of()));
+        when(pagedResponseStatusResolver.resolve(any())).thenAnswer(invocation -> resolved);
+
+        var response = controller.findAllAccounts(userPrincipal, applicationId, filters, roles, "dupont",
+            Pageable.unpaged());
+
+        assertSame(resolved, response);
     }
 }

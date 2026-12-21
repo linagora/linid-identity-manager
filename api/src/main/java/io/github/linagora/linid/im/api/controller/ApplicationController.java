@@ -26,6 +26,8 @@
 
 package io.github.linagora.linid.im.api.controller;
 
+import io.github.linagora.linid.im.api.model.application.ApplicationAccountRightDTO;
+import io.github.linagora.linid.im.api.model.application.ApplicationAccountRightMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationDTO;
 import io.github.linagora.linid.im.api.model.application.ApplicationMapper;
 import io.github.linagora.linid.im.api.model.application.ApplicationRecord;
@@ -37,17 +39,20 @@ import io.github.linagora.linid.im.api.model.manager.ManagerRecord;
 import io.github.linagora.linid.im.api.model.manager.ManagerViewDTO;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ApplicationViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
 import io.github.linagora.linid.im.api.persistence.model.ManagerViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.ApplicationService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ComputedRightService;
 import io.github.linagora.linid.im.api.service.ManagerService;
 import io.github.linagora.linid.im.api.service.OpaApplicationDeployerService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -55,6 +60,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -128,6 +134,16 @@ public class ApplicationController {
      * Service calling sync-api, which computes the rights of the accounts.
      */
     private final SyncApiService syncApiService;
+
+    /**
+     * Service reading the rights that sync-api computed for the accounts on the applications.
+     */
+    private final ComputedRightService computedRightService;
+
+    /**
+     * Mapper converting the computed rights on an application into DTOs.
+     */
+    private final ApplicationAccountRightMapper applicationAccountRightMapper;
 
     /**
      * Creates a new application.
@@ -430,5 +446,51 @@ public class ApplicationController {
             userPrincipal.getEmail(), accountId, applicationId);
         managerService.remove(userPrincipal, ManagedResourceTypeEnum.APPLICATION, applicationId, accountId);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Retrieves the accounts with computed rights on an application, with these rights but without the claims.
+     *
+     * @param userPrincipal the authenticated user
+     * @param applicationId the application UUID
+     * @param filters       generated filter DTO from query parameters
+     * @param role          application roles, an account holding any of them matching
+     * @param search        text to find in the external identifier, first name, last name or email
+     * @param pageable      pagination parameters
+     * @return a page of the accounts with computed rights on the application
+     */
+    @GetMapping("/{applicationId}/accounts")
+    @Operation(summary = "Get the accounts with computed rights on an application, with pagination and filtering",
+        description = "Lists, for the application given in the path, the accounts sync-api computed rights for, "
+            + "with their identity and status: access, application roles, date of the computation and whether it is "
+            + "outdated, never the claims. Read by the SUPER_ADMIN, the applications "
+            + "administrators and auditors and the managers of the application, who see the identity of the accounts "
+            + "even when they cannot read them. Filters: allow, status, outdated, role and search. Sorts on lastname "
+            + "(default), firstname, externalId, email, allow or computedAt, then by last name, first name, email "
+            + "and identifier.")
+    @ApiResponse(responseCode = "200",
+        description = "Full list of the accounts with computed rights on the application")
+    @ApiResponse(responseCode = "206",
+        description = "Partial list of the accounts with computed rights on the application (more pages available)")
+    @ApiResponse(responseCode = "404",
+        description = "Application not found, or caller not allowed to read the computed rights on it",
+        content = @Content)
+    public ResponseEntity<Page<ApplicationAccountRightDTO>> findAllAccounts(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID applicationId,
+        final ApplicationAccountRightViewQueryFilterDto filters,
+        @Parameter(description = "Application role: only the accounts holding it; repeat the parameter to keep the "
+            + "accounts holding any of the roles. Blank values are ignored")
+        @RequestParam(required = false) final List<String> role,
+        @Parameter(description = "Text to find in the external identifier, first name, last name or email, case "
+            + "ignored and matched literally (% and _ are not wildcards). Ignored when blank")
+        @RequestParam(required = false) final String search,
+        final Pageable pageable) {
+        log.info("[{}] Received GET request for application {} accounts with filters {}, roles {}, search {} and "
+            + "pageable {}", userPrincipal.getEmail(), applicationId, filters, role, search, pageable);
+        var page = computedRightService.findAllByApplicationId(userPrincipal, applicationId, filters, role, search,
+                pageable)
+            .map(applicationAccountRightMapper::toDTO);
+        return pagedResponseStatusResolver.resolve(page);
     }
 }

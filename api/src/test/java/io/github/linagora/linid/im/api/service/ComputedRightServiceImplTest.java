@@ -30,13 +30,18 @@ import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightView;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightView;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.repository.AccountApplicationRightViewRepository;
+import io.github.linagora.linid.im.api.persistence.repository.ApplicationAccountRightViewRepository;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
+import io.github.zorin95670.specification.SpringQueryFilterSpecification;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -53,12 +58,15 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,7 +78,13 @@ class ComputedRightServiceImplTest {
     private AccountApplicationRightViewRepository accountApplicationRightViewRepository;
 
     @Mock
+    private ApplicationAccountRightViewRepository applicationAccountRightViewRepository;
+
+    @Mock
     private AccountService accountService;
+
+    @Mock
+    private ApplicationService applicationService;
 
     @Mock
     private RlsInterceptor rlsInterceptor;
@@ -172,5 +186,99 @@ class ComputedRightServiceImplTest {
         assertEquals(Map.of("id", accountId.toString()), exception.getError().context());
         verify(accountApplicationRightViewRepository, never()).findAll(
             ArgumentMatchers.<Specification<AccountApplicationRightView>>any(), ArgumentMatchers.any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllByApplicationId should restrict the computed rights to the application")
+    void testFindAllByApplicationId_shouldRestrictToApplication() {
+        var applicationId = UUID.randomUUID();
+        var filters = new ApplicationAccountRightViewQueryFilterDto();
+        var entity = ApplicationAccountRightView.builder().id(UUID.randomUUID()).applicationId(applicationId).build();
+        when(applicationAccountRightViewRepository.readsApplicationRights(applicationId)).thenReturn(true);
+        when(applicationAccountRightViewRepository.findAll(
+            ArgumentMatchers.<Specification<ApplicationAccountRightView>>any(),
+            ArgumentMatchers.any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(entity)));
+
+        var result = service.findAllByApplicationId(userPrincipal, applicationId, filters, List.of("developer", " "),
+            "dupont", Pageable.unpaged());
+
+        assertEquals(List.of(entity), result.getContent());
+        assertEquals(List.of(applicationId.toString()), filters.getApplicationId());
+
+        var inOrder = inOrder(rlsInterceptor, applicationService, applicationAccountRightViewRepository);
+        inOrder.verify(rlsInterceptor).securize(userPrincipal);
+        inOrder.verify(applicationService).existsById(userPrincipal, applicationId);
+        inOrder.verify(applicationAccountRightViewRepository).readsApplicationRights(applicationId);
+        inOrder.verify(applicationAccountRightViewRepository).findAll(
+            ArgumentMatchers.<Specification<ApplicationAccountRightView>>any(), ArgumentMatchers.any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllByApplicationId should sort the accounts of the same value by last name, first name, email, "
+        + "then identifier")
+    void testFindAllByApplicationId_shouldAppendTheTieBreakSort() {
+        var applicationId = UUID.randomUUID();
+        when(applicationAccountRightViewRepository.readsApplicationRights(applicationId)).thenReturn(true);
+
+        service.findAllByApplicationId(userPrincipal, applicationId, new ApplicationAccountRightViewQueryFilterDto(),
+            null, null, PageRequest.of(2, 20, Sort.by("allow")));
+
+        verify(applicationAccountRightViewRepository).findAll(
+            ArgumentMatchers.<Specification<ApplicationAccountRightView>>any(),
+            ArgumentMatchers.eq(PageRequest.of(2, 20, Sort.by("allow", "lastname", "firstname", "email", "id"))));
+    }
+
+    @Test
+    @DisplayName("findAllByApplicationId should ignore the blank roles and the blank search")
+    void testFindAllByApplicationId_shouldIgnoreBlankRolesAndSearch() {
+        var applicationId = UUID.randomUUID();
+        var specifications = ArgumentCaptor.<Specification<ApplicationAccountRightView>>captor();
+        when(applicationAccountRightViewRepository.readsApplicationRights(applicationId)).thenReturn(true);
+
+        service.findAllByApplicationId(userPrincipal, applicationId, new ApplicationAccountRightViewQueryFilterDto(),
+            List.of(" ", ""), " ", Pageable.unpaged());
+        service.findAllByApplicationId(userPrincipal, applicationId, new ApplicationAccountRightViewQueryFilterDto(),
+            List.of(" ", "developer"), null, Pageable.unpaged());
+
+        verify(applicationAccountRightViewRepository, times(2)).findAll(specifications.capture(),
+            ArgumentMatchers.any(Pageable.class));
+        assertInstanceOf(SpringQueryFilterSpecification.class, specifications.getAllValues().get(0));
+        assertFalse(specifications.getAllValues().get(1) instanceof SpringQueryFilterSpecification);
+    }
+
+    @Test
+    @DisplayName("findAllByApplicationId should throw 404 when the caller cannot read the application")
+    void testFindAllByApplicationId_shouldThrowWhenApplicationNotReadable() {
+        var applicationId = UUID.randomUUID();
+        var notFound = new ApiException(HttpStatus.NOT_FOUND.value(), I18nMessage.of("error.application.not_found"));
+        doThrow(notFound).when(applicationService).existsById(userPrincipal, applicationId);
+        var filters = new ApplicationAccountRightViewQueryFilterDto();
+
+        var exception = assertThrows(ApiException.class, () -> service.findAllByApplicationId(userPrincipal,
+            applicationId, filters, null, null, Pageable.unpaged()));
+
+        assertSame(notFound, exception);
+        verify(applicationAccountRightViewRepository, never()).readsApplicationRights(any());
+        verify(applicationAccountRightViewRepository, never()).findAll(
+            ArgumentMatchers.<Specification<ApplicationAccountRightView>>any(), ArgumentMatchers.any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllByApplicationId should throw 404 when the caller reads the application but not the computed "
+        + "rights on it")
+    void testFindAllByApplicationId_shouldThrowWhenRightsNotReadable() {
+        var applicationId = UUID.randomUUID();
+        when(applicationAccountRightViewRepository.readsApplicationRights(applicationId)).thenReturn(false);
+        var filters = new ApplicationAccountRightViewQueryFilterDto();
+
+        var exception = assertThrows(ApiException.class, () -> service.findAllByApplicationId(userPrincipal,
+            applicationId, filters, null, null, Pageable.unpaged()));
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), exception.getStatusCode());
+        assertEquals("error.application.not_found", exception.getError().key());
+        assertEquals(Map.of("id", applicationId.toString()), exception.getError().context());
+        verify(applicationAccountRightViewRepository, never()).findAll(
+            ArgumentMatchers.<Specification<ApplicationAccountRightView>>any(), ArgumentMatchers.any(Pageable.class));
     }
 }

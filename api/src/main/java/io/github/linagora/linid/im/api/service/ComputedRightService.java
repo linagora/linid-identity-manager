@@ -29,6 +29,9 @@ package io.github.linagora.linid.im.api.service;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightView;
 import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightView;
+import io.github.linagora.linid.im.api.persistence.model.ApplicationAccountRightViewQueryFilterDto;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -54,5 +57,29 @@ public interface ComputedRightService {
         UserPrincipal userPrincipal,
         UUID accountId,
         AccountApplicationRightViewQueryFilterDto filters,
+        Pageable pageable);
+
+    /**
+     * Retrieves the accounts with computed rights on an application, with these rights but without the claims.
+     *
+     * @param userPrincipal the authenticated user
+     * @param applicationId the application UUID
+     * @param filters       generated filter DTO from query parameters
+     * @param roles         application roles, an account holding any of them matching; blank values are ignored, and
+     *                      no value keeps every account
+     * @param search        text to find in the external identifier, first name, last name or email, case ignored and
+     *                      matched literally; a null or blank text keeps every account
+     * @param pageable      pagination parameters
+     * @return a page of {@link ApplicationAccountRightView}
+     * @throws io.github.linagora.linid.im.corelib.exception.ApiException with status {@code 404} when the application
+     *                                                                    does not exist or the caller does not read
+     *                                                                    the computed rights on it
+     */
+    Page<ApplicationAccountRightView> findAllByApplicationId(
+        UserPrincipal userPrincipal,
+        UUID applicationId,
+        ApplicationAccountRightViewQueryFilterDto filters,
+        List<String> roles,
+        String search,
         Pageable pageable);
 }

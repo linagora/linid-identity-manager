@@ -17,6 +17,24 @@ $$ LANGUAGE sql;
 
 COMMENT ON FUNCTION reads_account_rights(UUID) IS 'Returns true when the account calling the API reads the computed rights of the account: the account itself, the SUPER_ADMIN, the accounts administrators and auditors, and the managers of an organizational unit the account is attached to, or of one of its ancestors; false otherwise and when no context is set.';
 
+-- The computed rights on an application are read, from the application side, by the SUPER_ADMIN, the applications
+-- administrators and auditors and the managers of the application, as the computed_rights_select policy. This function
+-- answers for one application, for the API to refuse the others; the policy keeps its own copy of the predicate,
+-- written with subqueries that PostgreSQL evaluates once per query rather than once per row.
+CREATE OR REPLACE FUNCTION reads_application_rights(target UUID)
+    RETURNS BOOLEAN
+    STABLE
+    SET search_path = public, pg_temp
+AS
+$$
+-- VARIADIC ARRAY: see can_search_accounts().
+SELECT is_super_admin()
+    OR has_global_role(VARIADIC ARRAY ['APPLICATIONS_ADMIN', 'APPLICATIONS_AUDITOR'])
+    OR target IN (SELECT managed_applications())
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION reads_application_rights(UUID) IS 'Returns true when the account calling the API reads the computed rights on the application from the application side: the SUPER_ADMIN, the applications administrators and auditors, and the managers of the application; false otherwise and when no context is set.';
+
 -- Row-level security filters rows, not columns: a manager of an account reads its computed rights, but not always the
 -- applications they are computed for, and nobody reads the payloads of the accounts. This function gives, for one
 -- computed right, the code and name of its application and whether it is outdated, without exposing the rest of the

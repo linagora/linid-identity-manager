@@ -1,5 +1,5 @@
 -- Row-level security of the organizational units and of their status, relations and accounts; the policies of their
--- managers are in V41__create_policies_managers.sql. The OU administrator creates and deletes the organizational units
+-- managers are in V42__create_policies_managers.sql. The OU administrator creates and deletes the organizational units
 -- and is the only one, with the SUPER_ADMIN, to change their hierarchy; an OU manager updates the organizational units
 -- they manage, with their descendants, changes their status and attaches accounts to them. The policies call the
 -- helpers without argument in a subquery, so that PostgreSQL evaluates them once per query, not once per row. An UPDATE

@@ -61,7 +61,24 @@ COMMENT ON INDEX idx_computed_rights_app_id IS 'Index on application identifier 
 COMMENT ON TRIGGER tg_computed_rights_set_update_date ON computed_rights IS 'Trigger that invokes the update_timestamp() function before each UPDATE to automatically set update_date to NOW().';
 COMMENT ON TRIGGER tg_computed_rights_audit ON computed_rights IS 'Trigger that invokes f_audit() after every INSERT, UPDATE or DELETE on computed_rights to record the change, with the related account and application (without its script, claims template and configuration), in the audit table.';
 
--- An accounts administrator reads the applications linked to accounts without reading the computed rights themselves.
+-- The rights of a pair are outdated when one of the three checksums used by their computation changed since: shared by
+-- account_computed_rights_view, which selects the pairs to compute, and by the views reading the computed rights.
+CREATE OR REPLACE FUNCTION computed_rights_outdated(rights computed_rights, payload TEXT, script TEXT,
+                                                    claims_template TEXT)
+    RETURNS BOOLEAN
+    -- No SET clause: PostgreSQL inlines the function in the queries of the views, which then cost no call per row.
+    IMMUTABLE
+AS
+$$
+SELECT rights.payload_checksum IS DISTINCT FROM payload
+    OR rights.script_checksum IS DISTINCT FROM script
+    OR rights.claims_template_checksum IS DISTINCT FROM claims_template
+$$ LANGUAGE sql;
+
+COMMENT ON FUNCTION computed_rights_outdated(computed_rights, TEXT, TEXT, TEXT) IS 'Returns true when the payload checksum of the account, or the script or claims template checksum of the application, differs from the one stored by the last successful computation of the rights, a NULL checksum included; false when the three are unchanged.';
+
+-- An accounts administrator reads the applications linked to accounts: the policies read them through this function,
+-- whatever the row-level security of computed_rights lets the caller read.
 -- ROWS 10: without it, PostgreSQL estimates 1000 rows, and the policies that call this function make every list query
 -- look costly enough to be JIT-compiled, which takes far longer than the query itself.
 CREATE OR REPLACE FUNCTION applications_with_accounts()

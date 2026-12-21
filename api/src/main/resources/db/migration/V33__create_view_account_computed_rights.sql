@@ -11,9 +11,8 @@ SELECT
     applications.claims_template_checksum,
     (account_payloads.act_id IS NOT NULL
         AND (computed_rights.cpr_id IS NULL
-            OR computed_rights.payload_checksum IS DISTINCT FROM account_payloads.checksum
-            OR computed_rights.script_checksum IS DISTINCT FROM applications.script_checksum
-            OR computed_rights.claims_template_checksum IS DISTINCT FROM applications.claims_template_checksum)) AS to_compute
+            OR computed_rights_outdated(computed_rights, account_payloads.checksum, applications.script_checksum,
+                                        applications.claims_template_checksum))) AS to_compute
 FROM
     accounts
 CROSS JOIN applications

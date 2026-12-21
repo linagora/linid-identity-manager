@@ -1,9 +1,10 @@
 -- Row-level security of the applications and of their rules, roles and computed rights; the policies of their managers
--- are in V40__create_policies_managers.sql. The applications administrator creates the applications, manages their
+-- are in V41__create_policies_managers.sql. The applications administrator creates the applications, manages their
 -- lifecycle and deletes them, but only the SUPER_ADMIN and the managers of an application manage its rules and its
--- application roles; each user only reads their own computed rights. The policies call the helpers without argument in
--- a subquery, so that PostgreSQL evaluates them once per query, not once per row. An UPDATE policy without WITH CHECK
--- applies its USING clause to the new row too: a row cannot leave the caller's scope.
+-- application roles; the computed rights of an account are read by the account itself, the accounts administrators and
+-- auditors and its managers. The policies call the helpers without argument in a subquery, so that PostgreSQL evaluates
+-- them once per query, not once per row. An UPDATE policy without WITH CHECK applies its USING clause to the new row
+-- too: a row cannot leave the caller's scope.
 
 ALTER TABLE applications ENABLE ROW LEVEL SECURITY;
 
@@ -111,6 +112,8 @@ ALTER TABLE computed_rights ENABLE ROW LEVEL SECURITY;
 CREATE POLICY computed_rights_select ON computed_rights
     FOR SELECT
     USING ((SELECT is_super_admin())
-        OR act_id = (SELECT current_account_id()));
+        OR act_id = (SELECT current_account_id())
+        OR (SELECT has_global_role('ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR'))
+        OR act_id IN (SELECT managed_accounts()));
 
-COMMENT ON POLICY computed_rights_select ON computed_rights IS 'The SUPER_ADMIN reads every computed right; any user reads their own, whatever their global roles.';
+COMMENT ON POLICY computed_rights_select ON computed_rights IS 'The SUPER_ADMIN and the accounts administrators and auditors read every computed right; a manager reads the computed rights of the accounts attached to the organizational units they manage, with their descendants; any user reads their own, whatever their global roles. Same readers as reads_account_rights().';

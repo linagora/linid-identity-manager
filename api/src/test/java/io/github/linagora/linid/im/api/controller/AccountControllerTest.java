@@ -28,6 +28,7 @@ package io.github.linagora.linid.im.api.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
+import io.github.linagora.linid.im.api.model.account.AccountApplicationRightMapper;
 import io.github.linagora.linid.im.api.model.account.AccountDTO;
 import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountGroupMapper;
@@ -57,6 +59,7 @@ import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.Account;
+import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupView;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
@@ -66,6 +69,7 @@ import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProj
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AccountService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ComputedRightService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
@@ -115,6 +119,12 @@ class AccountControllerTest {
 
     @Mock
     private SyncApiService syncApiService;
+
+    @Mock
+    private ComputedRightService computedRightService;
+
+    @Mock
+    private AccountApplicationRightMapper accountApplicationRightMapper;
 
     @InjectMocks
     private AccountController accountController;
@@ -583,5 +593,20 @@ class AccountControllerTest {
         assertNotNull(response.getBody());
         assertEquals(entity.getId(), response.getBody().getId());
         verify(accountService).updateValidity(userPrincipal, id, record);
+    }
+
+    @Test
+    @DisplayName("Should return the computed rights of the account with the status resolved from the page")
+    void testFindAllApplications() {
+        var accountId = UUID.randomUUID();
+        var filters = new AccountApplicationRightViewQueryFilterDto();
+        var resolved = ResponseEntity.ok(new PageImpl<>(List.<Object>of()));
+        when(computedRightService.findAllByAccountId(userPrincipal, accountId, filters, Pageable.unpaged()))
+            .thenReturn(new PageImpl<>(List.of()));
+        when(pagedResponseStatusResolver.resolve(any())).thenAnswer(invocation -> resolved);
+
+        var response = accountController.findAllApplications(userPrincipal, accountId, filters, Pageable.unpaged());
+
+        assertSame(resolved, response);
     }
 }

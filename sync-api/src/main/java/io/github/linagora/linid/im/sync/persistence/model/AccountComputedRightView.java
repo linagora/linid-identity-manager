@@ -26,11 +26,13 @@
 
 package io.github.linagora.linid.im.sync.persistence.model;
 
+import io.hypersistence.utils.hibernate.type.array.ListArrayType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -38,6 +40,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.Type;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -88,10 +91,21 @@ public class AccountComputedRightView {
     private String applicationCode;
 
     /**
-     * Template used to render the claims of the application from the OPA result.
+     * Template used to render the specific claims of the application from the OPA result, added after the claims of
+     * its scopes.
      */
     @Column(name = "claims_template")
     private String claimsTemplate;
+
+    /**
+     * Standard OpenID Connect scopes of the application, in their order. Each one adds the claims rendered from its
+     * template of the {@code sync-data.job.scopes} configuration. Always holds {@code openid}, which gives the
+     * {@code sub}.
+     */
+    // Not @JdbcTypeCode(SqlTypes.ARRAY): Hibernate would reuse the JSON type of the other List<String> fields
+    @Column(name = "scopes", columnDefinition = "text[]")
+    @Type(ListArrayType.class)
+    private List<String> scopes;
 
     /**
      * Payload of the account, used as OPA input. {@code null} when the payload of the account was never built.
@@ -114,7 +128,7 @@ public class AccountComputedRightView {
     private String scriptChecksum;
 
     /**
-     * Checksum of the claims template of the application, stored with the result of the computation.
+     * Checksum of the scopes and the claims template of the application, stored with the result of the computation.
      */
     @Column(name = "claims_template_checksum")
     private String claimsTemplateChecksum;

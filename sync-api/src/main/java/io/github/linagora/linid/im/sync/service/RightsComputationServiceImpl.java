@@ -35,15 +35,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Default implementation of {@link RightsComputationService}: evaluates the policy with {@link OpaService} and renders
- * the claims template with {@link JinjaService}.
+ * Default implementation of {@link RightsComputationService}: evaluates the policy with {@link OpaService}, renders the
+ * claims of the scopes of the application with {@link ScopeClaimsService}, and its specific claims template with
+ * {@link JinjaService}.
  *
- * <p>The claims template is rendered with the variables {@code payload}, the payload of the account, {@code allow} and
- * {@code roles}, returned by OPA. It is not validated when linid-api saves it: the rendered text must be a JSON object,
- * otherwise the pair is in error.</p>
+ * <p>The templates are rendered with the variables {@code payload}, the payload of the account, {@code allow} and
+ * {@code roles}, returned by OPA. The specific claims template is not validated when linid-api saves it: the rendered
+ * text must be a JSON object, otherwise the pair is in error.</p>
  */
 @Service
 public class RightsComputationServiceImpl implements RightsComputationService {
@@ -54,27 +59,40 @@ public class RightsComputationServiceImpl implements RightsComputationService {
     private final OpaService opaService;
 
     /**
-     * Service rendering the claims templates.
+     * Service rendering the specific claims templates.
      */
     private final JinjaService jinjaService;
 
     /**
-     * Mapper parsing the rendered claims, to check that they are a JSON object.
+     * Service rendering and checking the claims of the standard OpenID Connect scopes.
+     */
+    private final ScopeClaimsService scopeClaimsService;
+
+    /**
+     * Mapper writing the merged claims.
      */
     private final JsonMapper jsonMapper;
 
     /**
+     * Reader parsing the rendered specific claims, keeping their decimal numbers exactly as written.
+     */
+    private final ObjectReader claimsReader;
+
+    /**
      * Creates the service computing the rights of the pairs.
      *
-     * @param opaService   the service evaluating the policies of the applications
-     * @param jinjaService the service rendering the claims templates
-     * @param jsonMapper   the mapper parsing the rendered claims
+     * @param opaService         the service evaluating the policies of the applications
+     * @param jinjaService       the service rendering the specific claims templates
+     * @param scopeClaimsService the service rendering the claims of the scopes
+     * @param jsonMapper         the mapper parsing and writing the claims
      */
     public RightsComputationServiceImpl(final OpaService opaService, final JinjaService jinjaService,
-                                        final JsonMapper jsonMapper) {
+                                        final ScopeClaimsService scopeClaimsService, final JsonMapper jsonMapper) {
         this.opaService = opaService;
         this.jinjaService = jinjaService;
+        this.scopeClaimsService = scopeClaimsService;
         this.jsonMapper = jsonMapper;
+        this.claimsReader = jsonMapper.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     }
 
     @Override
@@ -93,27 +111,48 @@ public class RightsComputationServiceImpl implements RightsComputationService {
     }
 
     /**
-     * Renders the claims template of the application with the payload of the account and the OPA result, and checks
-     * that the rendered text is a JSON object.
+     * Renders the claims of the pair with the payload of the account and the OPA result.
      *
-     * <p>The rendered text is only checked, and stored as is: the {@code jsonb} column normalizes it, and keeps its
-     * numbers exactly as written.</p>
+     * <p>The claims of each scope are added in the order of the scopes, then the specific claims, which override the
+     * claims of the scopes with the same name. A specific claim without value is left out, and overrides nothing. The
+     * {@code sub} is checked again on the merged claims, since a specific claim can override it.</p>
      *
-     * @param pair   the pair, with the payload of the account and the claims template of the application
+     * @param pair   the pair, with the payload of the account, the scopes and the claims template of the application
      * @param result the OPA result of the pair
-     * @return the claims, as rendered
-     * @throws IllegalArgumentException when the rendered text is valid JSON but not an object, such as {@code null}
+     * @return the claims, as a JSON object
+     * @throws IllegalArgumentException when the claims of a scope are refused, when the specific claims template is
+     *                                  rendered as valid JSON that is not an object, such as {@code null}, or when it
+     *                                  overrides the {@code sub} of the scopes with an invalid one
      */
     private String claims(final AccountComputedRightView pair, final OpaResult result) {
         Map<String, Object> context = Map.of(
             "payload", pair.getPayload(),
             "allow", result.allow(),
             "roles", result.roles());
-        String claims = jinjaService.render(pair.getClaimsTemplate(), context);
-        if (!jsonMapper.readTree(claims).isObject()) {
+        ObjectNode claims = jsonMapper.createObjectNode();
+        for (String scope : pair.getScopes()) {
+            claims.setAll(scopeClaimsService.render(scope, context));
+        }
+        claims.setAll(specificClaims(jinjaService.render(pair.getClaimsTemplate(), context)));
+        scopeClaimsService.checkSub(claims);
+        return jsonMapper.writeValueAsString(claims);
+    }
+
+    /**
+     * Parses the rendered specific claims template, checks that it is a JSON object, and leaves out its claims rendered
+     * as {@code null} or as an empty string, like those of the scopes. The members of the objects are kept as rendered.
+     *
+     * @param claims the rendered specific claims template
+     * @return the specific claims that have a value
+     * @throws IllegalArgumentException when the rendered text is valid JSON but not an object, such as {@code null}
+     */
+    private ObjectNode specificClaims(final String claims) {
+        JsonNode node = claimsReader.readTree(claims);
+        if (!(node instanceof ObjectNode object)) {
             throw new IllegalArgumentException("The claims template is not rendered as a JSON object");
         }
-        return claims;
+        object.removeIf(value -> value.isNull() || value.isString() && value.stringValue().isEmpty());
+        return object;
     }
 
     /**

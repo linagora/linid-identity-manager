@@ -10,6 +10,8 @@ sync-data:
     mapping: |
       {
         "external_id": {{ accounts.external_id | tojson }},
+        "firstname": {{ accounts.firstname | tojson }},
+        "lastname": {{ accounts.lastname | tojson }},
         "email": {{ accounts.email | tojson }},
         "organizational_units": {{ account_payload_view.organizational_units | tojson }},
         "groups": {{ account_payload_view.groups | tojson }}

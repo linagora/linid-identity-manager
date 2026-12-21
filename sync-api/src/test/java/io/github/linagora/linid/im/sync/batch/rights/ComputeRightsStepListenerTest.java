@@ -104,8 +104,8 @@ class ComputeRightsStepListenerTest {
         + "without its stack trace")
     void testOnSkipInProcess() {
         var pair = new AccountComputedRightView(UUID.fromString("00000000-0000-4000-8000-000000000001"), "jdoe",
-            UUID.fromString("00000000-0000-4000-8000-0000000000a1"), "APP", "{}", Map.of(), "payload-checksum",
-            "script-checksum", "claims-template-checksum", true);
+            UUID.fromString("00000000-0000-4000-8000-0000000000a1"), "APP", "{}", List.of(), Map.of(),
+            "payload-checksum", "script-checksum", "claims-template-checksum", true);
 
         listener.onSkipInProcess(pair, new RightsComputationException("Unable to compute the rights of the pair",
             new IllegalStateException("Unclosed tag")));

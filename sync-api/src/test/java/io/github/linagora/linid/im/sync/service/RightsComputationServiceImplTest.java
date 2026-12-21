@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -65,6 +67,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.ResourceAccessException;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: RightsComputationServiceImpl")
@@ -79,6 +82,8 @@ class RightsComputationServiceImplTest {
 
     private static final Set<String> ROLE_NAMES = Set.of("Administrator", "Reader");
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private final Logger alertLogger = (Logger) LoggerFactory.getLogger(AlertService.class);
 
     @Mock
@@ -87,16 +92,20 @@ class RightsComputationServiceImplTest {
     @Mock
     private JinjaService jinjaService;
 
+    @Mock
+    private ScopeClaimsService scopeClaimsService;
+
     private ListAppender<ILoggingEvent> alertAppender;
 
     private RightsComputationServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new RightsComputationServiceImpl(opaService, jinjaService, JsonMapper.builder().build());
+        service = new RightsComputationServiceImpl(opaService, jinjaService, scopeClaimsService, JSON);
         alertAppender = new ListAppender<>();
         alertAppender.start();
         alertLogger.addAppender(alertAppender);
+        lenient().when(scopeClaimsService.render(eq("openid"), any())).thenReturn(object("{\"sub\": \"jdoe\"}"));
     }
 
     @AfterEach
@@ -106,7 +115,7 @@ class RightsComputationServiceImplTest {
 
     @Test
     @DisplayName("compute should give the OPA result and the claims rendered with the payload, the allow and the "
-        + "roles, kept as rendered, without alert")
+        + "roles, keeping its numbers exactly as written, without alert")
     void testCompute() {
         var pair = pair();
         var claims = "{ \"sub\": \"jdoe\", \"roles\": [\"Administrator\"], \"level\": 1.0000000000000000001 }\n";
@@ -117,7 +126,8 @@ class RightsComputationServiceImplTest {
 
         var result = service.compute(pair, ROLE_NAMES);
 
-        assertEquals(new ComputedRightRecord(true, List.of("Administrator"), claims), result);
+        assertEquals(new ComputedRightRecord(true, List.of("Administrator"),
+            "{\"sub\":\"jdoe\",\"roles\":[\"Administrator\"],\"level\":1.0000000000000000001}"), result);
         assertTrue(alertAppender.list.isEmpty());
     }
 
@@ -130,7 +140,7 @@ class RightsComputationServiceImplTest {
         when(jinjaService.render(CLAIMS_TEMPLATE, Map.of("payload", PAYLOAD, "allow", allow, "roles", roles)))
             .thenReturn("{\"sub\": \"jdoe\"}");
 
-        assertEquals(new ComputedRightRecord(allow, roles, "{\"sub\": \"jdoe\"}"), service.compute(pair, ROLE_NAMES));
+        assertEquals(new ComputedRightRecord(allow, roles, "{\"sub\":\"jdoe\"}"), service.compute(pair, ROLE_NAMES));
         assertTrue(alertAppender.list.isEmpty());
     }
 
@@ -143,7 +153,7 @@ class RightsComputationServiceImplTest {
         when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, roles));
         when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn("{\"sub\": \"jdoe\"}");
 
-        assertEquals(new ComputedRightRecord(true, roles, "{\"sub\": \"jdoe\"}"), service.compute(pair, ROLE_NAMES));
+        assertEquals(new ComputedRightRecord(true, roles, "{\"sub\":\"jdoe\"}"), service.compute(pair, ROLE_NAMES));
 
         assertEquals(1, alertAppender.list.size());
         var alert = alertAppender.list.getFirst();
@@ -160,7 +170,7 @@ class RightsComputationServiceImplTest {
         when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenThrow(cause);
 
         assertSame(cause, rightsComputationException().getCause());
-        verifyNoInteractions(jinjaService);
+        verifyNoInteractions(jinjaService, scopeClaimsService);
     }
 
     @Test
@@ -174,7 +184,7 @@ class RightsComputationServiceImplTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"not json", "", "null", "[\"Administrator\"]", "{\"sub\": \"jdoe\"} {}"})
+    @ValueSource(strings = {"not json", "", "null", "\"jdoe\"", "[\"Administrator\"]", "{\"sub\": \"jdoe\"} {}"})
     @DisplayName("compute should throw a RightsComputationException, without raising the unknownRole alert, when the "
         + "claims are not rendered as a JSON object")
     void testCompute_invalidClaims(final String claims) {
@@ -182,6 +192,88 @@ class RightsComputationServiceImplTest {
         when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn(claims);
 
         assertNotNull(rightsComputationException().getCause());
+    }
+
+    @Test
+    @DisplayName("compute should merge the claims of the scopes, in their order, then the specific claims, which "
+        + "override them, keeping the numbers of the specific claims exactly as written")
+    void testCompute_mergesScopesThenSpecific() {
+        var pair = pair(List.of("openid", "email"));
+        var context = Map.<String, Object>of("payload", PAYLOAD, "allow", true, "roles", List.of("Reader"));
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of("Reader")));
+        when(scopeClaimsService.render("openid", context)).thenReturn(object("{\"sub\": \"jdoe\"}"));
+        when(scopeClaimsService.render("email", context))
+            .thenReturn(object("{\"email\": \"a@b.c\", \"email_verified\": true}"));
+        when(jinjaService.render(CLAIMS_TEMPLATE, context))
+            .thenReturn("{ \"email_verified\": false, \"roles\": [\"Reader\"], \"level\": 1.0000000000000000001 }");
+
+        var result = service.compute(pair, ROLE_NAMES);
+
+        assertTrue(result.allow());
+        assertEquals(List.of("Reader"), result.roles());
+        assertEquals("{\"sub\":\"jdoe\",\"email\":\"a@b.c\",\"email_verified\":false,\"roles\":[\"Reader\"],"
+            + "\"level\":1.0000000000000000001}", result.claims());
+        assertTrue(alertAppender.list.isEmpty());
+    }
+
+    @Test
+    @DisplayName("compute should leave out the specific claims rendered as null or as an empty string, "
+        + "keeping the other values and the members of the objects")
+    void testCompute_leavesOutSpecificClaimsWithoutValue() {
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of()));
+        when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn("{ \"team\": null, \"department\": \"\", "
+            + "\"admin\": false, \"level\": 0, \"roles\": [], \"unit\": { \"code\": null } }");
+
+        assertEquals("{\"sub\":\"jdoe\",\"admin\":false,\"level\":0,\"roles\":[],\"unit\":{\"code\":null}}",
+            service.compute(pair(), ROLE_NAMES).claims());
+    }
+
+    @Test
+    @DisplayName("compute should keep the claims of the scopes when the specific claims of the same name have no value")
+    void testCompute_specificClaimWithoutValueOverridesNothing() {
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of()));
+        when(scopeClaimsService.render(eq("email"), any())).thenReturn(object("{\"email\": \"a@b.c\"}"));
+        when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn("{ \"sub\": null, \"email\": \"\" }");
+
+        assertEquals("{\"sub\":\"jdoe\",\"email\":\"a@b.c\"}",
+            service.compute(pair(List.of("openid", "email")), ROLE_NAMES).claims());
+    }
+
+    @Test
+    @DisplayName("compute should throw a RightsComputationException when a specific claim overrides the sub of the "
+        + "scopes with an invalid one")
+    void testCompute_invalidSpecificSub() {
+        var cause = new IllegalArgumentException("The 'sub' claim is not a string");
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of()));
+        when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn("{ \"sub\": 42 }");
+        doThrow(cause).when(scopeClaimsService).checkSub(object("{\"sub\": 42}"));
+
+        assertSame(cause, rightsComputationException(pair(List.of("openid"))).getCause());
+    }
+
+    @Test
+    @DisplayName("compute should throw a RightsComputationException, without raising the unknownRole alert, when the "
+        + "claims of a scope are refused")
+    void testCompute_scopeError() {
+        var pair = pair(List.of("openid", "profile"));
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of("Ghost")));
+        when(scopeClaimsService.render(eq("profile"), any()))
+            .thenThrow(new IllegalArgumentException("Claim email is not a claim of scope profile"));
+
+        var cause = rightsComputationException(pair).getCause();
+
+        assertTrue(cause.getMessage().contains("profile"));
+    }
+
+    @Test
+    @DisplayName("compute should check the sub of every pair, even one read without scope")
+    void testCompute_checksSubWithoutScope() {
+        var cause = new IllegalArgumentException("The scope 'openid' gives no 'sub' claim, which is required");
+        when(opaService.evaluate(APPLICATION_CODE, PAYLOAD)).thenReturn(new OpaResult(true, List.of()));
+        when(jinjaService.render(eq(CLAIMS_TEMPLATE), any())).thenReturn("{}");
+        doThrow(cause).when(scopeClaimsService).checkSub(object("{}"));
+
+        assertSame(cause, rightsComputationException(pair(List.of())).getCause());
     }
 
     @Test
@@ -209,16 +301,35 @@ class RightsComputationServiceImplTest {
      * and gives the exception.
      */
     private RightsComputationException rightsComputationException() {
-        var exception = assertThrows(RightsComputationException.class, () -> service.compute(pair(), ROLE_NAMES));
+        return rightsComputationException(pair());
+    }
+
+    /**
+     * Computes the given pair, checks that it throws a RightsComputationException naming the pair without raising any
+     * alert, and gives the exception.
+     */
+    private RightsComputationException rightsComputationException(final AccountComputedRightView pair) {
+        var exception = assertThrows(RightsComputationException.class, () -> service.compute(pair, ROLE_NAMES));
 
         assertEquals("Unable to compute the rights of the pair account=jdoe, application=APP", exception.getMessage());
         assertTrue(alertAppender.list.isEmpty());
         return exception;
     }
 
+    /**
+     * Gives a pair whose application only has the scope openid.
+     */
     private static AccountComputedRightView pair() {
+        return pair(List.of("openid"));
+    }
+
+    private static AccountComputedRightView pair(final List<String> scopes) {
         return new AccountComputedRightView(UUID.fromString("00000000-0000-4000-8000-000000000001"), "jdoe",
-            UUID.fromString("00000000-0000-4000-8000-0000000000a1"), APPLICATION_CODE, CLAIMS_TEMPLATE, PAYLOAD,
+            UUID.fromString("00000000-0000-4000-8000-0000000000a1"), APPLICATION_CODE, CLAIMS_TEMPLATE, scopes, PAYLOAD,
             "payload-checksum", "script-checksum", "claims-template-checksum", true);
+    }
+
+    private static ObjectNode object(final String json) {
+        return (ObjectNode) JSON.readTree(json);
     }
 }

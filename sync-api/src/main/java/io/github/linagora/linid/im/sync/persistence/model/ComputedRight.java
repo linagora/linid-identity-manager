@@ -89,7 +89,7 @@ public class ComputedRight {
     private List<String> roles;
 
     /**
-     * Claims rendered from the claims template of the application, as a JSON object.
+     * Claims of the account for the application, as a JSON object: the claims of its scopes, then its specific claims.
      */
     @Column(name = "claims", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
@@ -108,7 +108,7 @@ public class ComputedRight {
     private String scriptChecksum;
 
     /**
-     * Checksum of the application claims template used by the computation.
+     * Checksum of the scopes and the claims template of the application used by the computation.
      */
     @Column(name = "claims_template_checksum")
     private String claimsTemplateChecksum;

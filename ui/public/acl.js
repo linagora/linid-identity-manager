@@ -272,6 +272,16 @@ export default {
         managesOneOf(p, entity.organizationalUnitIds)
       );
     },
+    // Account of a row of the computed rights of an application: the link opens the page of the account for the users
+    // that canSeeAccount allows without the organizational units of the account, which the row does not give. A
+    // manager of one of these units sees the account as text
+    canSeeAccountOfComputedRight: ({ user, entity }) => {
+      const p = permissionsOf(user);
+      return (
+        (p.accountId !== '' && entity.accountId === p.accountId) ||
+        hasAnyRole(p, 'ACCOUNTS_ADMIN', 'ACCOUNTS_AUDITOR')
+      );
+    },
     // Account edition and lifecycle: the accounts administrator or a manager of one of the organizational units of the
     // account, never on an account holding an administrator role, except for the SUPER_ADMIN. The API gives this role
     // only to the users who could update the account, null to the others: an account without it is not editable

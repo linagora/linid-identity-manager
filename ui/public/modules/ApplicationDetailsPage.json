@@ -92,7 +92,14 @@
       "props": {
         "url": "/applications/{{ entity.id }}/recompute-rights",
         "method": "POST",
-        "disable": "{{ not entity.hasScript or not entity.deployedAt }}"
+        "disable": "{{ not entity.hasScript or not entity.deployedAt }}",
+        "waitForCompletion": {
+          "url": "/applications/{{ entity.id }}/recompute-rights",
+          "until": "{{ not status.running }}",
+          "interval": 5000,
+          "timeout": 1800000
+        },
+        "emitOnCompletion": "application-rights-recomputed"
       }
     },
     {
@@ -254,6 +261,128 @@
           "create": "/applications/{{ entity.id }}/managers",
           "delete": "/applications/{{ entity.id }}/managers/{{ item.accountId }}"
         }
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.content.after",
+      "plugin": "LinPulsar/GenericEditableTableCard",
+      "acl": ["canSeeApplication", "{{ entity.id }}"],
+      "props": {
+        "rowKey": "accountId",
+        "readOnly": true,
+        "enableActions": false,
+        "enableRowActions": false,
+        "i18nScope": "moduleApplicationDetailsPage.accounts",
+        "uiNamespace": "moduleApplicationDetailsPage.accounts",
+        "columns": [
+          {
+            "name": "lastname",
+            "label": "columns.lastname",
+            "field": "lastname",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "firstname",
+            "label": "columns.firstname",
+            "field": "firstname",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "externalId",
+            "label": "columns.externalId",
+            "field": "externalId",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "email",
+            "label": "columns.email",
+            "field": "email",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "status",
+            "label": "columns.status",
+            "field": "status",
+            "align": "left"
+          },
+          {
+            "name": "allow",
+            "label": "columns.allow",
+            "field": "allow",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "roles",
+            "label": "columns.roles",
+            "field": "accountId",
+            "align": "left",
+            "multiItem": true,
+            "itemPath": "entity.roles"
+          },
+          {
+            "name": "computedAt",
+            "label": "columns.computedAt",
+            "field": "computedAt",
+            "align": "left",
+            "sortable": true,
+            "formatter": "toDate",
+            "formatOptions": {
+              "formatKey": "application.dateTimeFormat"
+            }
+          },
+          {
+            "name": "outdated",
+            "label": "columns.outdated",
+            "field": "outdated",
+            "align": "left"
+          }
+        ],
+        "endpoints": {
+          "find": "/applications/{{ entity.id }}/accounts?allow=true"
+        },
+        "reloadOn": ["application-rights-recomputed"]
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.accounts.generic-editable-table-card.columns.lastname",
+      "plugin": "LinPulsar/EntityLink",
+      "props": {
+        "to": "/accounts/{{ entity.accountId }}",
+        "routeDependencies": ["entity.accountId"],
+        "acl": ["canSeeAccountOfComputedRight"]
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.accounts.generic-editable-table-card.columns.status",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "status",
+        "defaultValue": "UNKNOWN"
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.accounts.generic-editable-table-card.columns.allow",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "allow",
+        "defaultValue": "false"
+      }
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.accounts.generic-editable-table-card.columns.roles",
+      "plugin": "LinPulsar/EntityChip"
+    },
+    {
+      "zone": "moduleApplicationDetailsPage.accounts.generic-editable-table-card.columns.outdated",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "outdated",
+        "defaultValue": "false"
       }
     },
     {

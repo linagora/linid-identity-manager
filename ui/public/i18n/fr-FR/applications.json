@@ -514,7 +514,9 @@
               "confirmLoading": "Envoi...",
               "cancel": "Annuler"
             }
-          }
+          },
+          "completionError": "Impossible de savoir si le recalcul des droits est terminé.",
+          "completionTimeout": "Le recalcul des droits est toujours en cours : rechargez la page plus tard pour voir son résultat."
         }
       },
       "CreateFormDialog": {
@@ -590,6 +592,31 @@
         "description": "Description",
         "priority": "Priorité",
         "disabled": "Désactivée"
+      }
+    },
+    "accounts": {
+      "GenericEditableTableCard": {
+        "title": "Comptes",
+        "loadError": "Impossible de charger les comptes. Veuillez réessayer plus tard.",
+        "columns": {
+          "lastname": "Nom",
+          "firstname": "Prénom",
+          "externalId": "Identifiant externe",
+          "email": "E-mail",
+          "status": "Statut",
+          "allow": "Accès",
+          "roles": "Rôles",
+          "computedAt": "Calculés le",
+          "outdated": "Droits"
+        },
+        "EntityLink": {
+          "title": "{lastname}"
+        },
+        "GenericEntityTable": {
+          "noData": "Aucun compte n'a accès à cette application.",
+          "rowsPerPage": "Lignes par page :",
+          "paginationLabel": "{start}-{end} sur {total}"
+        }
       }
     }
   }

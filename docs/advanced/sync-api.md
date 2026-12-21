@@ -3,11 +3,12 @@
 ## 🎯 Purpose
 
 `sync-api` computes the rights of each account on each application: it evaluates the OPA policy of the application
-with the payload of the account, then renders the claims template of the application. The results are written in the
-`computed_rights` table of the LinId database.
+with the payload of the account, then renders the claims of the application: the claims of each of its scopes, then
+its specific claims template. The results are written in the `computed_rights` table of the LinId database.
 
 👉 See also: [sync-api README](../../sync-api/README.md) ·
 [`sync-data` configuration](../configuration/application/config-files.md#-account-payloads--sync-data) ·
+[claims of the scopes](../configuration/application/config-files.md#-claims-of-the-scopes--sync-datajobscopes) ·
 [advanced/policies](policies.md)
 
 ---
@@ -29,8 +30,8 @@ Every day at 2:00 UTC by default (`SYNC_CRON`), the cycle runs two steps:
 
 1. **Payloads**: builds the payload of each account, by chunks of `SYNC_PAYLOAD_CHUNK_SIZE` accounts. Only the changed
    payloads are written.
-2. **Rights**: computes the new account and application pairs, and those whose payload, policy or claims template
-   changed, by chunks of `SYNC_COMPUTE_CHUNK_SIZE` pairs.
+2. **Rights**: computes the new account and application pairs, and those whose payload, policy, scopes or claims
+   template changed, by chunks of `SYNC_COMPUTE_CHUNK_SIZE` pairs.
 
 * Each chunk is written in its own transaction.
 * The rights are not computed when the payload build fails.
@@ -59,7 +60,7 @@ linid-api relays the recompute buttons and the status of the cycle to `sync-api`
   buttons of the interface wait for it to become `false` before reloading the computed rights. It is read from the
   lock of the recomputation, keyed by the hash code of the identifier: an account or application sharing this hash code
   is seen as running too. linid-api answers `404` to a caller who cannot read the account or the application.
-* As in the cycle, only the pairs whose payload, policy or claims template changed are computed.
+* As in the cycle, only the pairs whose payload, policy, scopes or claims template changed are computed.
 * An instance runs `core-size` recomputations and queues `queue-capacity` more at most (`spring.task.execution.pool.*`
   of `application.yaml`, 8 and 16 by default): beyond that, it answers `503`.
 
@@ -77,9 +78,9 @@ linid-api returns the rights computed for an account, or on an application:
 Each right gives the application (`applicationId`, `code`, `name`), the access (`allow`), the application roles
 (`roles`), the date of the last successful computation (`computedAt`) and `outdated`:
 
-* `outdated` is `true` when the payload of the account, the script or the claims template of the application changed
-  since that computation (same checksums as `account_computed_rights_view.to_compute`): the rights shown are those of
-  the previous version, until the next cycle or a recomputation.
+* `outdated` is `true` when the payload of the account, the script, the scopes or the claims template of the
+  application changed since that computation (same checksums as `account_computed_rights_view.to_compute`): the rights
+  shown are those of the previous version, until the next cycle or a recomputation.
 * An application never computed for the account is not listed.
 * The list of an account filters on `allow`, `name`, `code` and `outdated`, and sorts on `name` (default), `code`,
   `allow` or `computedAt`, then by name.
@@ -111,6 +112,23 @@ the same work twice, or from writing the same account at the same time:
 | Two processings (cycle or recomputations) reach the same account | The second waits until the first has written the account, and fails if this wait exceeds `SYNC_LOCK_TIMEOUT`                                                                                      |
 | A process of an instance is killed                               | Its locks are released at once, or within `client_connection_check_interval` if it was waiting for a lock                                                                                         |
 | The host or the network of an instance is lost                   | Its locks are released at `SYNC_LOCK_TIMEOUT` if it was waiting for a lock, otherwise they stay held until the TCP keepalive of PostgreSQL detects it, 2 h 11 by default (see `tcp_keepalives_*`) |
+
+---
+
+## 🪪 Claims of the scopes
+
+The claims of the five standard OpenID Connect scopes come from the templates of `sync-data.job.scopes`: defaults in
+`application.yaml`, each of them overridable from `EXTERNAL_CONFIGURATION`. They are checked against OpenID Connect
+Core 1.0 for each pair, and at startup:
+
+* `sync-api` does not start when a standard scope has no template, when another scope is configured, or when a template
+  gives no JSON object, or a claim outside its scope or of the wrong type. The error names the scope and the claim.
+* For each pair, a scope template breaking these rules, or an `openid` template without a valid `sub`, puts the pair in
+  error (`pairError`).
+* A change of a template is not detected: the claims already computed are kept until the payload of the account, or
+  the scopes, the policy or the specific claims template of the application change.
+
+👉 Rules and defaults: [application/config-files](../configuration/application/config-files.md#-claims-of-the-scopes--sync-datajobscopes)
 
 ---
 

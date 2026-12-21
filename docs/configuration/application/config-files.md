@@ -587,11 +587,12 @@ EXTERNAL_CONFIGURATION=/app/extra-configuration.yaml
 `EXTERNAL_CONFIGURATION` (`docker/dev/resources/sync-config.yaml` in dev, `docker/e2e/resources/sync/sync-config.yaml`
 in E2E):
 
-| Key                                                | Default  | Description                                                        |
-| -------------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `sync-data.job.sources`                            | —        | Sources read to build the payloads, by name                        |
-| `sync-data.job.sources.<source>.account-id-column` | `act_id` | Column of the source holding the `act_id` of the account           |
-| `sync-data.job.mapping`                            | —        | JSON template of the payload, whose values are Jinjava expressions |
+| Key                                                | Default                | Description                                                                                                          |
+| -------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `sync-data.job.sources`                            | —                      | Sources read to build the payloads, by name                                                                          |
+| `sync-data.job.sources.<source>.account-id-column` | `act_id`               | Column of the source holding the `act_id` of the account                                                             |
+| `sync-data.job.mapping`                            | —                      | JSON template of the payload, whose values are Jinjava expressions                                                   |
+| `sync-data.job.scopes.<scope>`                     | see `application.yaml` | JSON template of the claims added by a scope, see [Claims of the scopes](#-claims-of-the-scopes--sync-datajobscopes) |
 
 ```yaml
 sync-data:
@@ -604,6 +605,8 @@ sync-data:
     mapping: |
       {
         "external_id": {{ accounts.external_id | tojson }},
+        "firstname": {{ accounts.firstname | tojson }},
+        "lastname": {{ accounts.lastname | tojson }},
         "email": {{ accounts.email | tojson }},
         "organizational_units": {{ account_payload_view.organizational_units | tojson }},
         "groups": {{ account_payload_view.groups | tojson }}
@@ -615,6 +618,8 @@ Payload built for an account:
 ```json
 {
   "external_id": "jdoe",
+  "firstname": "John",
+  "lastname": "Doe",
   "email": "jdoe@example.com",
   "organizational_units": ["Paris", "R&D"],
   "groups": ["DEV", "RND"]
@@ -628,7 +633,9 @@ Payload built for an account:
 * A multi-valued attribute is a PostgreSQL array, sorted and without duplicates, so that an unchanged account keeps the
   same payload.
 * Every value is inserted with the `tojson` filter, without quotes.
-* The `mapping` provides the `external_id` and `email` keys, read by the claims template of the LINID application.
+* The `mapping` provides the `external_id` and `email` keys, read by the claims template of the LINID application and
+  by the default templates of the `openid` and `email` scopes, and the `firstname` and `lastname` keys, read by the
+  default template of the `profile` scope.
 * Only the changed payloads are written, in the `account_payloads` table.
 
 👉 Errors and alerts: [advanced/sync-api](../../advanced/sync-api.md#-alerts)
@@ -638,8 +645,12 @@ Payload built for an account:
 ## 🎫 Claims Template
 
 For each account and each deployed application, `sync-api` evaluates the OPA policy of the application with the
-payload of the account, then renders the claims template of the application. The result is stored in the
-`computed_rights` table.
+payload of the account, then renders the claims of the application: the claims of each of its scopes, in the order of
+its scopes (see [Claims of the scopes](#-claims-of-the-scopes--sync-datajobscopes)), then its specific claims template.
+A later claim overrides an earlier one with the same name, so the specific template can override a standard claim. The
+result is stored in the `computed_rights` table.
+
+The templates of the scopes and the specific template are rendered with these variables:
 
 | Variable  | Content                                                         |
 | --------- | --------------------------------------------------------------- |
@@ -647,16 +658,77 @@ payload of the account, then renders the claims template of the application. The
 | `allow`   | `allow` returned by OPA, `true` or `false`                      |
 | `roles`   | Roles returned by OPA, a sorted list of role names              |
 
+Specific claims template of an application with the `openid`, `profile` and `email` scopes:
+
 ```jinja
 {
-  "sub": {{ payload.external_id | tojson }},
-  "email": {{ payload.email | tojson }},
   "roles": {{ roles | tojson }}
 }
 ```
 
 * As in the `mapping`, every value is inserted with the `tojson` filter, and the rendered text must be a JSON object.
-* The template is not checked when the application is saved: an error only shows as a `pairError` alert.
+* The specific template holds any claim: it is not checked against OpenID Connect, nor when the application is saved.
+  An error only shows as a `pairError` alert.
+* A specific claim rendered as `null` or as an empty string is left out, and does not override the claim of a scope with
+  the same name. The members of a claim that is a JSON object are kept as rendered.
+* A specific claim can only override `sub` with a string of at most 255 ASCII characters: any other value puts the pair
+  in error.
+
+---
+
+## 🪪 Claims of the Scopes — `sync-data.job.scopes`
+
+The scopes of an application are standard scopes of OpenID Connect Core 1.0 (5.4): `openid`, `profile`, `email`,
+`address` and `phone`. Every application holds `openid`. Each scope adds the claims rendered from its template, set
+once per deployment. The defaults of `sync-api`'s `application.yaml` read the keys of the payload `mapping` above. The
+file of `EXTERNAL_CONFIGURATION` can override any of them, and the others keep their default.
+
+```yaml
+sync-data:
+  job:
+    scopes:
+      openid: |
+        { "sub": {{ payload.external_id | tojson }} }
+      profile: |
+        {
+          "name": {{ ((payload.firstname or '') ~ ' ' ~ (payload.lastname or '')) | trim | tojson }},
+          "given_name": {{ payload.firstname | tojson }},
+          "family_name": {{ payload.lastname | tojson }}
+        }
+      email: |
+        {% if payload.email %}{ "email": {{ payload.email | tojson }}, "email_verified": true }{% else %}{}{% endif %}
+      address: |
+        { "address": {{ payload.address | tojson }} }
+      phone: |
+        { "phone_number": {{ payload.phone_number | tojson }} }
+```
+
+The template of a scope may only give the claims of its scope (OpenID Connect Core 1.0, 5.4), each of its type (5.1):
+
+| Scope     | Claims                                                                                                                                                                           | Type                                                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `openid`  | `sub`, required                                                                                                                                                                  | string, at most 255 ASCII characters                                                                                           |
+| `profile` | `name`, `family_name`, `given_name`, `middle_name`, `nickname`, `preferred_username`, `profile`, `picture`, `website`, `gender`, `birthdate`, `zoneinfo`, `locale`, `updated_at` | string; `updated_at`: number (seconds since the epoch)                                                                         |
+| `email`   | `email`, `email_verified`                                                                                                                                                        | string; `email_verified`: boolean                                                                                              |
+| `address` | `address`                                                                                                                                                                        | JSON object whose members are among `formatted`, `street_address`, `locality`, `region`, `postal_code`, `country`, all strings |
+| `phone`   | `phone_number`, `phone_number_verified`                                                                                                                                          | string; `phone_number_verified`: boolean                                                                                       |
+
+* A claim rendered as `null` or as an empty string is left out, and so is such a member of `address`; an `address`
+  left without member is left out too. With the defaults, an account without email gets neither `email` nor
+  `email_verified`, and a payload without `address` gives no `address` claim, not `"address": null`.
+* `address` and `phone` read `payload.address`, a JSON object of the members above, and `payload.phone_number`: they
+  give nothing until the `mapping` provides these keys.
+* The default `email_verified: true` asserts that the email addresses held by LinId are verified: a deployment that
+  does not verify them sets it to `false`.
+* A change of a template only applies to the claims computed afterwards. No checksum covers the templates of the
+  scopes: the claims already computed are kept, are not shown as `outdated`, and the recomputations skip them. To apply
+  the change to an application, save its specific claims template with any change, such as an added space, then
+  recompute its rights.
+* A template that gives another claim, a claim of the wrong type, or no JSON object, or an `openid` template without a
+  valid `sub`, puts the pair in error: `pairError` alert naming the scope and the claim.
+* `sync-api` does not start when a standard scope has no template, when another scope is configured, or when a
+  template, rendered with an empty payload, `allow` false and no roles, breaks these rules. The `sub` is only checked
+  for each pair, since the empty payload has none.
 
 ---
 

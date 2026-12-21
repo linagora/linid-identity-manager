@@ -67,7 +67,13 @@
       "plugin": "LinPulsar/ConfirmDialogButton",
       "props": {
         "url": "/accounts/{{ entity.id }}/recompute-rights",
-        "method": "POST"
+        "method": "POST",
+        "waitForCompletion": {
+          "url": "/accounts/{{ entity.id }}/recompute-rights",
+          "until": "{{ not status.running }}",
+          "timeout": 1800000
+        },
+        "emitOnCompletion": "account-rights-recomputed"
       }
     },
     {
@@ -799,6 +805,83 @@
         "endpoints": {
           "find": "/accounts/{{ entity.id }}/groups?sort=name,asc"
         }
+      }
+    },
+    {
+      "zone": "moduleAccountDetailsPage.content.after",
+      "plugin": "LinPulsar/GenericEditableTableCard",
+      "props": {
+        "rowKey": "applicationId",
+        "readOnly": true,
+        "enableActions": false,
+        "enableRowActions": false,
+        "i18nScope": "moduleAccountDetailsPage.applications",
+        "uiNamespace": "moduleAccountDetailsPage.applications",
+        "columns": [
+          {
+            "name": "name",
+            "label": "columns.name",
+            "field": "name",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "allow",
+            "label": "columns.allow",
+            "field": "allow",
+            "align": "left",
+            "sortable": true
+          },
+          {
+            "name": "roles",
+            "label": "columns.roles",
+            "field": "applicationId",
+            "align": "left",
+            "multiItem": true,
+            "itemPath": "entity.roles"
+          },
+          {
+            "name": "computedAt",
+            "label": "columns.computedAt",
+            "field": "computedAt",
+            "align": "left",
+            "sortable": true,
+            "formatter": "toDate",
+            "formatOptions": {
+              "formatKey": "application.dateTimeFormat"
+            }
+          },
+          {
+            "name": "outdated",
+            "label": "columns.outdated",
+            "field": "outdated",
+            "align": "left"
+          }
+        ],
+        "endpoints": {
+          "find": "/accounts/{{ entity.id }}/applications?allow=true"
+        },
+        "reloadOn": ["account-rights-recomputed"]
+      }
+    },
+    {
+      "zone": "moduleAccountDetailsPage.applications.generic-editable-table-card.columns.allow",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "allow",
+        "defaultValue": "false"
+      }
+    },
+    {
+      "zone": "moduleAccountDetailsPage.applications.generic-editable-table-card.columns.roles",
+      "plugin": "LinPulsar/EntityChip"
+    },
+    {
+      "zone": "moduleAccountDetailsPage.applications.generic-editable-table-card.columns.outdated",
+      "plugin": "LinPulsar/StatusBadge",
+      "props": {
+        "valueKey": "outdated",
+        "defaultValue": "false"
       }
     }
   ],

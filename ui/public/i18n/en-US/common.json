@@ -52,6 +52,14 @@
     "ACTIVE": "Active",
     "INACTIVE": "Inactive",
     "SUSPENDED": "Suspended",
-    "UNKNOWN": "Unknown"
+    "UNKNOWN": "Unknown",
+    "allow": {
+      "true": "Allowed",
+      "false": "Denied"
+    },
+    "outdated": {
+      "true": "Outdated",
+      "false": "Up to date"
+    }
   }
 }

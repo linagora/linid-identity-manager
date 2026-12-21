@@ -89,6 +89,35 @@
         "color": "green-7",
         "align": "middle"
       }
+    },
+    "allow": {
+      "true": {
+        "q-badge": {
+          "color": "positive",
+          "align": "middle"
+        }
+      },
+      "false": {
+        "q-badge": {
+          "color": "negative",
+          "align": "middle"
+        }
+      }
+    },
+    "outdated": {
+      "true": {
+        "q-badge": {
+          "color": "warning",
+          "align": "middle"
+        }
+      },
+      "false": {
+        "q-badge": {
+          "color": "grey",
+          "outline": true,
+          "align": "middle"
+        }
+      }
     }
   }
 }

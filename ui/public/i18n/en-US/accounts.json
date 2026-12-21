@@ -460,7 +460,9 @@
               "confirmLoading": "Requesting...",
               "cancel": "Cancel"
             }
-          }
+          },
+          "completionError": "Unable to know whether the rights recomputation is complete.",
+          "completionTimeout": "The rights recomputation is still running: reload the page later to see its result."
         },
         "activation": {
           "DropdownButton": {
@@ -864,6 +866,24 @@
             },
             "submitSuccess": "The account can be reactivated in one minute | The account can be reactivated in {count} minutes"
           }
+        }
+      }
+    },
+    "applications": {
+      "GenericEditableTableCard": {
+        "title": "Applications",
+        "loadError": "Unable to load the applications. Please try again later.",
+        "columns": {
+          "name": "Application",
+          "allow": "Access",
+          "roles": "Roles",
+          "computedAt": "Computed at",
+          "outdated": "Rights"
+        },
+        "GenericEntityTable": {
+          "noData": "No access to any application.",
+          "rowsPerPage": "Rows per page:",
+          "paginationLabel": "{start}-{end} of {total}"
         }
       }
     }

@@ -52,6 +52,14 @@
     "ACTIVE": "Actif",
     "INACTIVE": "Inactif",
     "SUSPENDED": "Suspendu",
-    "UNKNOWN": "Inconnu"
+    "UNKNOWN": "Inconnu",
+    "allow": {
+      "true": "Autorisé",
+      "false": "Refusé"
+    },
+    "outdated": {
+      "true": "Obsolètes",
+      "false": "À jour"
+    }
   }
 }

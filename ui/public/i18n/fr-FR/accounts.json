@@ -460,7 +460,9 @@
               "confirmLoading": "Envoi...",
               "cancel": "Annuler"
             }
-          }
+          },
+          "completionError": "Impossible de savoir si le recalcul des droits est terminé.",
+          "completionTimeout": "Le recalcul des droits est toujours en cours : rechargez la page plus tard pour voir son résultat."
         },
         "activation": {
           "DropdownButton": {
@@ -864,6 +866,24 @@
             },
             "submitSuccess": "Le compte pourra être réactivé dans une minute | Le compte pourra être réactivé dans {count} minutes"
           }
+        }
+      }
+    },
+    "applications": {
+      "GenericEditableTableCard": {
+        "title": "Applications",
+        "loadError": "Impossible de charger les applications. Veuillez réessayer plus tard.",
+        "columns": {
+          "name": "Application",
+          "allow": "Accès",
+          "roles": "Rôles",
+          "computedAt": "Calculés le",
+          "outdated": "Droits"
+        },
+        "GenericEntityTable": {
+          "noData": "Aucun accès à une application.",
+          "rowsPerPage": "Lignes par page :",
+          "paginationLabel": "{start}-{end} sur {total}"
         }
       }
     }

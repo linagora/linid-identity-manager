@@ -97,6 +97,7 @@ Feature: Test API account recompute and synchronization cycle endpoints
         "code": "e2e-rights-allowed",
         "name": "E2E rights allowed",
         "type": "OIDC",
+        "scopes": ["openid"],
         "claimsTemplate": "{% raw %}{ \"sub\": {{ payload.external_id | tojson }}, \"email\": {{ payload.email | tojson }}, \"units\": {{ payload.organizational_units | tojson }}, \"allowed\": {{ allow | tojson }}, \"roles\": {{ roles | tojson }} }{% endraw %}"
       }
       """
@@ -150,13 +151,15 @@ Feature: Test API account recompute and synchronization cycle endpoints
     When  I request '{{env.E2E_API_URL}}/applications/{{ctx.allowedAppId}}/deploy' with method 'POST'
     Then  I expect status code is 200
 
-    # Second application, which refuses the account, with another claims template
+    # Second application, which refuses the account, with another claims template. It asks for no scope: openid is added,
+    # and gives the sub that its template omits
     When  I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
       """
       {
         "code": "e2e-rights-denied",
         "name": "E2E rights denied",
         "type": "OIDC",
+        "scopes": [],
         "claimsTemplate": "{% raw %}{ \"uid\": {{ payload.external_id | tojson }}, \"groups\": {{ payload.groups | tojson }}, \"access\": {{ allow | tojson }}, \"profiles\": {{ roles | tojson }} }{% endraw %}"
       }
       """
@@ -248,7 +251,7 @@ Feature: Test API account recompute and synchronization cycle endpoints
     And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "ext-recompute-104", "email": "recompute-104@example.com", "roles": ["editor"], "units": ["Dept A2-1"], "allowed": true}'
     And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
 
-    # The second application refuses the account, with the role viewer, and renders its own claims
+    # The second application refuses the account, with the role viewer, and renders the sub of openid, then its own claims
     When  I execute sql request "SELECT allow, roles::text AS roles, claims::text AS claims, to_compute FROM computed_rights JOIN account_computed_rights_view USING (act_id, app_id) WHERE act_id = $1 AND app_code = $2" with values:
       """
       [
@@ -259,7 +262,7 @@ Feature: Test API account recompute and synchronization cycle endpoints
     Then  I expect 1 database results
     And   I expect '{{ctx.dbResults[0].allow}}' is 'false'
     And   I expect '{{ctx.dbResults[0].roles}}' is '["viewer"]'
-    And   I expect '{{ctx.dbResults[0].claims}}' is '{"uid": "ext-recompute-104", "access": false, "groups": ["guests"], "profiles": ["viewer"]}'
+    And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "ext-recompute-104", "uid": "ext-recompute-104", "access": false, "groups": ["guests"], "profiles": ["viewer"]}'
     And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
 
     # Deletes the test data: the rights and the payload are deleted with their applications and their account

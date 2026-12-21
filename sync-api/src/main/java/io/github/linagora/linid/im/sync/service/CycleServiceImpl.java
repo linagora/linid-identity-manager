@@ -27,7 +27,6 @@
 package io.github.linagora.linid.im.sync.service;
 
 import io.github.linagora.linid.im.sync.model.cycle.CycleStatusDTO;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
@@ -41,31 +40,21 @@ import org.springframework.stereotype.Service;
 public class CycleServiceImpl implements CycleService {
 
     /**
-     * Tells whether the cycle lock {@code (namespace, key)} is held in the current database, by any session: the
-     * two-key form of an advisory lock is listed in {@code pg_locks} with the namespace as {@code classid}, the key as
-     * {@code objid} and {@code objsubid = 2}. {@code pg_locks} lists the locks of every database of the server.
+     * Service of the session locks, reading whether the cycle lock is held.
      */
-    static final String CYCLE_RUNNING_SQL = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory'"
-        + " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
-        + " AND classid = CAST(? AS oid) AND objid = CAST(? AS oid) AND objsubid = 2)";
-
-    /**
-     * JDBC template of the {@code sync-api} database, reading the locks held.
-     */
-    private final JdbcTemplate jdbcTemplate;
+    private final SessionLockService sessionLockService;
 
     /**
      * Creates the service of the status of the cycle.
      *
-     * @param jdbcTemplate the JDBC template of the {@code sync-api} database
+     * @param sessionLockService the service of the session locks
      */
-    public CycleServiceImpl(final JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public CycleServiceImpl(final SessionLockService sessionLockService) {
+        this.sessionLockService = sessionLockService;
     }
 
     @Override
     public CycleStatusDTO getCycleStatus() {
-        return new CycleStatusDTO(Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-            CYCLE_RUNNING_SQL, Boolean.class, LockNamespaces.CYCLE, LockNamespaces.CYCLE_KEY)));
+        return new CycleStatusDTO(sessionLockService.isHeld(LockNamespaces.CYCLE, LockNamespaces.CYCLE_KEY));
     }
 }

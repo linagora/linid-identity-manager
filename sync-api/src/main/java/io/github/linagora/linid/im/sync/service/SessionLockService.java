@@ -29,7 +29,8 @@ package io.github.linagora.linid.im.sync.service;
 import java.util.Optional;
 
 /**
- * Service interface for taking the session advisory locks of the {@code sync-api} database.
+ * Service interface for taking the session advisory locks of the {@code sync-api} database, and for telling whether
+ * one is held.
  */
 public interface SessionLockService {
 
@@ -44,4 +45,15 @@ public interface SessionLockService {
      * @throws org.springframework.dao.DataAccessException when the lock cannot be requested
      */
     Optional<SessionLock> tryLock(int namespace, int key);
+
+    /**
+     * Tells whether a session lock is held in the {@code sync-api} database, by any session of any instance, without
+     * taking it.
+     *
+     * @param namespace the namespace of the lock, one of {@link LockNamespaces}
+     * @param key       the key of the lock in its namespace
+     * @return {@code true} while the lock is held
+     * @throws org.springframework.dao.DataAccessException when the locks cannot be read
+     */
+    boolean isHeld(int namespace, int key);
 }

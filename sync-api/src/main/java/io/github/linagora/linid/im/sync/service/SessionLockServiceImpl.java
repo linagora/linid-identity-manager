@@ -39,7 +39,8 @@ import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.stereotype.Service;
 
 /**
- * Implementation of {@link SessionLockService}, opening a new session of the {@code sync-api} database for each lock.
+ * Implementation of {@link SessionLockService}, opening a new session of the {@code sync-api} database for each lock
+ * taken, and reading the locks held through the pool.
  *
  * <p>The connection comes from the datasource of the session locks, outside the pool. Closing it ends its session, and
  * PostgreSQL releases the lock with it: the lock is never released explicitly, and an instance that crashes while
@@ -54,18 +55,36 @@ public class SessionLockServiceImpl implements SessionLockService {
     static final String TRY_LOCK_SQL = "SELECT pg_try_advisory_lock(?, ?)";
 
     /**
+     * Tells whether the lock {@code (namespace, key)} is held in the current database, by any session: the two-key form
+     * of an advisory lock is listed in {@code pg_locks} with the namespace as {@code classid}, the key as {@code objid}
+     * and {@code objsubid = 2}. {@code pg_locks} lists the locks of every database of the server. The cast of a
+     * negative key to {@code oid} keeps its bits, as PostgreSQL does when it stores the key.
+     */
+    static final String HELD_SQL = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory'"
+        + " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+        + " AND classid = CAST(? AS oid) AND objid = CAST(? AS oid) AND objsubid = 2)";
+
+    /**
      * Datasource of the session locks, opening a new session of the {@code sync-api} database at each connection.
      */
     private final DataSource sessionLockDataSource;
 
     /**
+     * JDBC template of the {@code sync-api} database, with its pool, reading the locks held.
+     */
+    private final JdbcTemplate jdbcTemplate;
+
+    /**
      * Creates the service of the session locks.
      *
      * @param sessionLockDataSource the datasource of the session locks, without pool
+     * @param jdbcTemplate          the JDBC template of the {@code sync-api} database
      */
     public SessionLockServiceImpl(
-        @Qualifier(SchedulingConfig.SESSION_LOCK_QUALIFIER) final DataSource sessionLockDataSource) {
+        @Qualifier(SchedulingConfig.SESSION_LOCK_QUALIFIER) final DataSource sessionLockDataSource,
+        final JdbcTemplate jdbcTemplate) {
         this.sessionLockDataSource = sessionLockDataSource;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     /**
@@ -88,6 +107,11 @@ public class SessionLockServiceImpl implements SessionLockService {
         }
         lock.close();
         return Optional.empty();
+    }
+
+    @Override
+    public boolean isHeld(final int namespace, final int key) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(HELD_SQL, Boolean.class, namespace, key));
     }
 
     /**

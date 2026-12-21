@@ -229,6 +229,10 @@ Feature: Test API account applications endpoints
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/applications?outdated=true' with method 'GET'
     Then  I expect status code is 200
     And   I expect '{{response.body.totalElements}}' is '0'
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/accounts?outdated=false&search=ext-account-apps-301' with method 'GET'
+    Then  I expect status code is 200
+    And   I expect '{{response.body.totalElements}}' is '1'
+    And   I expect '{{response.body.content[0].accountId}}' is '{{ctx.accountId}}'
 
     # A new claims template outdates the rights
     When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'PUT' with body:

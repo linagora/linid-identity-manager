@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
   `PUT /organizational-units/{id}/status/reactivate`: each path lists the identifiers of its ancestors from the
   top-most ancestor (a unit without parent, normally the root) down to its parent.
+- Added the **computed rights of an account**: `GET /accounts/{id}/applications` lists, page by page, the applications
+  `sync-api` computed rights for, with the access, the application roles, the date of the computation and whether it is
+  outdated (the payload, the script or the claims template changed since), filtered on `allow`, `name`, `code` and
+  `outdated` and sorted on `name` (default), `code`, `allow` or `computedAt`, but never the claims. The account itself,
+  the SUPER_ADMIN, the accounts administrators and auditors and the managers of the account read them, any other caller
+  gets `404`. The `computed_rights_select` policy is extended to these callers, and `account_application_rights_view`
+  reads the application and the payload through the `computed_right_application(UUID, UUID)` function.
 
 ### Changed
 

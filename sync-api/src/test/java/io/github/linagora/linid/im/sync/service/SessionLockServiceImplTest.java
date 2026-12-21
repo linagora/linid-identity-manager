@@ -27,6 +27,7 @@
 package io.github.linagora.linid.im.sync.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
@@ -48,6 +49,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: SessionLockServiceImpl")
@@ -72,11 +74,32 @@ class SessionLockServiceImplTest {
     @Mock
     private ResultSetMetaData resultSetMetaData;
 
+    @Mock
+    private JdbcTemplate jdbcTemplate;
+
     private SessionLockServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new SessionLockServiceImpl(sessionLockDataSource);
+        service = new SessionLockServiceImpl(sessionLockDataSource, jdbcTemplate);
+    }
+
+    @Test
+    @DisplayName("isHeld should answer true while the lock is held, by any session")
+    void testIsHeld_held() {
+        when(jdbcTemplate.queryForObject(SessionLockServiceImpl.HELD_SQL, Boolean.class, NAMESPACE, KEY))
+            .thenReturn(true);
+
+        assertTrue(service.isHeld(NAMESPACE, KEY));
+    }
+
+    @Test
+    @DisplayName("isHeld should answer false while the lock is free")
+    void testIsHeld_free() {
+        when(jdbcTemplate.queryForObject(SessionLockServiceImpl.HELD_SQL, Boolean.class, NAMESPACE, KEY))
+            .thenReturn(false);
+
+        assertFalse(service.isHeld(NAMESPACE, KEY));
     }
 
     @Test

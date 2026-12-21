@@ -36,27 +36,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Test class: CycleServiceImpl")
 class CycleServiceImplTest {
 
     @Mock
-    private JdbcTemplate jdbcTemplate;
+    private SessionLockService sessionLockService;
 
     private CycleServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CycleServiceImpl(jdbcTemplate);
+        service = new CycleServiceImpl(sessionLockService);
     }
 
     @Test
     @DisplayName("getCycleStatus should answer running while the cycle lock is held")
     void testGetCycleStatus_running() {
-        when(jdbcTemplate.queryForObject(CycleServiceImpl.CYCLE_RUNNING_SQL, Boolean.class, LockNamespaces.CYCLE,
-            LockNamespaces.CYCLE_KEY)).thenReturn(true);
+        when(sessionLockService.isHeld(LockNamespaces.CYCLE, LockNamespaces.CYCLE_KEY)).thenReturn(true);
 
         assertEquals(new CycleStatusDTO(true), service.getCycleStatus());
     }
@@ -64,8 +62,7 @@ class CycleServiceImplTest {
     @Test
     @DisplayName("getCycleStatus should answer not running while the cycle lock is free")
     void testGetCycleStatus_notRunning() {
-        when(jdbcTemplate.queryForObject(CycleServiceImpl.CYCLE_RUNNING_SQL, Boolean.class, LockNamespaces.CYCLE,
-            LockNamespaces.CYCLE_KEY)).thenReturn(false);
+        when(sessionLockService.isHeld(LockNamespaces.CYCLE, LockNamespaces.CYCLE_KEY)).thenReturn(false);
 
         assertEquals(new CycleStatusDTO(false), service.getCycleStatus());
     }

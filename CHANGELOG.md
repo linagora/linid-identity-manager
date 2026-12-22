@@ -15,8 +15,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
   `PUT /organizational-units/{id}/status/reactivate`: each path lists the identifiers of its ancestors from the
   top-most ancestor (a unit without parent, normally the root) down to its parent.
+- Added the **computed rights of an account**: `GET /accounts/{id}/applications` lists, page by page, the applications
+  `sync-api` computed rights for, with the access, the application roles, the date of the computation and whether it is
+  outdated (the payload, the script or the claims template changed since), filtered on `allow`, `name`, `code` and
+  `outdated` and sorted on `name` (default), `code`, `allow` or `computedAt`, but never the claims. The account itself,
+  the SUPER_ADMIN, the accounts administrators and auditors and the managers of the account read them, any other caller
+  gets `404`. The `computed_rights_select` policy is extended to these callers, and `account_application_rights_view`
+  reads the application and the payload through the `computed_right_application(UUID, UUID)` function.
+- Added the **computed rights on an application**: `GET /applications/{id}/accounts` lists, page by page, the accounts
+  `sync-api` computed rights for on the application, with their identity and status, the access, the application roles,
+  the date of the computation and whether it is outdated, filtered on `allow`, `status`, `outdated`, `role` (any of the
+  given roles) and `search` (external identifier, first name, last name or email), and sorted on `lastname` (default),
+  `firstname`, `externalId`, `email`, `allow` or `computedAt`, but never the claims. The SUPER_ADMIN, the applications
+  administrators and auditors and the managers of the application read them, the identity of the accounts they cannot
+  read included, through the `computed_right_accounts(UUID)` function; any other caller gets `404`. The
+  `computed_rights_select` policy is extended to these callers.
+
+#### Documentation
+
+- Described the endpoints of the computed rights, their row-level security and the `outdated` flag in
+  `docs/advanced/sync-api.md` and `api/README.md`, and their components in the C3 diagram of the API.
 
 ### Changed
+
+#### Backend
+
+- Changed the **migrations** of the database in place, as before 1.0.0: the views of the computed rights are inserted
+  as V35 and V36, the following migrations are renumbered, and V18, V33 and the policies of the applications are
+  edited. A database created by an earlier version fails the Flyway validation and must be recreated.
 
 #### Frontend
 

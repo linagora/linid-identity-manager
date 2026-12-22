@@ -21,6 +21,7 @@ Feature: Test the row-level security of the accounts through the API
   ## 104 Should return <status> when <caller> lists the groups of an account
   ## 105 Should return <status> when <caller> recomputes the rights of <account>
   ## 106 Should tell <caller> whether <account> holds an administrator role only when they may update it
+  ## 107 Should return <status> when <caller> reads the computed rights of <account>
 
   ################## Write ##################
   ## 201 Should let <caller> create an account <placement>
@@ -229,6 +230,53 @@ Feature: Test the row-level security of the accounts through the API
       | rls-groups-admin     | user3              | 00000000-0000-4000-8000-00000000a004 |       |
       | rls-ou-manager       | user5              | 00000000-0000-4000-8000-00000000a006 | false |
       | norole               | norole             | 00000000-0000-4000-8000-00000000a013 |       |
+
+  Scenario Outline: 107 - Should return <status> when <caller> reads the computed rights of <account>
+    # superadmin creates an application and gives the account computed rights on it in SQL; the application, deleted
+    # at the end, takes the rights with it. user2 is attached to Company B, managed by rls-ou-manager, and user5 to its
+    # child Division B1; the callers reading an account without reading its computed rights get 404 too
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    And   I execute sql request "DELETE FROM applications WHERE code = 'rls-107-<caller>-<account>'"
+    And   I set http header 'Authorization' with 'Bearer {{ctx.superadmin}}'
+    When  I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "rls-107-<caller>-<account>",
+        "name": "Rls application",
+        "type": "OIDC",
+        "claimsTemplate": "{}",
+        "extraParameters": {}
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'appId' as '{{response.body.id}}' in context
+    When  I execute sql request "INSERT INTO computed_rights (act_id, app_id, allow, claims, payload_checksum, script_checksum, claims_template_checksum, sync_instance_id, sync_job_execution_id, created_by, updated_by) VALUES ('<id>', '{{ctx.appId}}', true, '{}', 'rls', 'rls', 'rls', 'rls', 0, '<id>', '<id>') RETURNING cpr_id"
+    Then  I expect 1 database results
+
+    Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
+    When  I request '{{env.E2E_API_URL}}/accounts/<id>/applications?code=rls-107-<caller>-<account>' with method 'GET'
+    Then  I expect status code is <status>
+    And   I expect '{{response.body.totalElements}}' is '<total>'
+
+    Given I set http header 'Authorization' with 'Bearer {{ctx.superadmin}}'
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    Examples:
+      | caller               | account | id                                   | status | total |
+      | superadmin           | user8   | 00000000-0000-4000-8000-00000000a009 | 200    | 1     |
+      | rls-accounts-admin   | user8   | 00000000-0000-4000-8000-00000000a009 | 200    | 1     |
+      | rls-accounts-auditor | user8   | 00000000-0000-4000-8000-00000000a009 | 200    | 1     |
+      | rls-ou-manager       | user2   | 00000000-0000-4000-8000-00000000a003 | 200    | 1     |
+      | rls-ou-manager       | user5   | 00000000-0000-4000-8000-00000000a006 | 200    | 1     |
+      | rls-ou-manager       | user3   | 00000000-0000-4000-8000-00000000a004 | 404    |       |
+      | rls-ou-admin         | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |       |
+      | rls-ou-auditor       | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |       |
+      | rls-groups-admin     | user3   | 00000000-0000-4000-8000-00000000a004 | 404    |       |
+      | rls-groups-auditor   | user3   | 00000000-0000-4000-8000-00000000a004 | 404    |       |
+      | rls-group-manager    | user4   | 00000000-0000-4000-8000-00000000a005 | 404    |       |
+      | norole               | norole  | 00000000-0000-4000-8000-00000000a013 | 200    | 1     |
+      | norole               | user8   | 00000000-0000-4000-8000-00000000a009 | 404    |       |
 
   ######################################################################
   ################## Write #############################################

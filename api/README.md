@@ -273,6 +273,16 @@ not see:
   of the accounts and `accounts_view` read it, the view setting `has_administrator_role` to NULL outside this scope
 - `applications_with_accounts()`: the applications on which an account has computed rights, without exposing these
   rights
+- `computed_right_application(UUID, UUID)`: the code and name of the application of a computed right, and whether the
+  right is outdated, which `account_application_rights_view` reads for each computed right, so that the RLS of the
+  applications does not hide the application of a right the caller reads, and nobody reads the payloads of the accounts;
+  it answers only when `reads_account_rights(UUID)` is true for the account or `reads_application_rights(UUID)` for the
+  application
+- `computed_right_accounts(UUID)`: the identity (external identifier, first name, last name, email) and the lifecycle
+  status of each account with computed rights on an application, and whether these rights are outdated, which
+  `application_account_rights_view` reads once per query for its application, so that the RLS of the accounts does not
+  hide the account of a right the caller reads; it answers only when `reads_application_rights(UUID)` is true for the
+  application, and exposes nothing else about the accounts
 
 `DATABASE_USER` must be a member of `linid_runtime_role`, which the migrations create when it does not exist: these
 functions and `parents_of_managed_groups()` revoke `EXECUTE` from `PUBLIC` and grant it to this role only, so that no
@@ -284,7 +294,7 @@ an accounts, organizational units, groups or applications administrator, or a ma
 or an application; no database account runs it directly. `account_identity(UUID)` answers only for an account holding a
 global role or managing a resource.
 
-`V37__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
+`V39__create_policies_accounts.sql` enables RLS on the account tables, with one policy per command. Whatever a policy
 does not allow is denied, and a table with RLS returns no row when no context is set:
 
 | Caller                                                                           | Read                        | Create            | Update                                    | Delete        |
@@ -309,7 +319,7 @@ does not allow is denied, and a table with RLS returns no row when no context is
   API locks the account for update before calling `sync-api`, and answers `403 Forbidden` to a caller who can only
   read it.
 
-`V39__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
+`V41__create_policies_organizational_units.sql` enables RLS on the organizational unit tables, with one policy per
 command:
 
 | Caller                                                   | Read `organizational_units`                       | Create, delete | Update, change the status | Attach accounts | Name managers |
@@ -341,10 +351,10 @@ command:
   managers of the unit change or remove the attachment.
 - The managers of a unit, in the `managers` table, are read by the OU administrators and auditors, by the managers of
   the unit and by the manager themselves. A manager can remove themselves, and the last manager of a unit can be
-  removed. `V40__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
+  removed. `V42__create_policies_managers.sql` enables RLS on `managers`, with one policy per command that combines the
   rights of the organizational units, groups and applications.
 
-`V41__create_policies_groups.sql` enables RLS on the group tables, with one policy per command:
+`V43__create_policies_groups.sql` enables RLS on the group tables, with one policy per command:
 
 | Caller                               | Read `groups`                              | Create                     | Update, change members and managers | Delete                     |
 | ------------------------------------ | ------------------------------------------ | -------------------------- | ----------------------------------- | -------------------------- |
@@ -382,7 +392,7 @@ command:
   managers of the group and by the manager themselves. A manager can remove themselves, and the last manager of a group
   can be removed.
 
-`V42__create_policies_roles.sql` enables RLS on `roles`, with one policy per command:
+`V44__create_policies_roles.sql` enables RLS on `roles`, with one policy per command:
 
 | Caller                                                                                                           | Read                     | Create, update, delete |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------- |
@@ -394,7 +404,7 @@ command:
 The foreign key of `organizational_unit_accounts` still refuses to delete a role held by an account, whatever the
 caller can read: the API answers `400 Bad Request`, with the key `error.role.in_use`.
 
-`V43__create_policies_applications.sql` enables RLS on the application tables, with one policy per command:
+`V45__create_policies_applications.sql` enables RLS on the application tables, with one policy per command:
 
 | Caller                               | Read `applications`                                  | Create, delete | Update               | Rules, application roles | Managers             |
 | ------------------------------------ | ---------------------------------------------------- | -------------- | -------------------- | ------------------------ | -------------------- |
@@ -408,9 +418,18 @@ caller can read: the API answers `400 Bad Request`, with the key `error.role.in_
 - Only the SUPER_ADMIN and the managers of an application manage its rules and its application roles: the
   applications administrator creates, updates and deletes the applications and names their managers, but only reads
   their rules and roles. They can name themselves manager of an application to manage its rules and roles.
-- `computed_rights` is written only by `sync-api`, which has the `BYPASSRLS` attribute. Each user reads only their own
-  computed rights, the SUPER_ADMIN all of them, whatever the other global roles. No endpoint returns the computed rights
-  themselves: this policy limits the direct reads of the database user.
+- `computed_rights` is written only by `sync-api`, which has the `BYPASSRLS` attribute. The computed rights of an
+  account are read by the account itself, the SUPER_ADMIN, the accounts administrators and auditors and the managers of
+  an organizational unit the account is attached to, or of one of its ancestors (`managed_accounts()`); those on an
+  application by the SUPER_ADMIN, the applications administrators and auditors and the managers of the application
+  (`managed_applications()`), whatever the other global roles. `GET /accounts/{id}/applications` returns them from the
+  account side, through `account_application_rights_view`, and `GET /applications/{id}/accounts` from the application
+  side, through `application_account_rights_view`, never with the claims: a manager edits the claims template, which
+  could otherwise render the payload of any account. `reads_account_rights(UUID)` and
+  `reads_application_rights(UUID)` tell the API whether the caller reads the computed rights from the side of the route,
+  so that a caller who reads the account or the application but not these rights, such as a manager of one of the groups
+  of the account, or an accounts administrator on an application, gets `404` as for an account or an application they
+  cannot read.
 - Deleting an application still deletes its rules, application roles, managers and computed rights. The OPA deployment
   scheduler reads the pending applications in a system context.
 - Deploying an application (`POST /applications/{id}/deploy`) and recomputing its rights
@@ -418,7 +437,7 @@ caller can read: the API answers `400 Bad Request`, with the key `error.role.in_
   update before publishing its policy on OPA or calling `sync-api`, and answers `403 Forbidden` to a caller who can
   only read it.
 
-`V44__create_policies_global_roles.sql` enables RLS on `global_roles`, with one policy per command:
+`V46__create_policies_global_roles.sql` enables RLS on `global_roles`, with one policy per command:
 
 | Caller                   | Read      | Grant, revoke | Update |
 | ------------------------ | --------- | ------------- | ------ |

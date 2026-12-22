@@ -59,6 +59,40 @@ linid-api relays the recompute buttons and the status of the cycle to `sync-api`
 
 ---
 
+## 📖 Reading the computed rights
+
+linid-api returns the rights computed for an account, or on an application:
+
+| Endpoint                          | Behavior                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /accounts/{id}/applications` | Paginated list of the applications the account has computed rights on, without the claims  |
+| `GET /applications/{id}/accounts` | Paginated list of the accounts with computed rights on the application, without the claims |
+
+Each right gives the application (`applicationId`, `code`, `name`), the access (`allow`), the application roles
+(`roles`), the date of the last successful computation (`computedAt`) and `outdated`:
+
+* `outdated` is `true` when the payload of the account, the script or the claims template of the application changed
+  since that computation (same checksums as `account_computed_rights_view.to_compute`): the rights shown are those of
+  the previous version, until the next cycle or a recomputation.
+* An application never computed for the account is not listed.
+* The list of an account filters on `allow`, `name`, `code` and `outdated`, and sorts on `name` (default), `code`,
+  `allow` or `computedAt`, then by name.
+* The list of an application gives the identity and the lifecycle status of each account (`accountId`, `externalId`,
+  `firstname`, `lastname`, `email`, `status`) instead of the application. It filters on `allow`, `status`, `outdated`,
+  `role` (repeatable: the accounts holding any of the roles) and `search` (text found in the external identifier, first
+  name, last name or email, case ignored and matched literally), and sorts on `lastname` (default), `firstname`,
+  `externalId`, `email`, `allow` or `computedAt`, then by last name, first name, email and identifier. A blank `role` or
+  `search` is ignored.
+* From the account, the account itself, the SUPER_ADMIN, the accounts administrators and auditors and the managers of
+  an organizational unit the account is attached to, or of one of its ancestors, read them; any other caller gets
+  `404`, as when the account cannot be read.
+* From the application, the SUPER_ADMIN, the applications administrators and auditors and the managers of the
+  application read them, the identity of the accounts they cannot read included, but nothing else about these
+  accounts, nor their claims: the claims template, which the managers edit, could otherwise render the payload of
+  any account; any other caller gets `404`, as when the application cannot be read.
+
+---
+
 ## 🔒 Several instances
 
 Several instances of `sync-api` can run at the same time, on the same databases. PostgreSQL locks keep them from doing

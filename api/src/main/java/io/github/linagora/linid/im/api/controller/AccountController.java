@@ -27,6 +27,8 @@
 package io.github.linagora.linid.im.api.controller;
 
 import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
+import io.github.linagora.linid.im.api.model.account.AccountApplicationRightDTO;
+import io.github.linagora.linid.im.api.model.account.AccountApplicationRightMapper;
 import io.github.linagora.linid.im.api.model.account.AccountDTO;
 import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountGroupMapper;
@@ -44,11 +46,13 @@ import io.github.linagora.linid.im.api.model.account.AccountViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
+import io.github.linagora.linid.im.api.persistence.model.AccountApplicationRightViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.service.AccountService;
 import io.github.linagora.linid.im.api.service.AvatarService;
+import io.github.linagora.linid.im.api.service.ComputedRightService;
 import io.github.linagora.linid.im.api.service.OrganizationalUnitService;
 import io.github.linagora.linid.im.api.service.SyncApiService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -129,6 +133,16 @@ public class AccountController {
      * Service relaying the recomputations to sync-api.
      */
     private final SyncApiService syncApiService;
+
+    /**
+     * Service reading the rights that sync-api computed for the accounts on the applications.
+     */
+    private final ComputedRightService computedRightService;
+
+    /**
+     * Mapper converting the computed rights of an account into DTOs.
+     */
+    private final AccountApplicationRightMapper accountApplicationRightMapper;
 
     /**
      * Creates a new account.
@@ -483,5 +497,38 @@ public class AccountController {
             userPrincipal.getEmail(), id, record);
         var view = accountService.updateValidity(userPrincipal, id, record);
         return ResponseEntity.ok(accountMapper.toDTO(view));
+    }
+
+    /**
+     * Retrieves the applications an account has computed rights on, with these rights but without the claims.
+     *
+     * @param userPrincipal the authenticated user
+     * @param accountId     the account UUID
+     * @param filters       generated filter DTO from query parameters
+     * @param pageable      pagination parameters
+     * @return a page of the computed rights of the account
+     */
+    @GetMapping("/{accountId}/applications")
+    @Operation(summary = "Get the applications an account has computed rights on, with pagination and filtering",
+        description = "Lists, for the account given in the path, the rights sync-api computed on each application: "
+            + "access, application roles, date of the computation and whether it is outdated, never the claims. "
+            + "Read by the account itself, the SUPER_ADMIN, the accounts administrators and "
+            + "auditors and the managers of the account. Filters: allow, name, code, outdated. Sorts on name "
+            + "(default), code, allow or computedAt, then by name.")
+    @ApiResponse(responseCode = "200", description = "Full list of the computed rights of the account")
+    @ApiResponse(responseCode = "206",
+        description = "Partial list of the computed rights of the account (more pages available)")
+    @ApiResponse(responseCode = "404",
+        description = "Account not found, or caller not allowed to read its computed rights", content = @Content)
+    public ResponseEntity<Page<AccountApplicationRightDTO>> findAllApplications(
+        @AuthenticationPrincipal final UserPrincipal userPrincipal,
+        @PathVariable final UUID accountId,
+        final AccountApplicationRightViewQueryFilterDto filters,
+        final Pageable pageable) {
+        log.info("[{}] Received GET request for account {} applications with filters {} and pageable {}",
+            userPrincipal.getEmail(), accountId, filters, pageable);
+        var page = computedRightService.findAllByAccountId(userPrincipal, accountId, filters, pageable)
+            .map(accountApplicationRightMapper::toDTO);
+        return pagedResponseStatusResolver.resolve(page);
     }
 }

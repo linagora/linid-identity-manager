@@ -1,5 +1,5 @@
 -- Row-level security of the groups and of their accounts; the policies of their managers are in
--- V40__create_policies_managers.sql. The groups administrator manages every group; an OU manager manages the groups of
+-- V42__create_policies_managers.sql. The groups administrator manages every group; an OU manager manages the groups of
 -- the organizational units they manage, with their descendants; a group manager manages their groups, with their
 -- descendants, and their members, but only an OU manager moves a group, inside their scope. The policies call the
 -- helpers without argument in a subquery, so that PostgreSQL evaluates them once per query, not once per row. An UPDATE

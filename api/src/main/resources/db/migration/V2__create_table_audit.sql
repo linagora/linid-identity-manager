@@ -128,7 +128,27 @@ ALTER FUNCTION f_audit() OWNER TO linid_audit_trigger_role;
 -- firing it does not: the audit triggers created by the migrations keep recording the changes of every account.
 REVOKE EXECUTE ON FUNCTION f_audit() FROM PUBLIC;
 
-REVOKE INSERT, UPDATE, DELETE ON audit FROM PUBLIC;
+-- The default privileges set by the deployment let the API database user, or a group role it belongs to, write in every
+-- new table: it could forge or erase audit records. Only f_audit() writes here, as linid_audit_trigger_role: every other
+-- role, PUBLIC included, loses these privileges. The owner of the table keeps its own: it could grant them back.
+DO
+$$
+    DECLARE
+        grantee_name TEXT;
+    BEGIN
+        FOR grantee_name IN
+            SELECT DISTINCT CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(r.rolname) END
+            FROM pg_class c
+                     CROSS JOIN LATERAL aclexplode(c.relacl) acl
+                     LEFT JOIN pg_roles r ON r.oid = acl.grantee
+            WHERE c.oid = 'audit'::REGCLASS
+              AND acl.grantee <> c.relowner
+              AND r.rolname IS DISTINCT FROM 'linid_audit_trigger_role'
+            LOOP
+                EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit FROM %s', grantee_name);
+            END LOOP;
+    END
+$$;
 
 -- SELECT: on a cascaded DELETE, f_audit() reads the latest version of the deleted related row in the audit table.
 GRANT SELECT, INSERT ON audit TO linid_audit_trigger_role;

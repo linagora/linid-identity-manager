@@ -33,8 +33,9 @@
 		<url>https://github.com/linagora/linid-identity-manager</url>
 	</scm>
 	<properties>
-		<!-- Overrides the Spring Boot managed version to fix CVE-2026-65182, CVE-2026-65905 and CVE-2026-68525 -->
-		<tomcat.version>11.0.25</tomcat.version>
+		<!-- Overrides the Spring Boot managed version to fix CVE-2026-65182, CVE-2026-65905,
+		CVE-2026-68525 and CVE-2026-118028 -->
+		<tomcat.version>11.0.30</tomcat.version>
 		<java.version>25</java.version>
 		<postgresql.version>42.7.13</postgresql.version>
 		<!-- Overrides the Spring Boot managed version to fix Jackson CVEs -->

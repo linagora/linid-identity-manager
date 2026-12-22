@@ -245,8 +245,11 @@ The audited table needs a single-column UUID primary key, stored in `record_id`.
 its `BYPASSRLS` attribute keeps the RLS policies of the audited tables from hiding the author and the related rows. Its
 search path is set to `public, pg_temp`, so that a temporary table named `audit` cannot receive the audit records. Only
 `linid_audit_trigger_role`, its owner, can execute it, so that no database account can attach it to its own table to
-write forged audit records. The account running the migrations must be a superuser, to give `BYPASSRLS` to
-`linid_audit_trigger_role` and to create the audit triggers.
+write forged audit records. The migrations also revoke the `INSERT`, `UPDATE`, `DELETE` and `TRUNCATE` privileges on
+`audit` that the default privileges of the database give to any role, such as `DATABASE_USER` or a group role it belongs
+to, except `linid_audit_trigger_role` and the owner of the table: do not grant them again, for instance with a
+`GRANT ... ON ALL TABLES` run after the migrations. The account running the migrations must be a superuser, to give
+`BYPASSRLS` to `linid_audit_trigger_role` and to create the audit triggers.
 
 ### Row-Level Security
 

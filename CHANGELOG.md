@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Undefined]
 
+### Added
+
+#### Backend
+
+- Added the **hierarchy paths of the organizational units** (`hierarchyPaths`) to `GET /organizational-units`,
+  `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
+  `PUT /organizational-units/{id}/status/reactivate`: each path lists the identifiers of its ancestors from the
+  top-most ancestor (a unit without parent, normally the root) down to its parent.
+
 ### Changed
 
 #### Frontend
@@ -33,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaced the `account-deactivated-warning-banner` **CSS class** of the deactivation warning banner by
   `lifecycle-banners-card--deactivationWarning`, set by the `LifecyclePanel`: a custom `theme-style.css` styling the
   former class must use the new one.
+- Changed the **organizational unit filter of the organizational units list** to keep the ticked organizational units
+  instead of their children.
 
 ### Removed
 
@@ -52,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed CVE-2026-150246 affecting the shadow-utils packages (`login`, `passwd` and `login.defs`), removed from the
   images of `linid-api` and `sync-api`, which do not use them.
+- Fixed CVE-2026-118028 affecting Tomcat, upgraded to **11.0.30** in `linid-api` and `sync-api`.
 
 ## [0.13.0] - 2026-12-15
 

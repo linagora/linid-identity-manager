@@ -666,6 +666,60 @@ payload of the account, then renders the claims template of the application. The
 
 Database configuration is distributed between `db.env`, `api.env`, `lemon.env`, and `superset.env`.
 
+#### PostgreSQL JIT compilation
+
+> 🚨 **Recommended: keep JIT compilation disabled for the connections of LinId API.**
+
+**What it is.** PostgreSQL can compile parts of a query plan to native code with LLVM before running it (JIT, *Just-In-Time*
+compilation). It decides from the **estimated cost** of the plan: above `jit_above_cost` (100 000 by default) it
+compiles the expressions, above `jit_optimize_above_cost` and `jit_inline_above_cost` (500 000 by default) it also
+optimizes and inlines them, which is much slower. The compiled code is never reused: each execution of the query pays
+the compilation again. It pays off for analytical queries reading millions of rows.
+
+**Why disable it.** The API queries views that run with the rights of their caller (`security_invoker`), so the
+[Row-Level Security](../../../api/README.md#row-level-security) policies of every table they read are added to the
+plan: hundreds of subplans, whose estimated cost easily reaches millions. PostgreSQL then compiles them on every query,
+although they read a few rows:
+
+| `GET /organizational-units` | JIT on (PostgreSQL default) | JIT off |
+| --------------------------- | --------------------------- | ------- |
+| Page query                  | ~500 ms                     | ~15 ms  |
+| Count query                 | ~500 ms                     | ~15 ms  |
+
+These times were measured with PostgreSQL 18 on 316 organizational units, and on the 16 units of a new database whose
+statistics are not collected yet. Almost all of the time is compilation, and it grows with the size of the plan, not
+with the data. Disabling JIT has no drawback for the short transactional queries of the API.
+
+**How to disable it.** The default datasource URL of the API (`api/src/main/resources/application.yaml`) already
+disables it for every connection of the API, and only for them (the Flyway migrations, sync-api and the other clients
+keep the server setting):
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_NAME}?options=-c%20jit=off
+```
+
+The PostgreSQL JDBC driver sends `options` to the server as a startup parameter when it opens a connection, like the
+`PGOPTIONS` variable of `psql`. If you override
+the datasource URL (with [`EXTERNAL_CONFIGURATION`](#%EF%B8%8F-overriding-yaml-configuration) or
+`SPRING_DATASOURCE_URL`), keep `?options=-c%20jit=off`. Otherwise, disable it on the database side, with one of:
+
+```sql
+-- For the API user only
+ALTER ROLE <DATABASE_USER> SET jit = off;
+-- For every connection to the LinId database
+ALTER DATABASE <DATABASE_NAME> SET jit = off;
+```
+
+or `jit = off` in `postgresql.conf` for the whole server. The `ALTER ROLE` and `ALTER DATABASE` settings apply to the
+connections opened afterwards: restart the API.
+
+**How to check it.** The URL option only applies to the connections of the API: in a `psql` session of
+`DATABASE_USER`, `SHOW jit;` returns `off` only with one of the database-side settings above. Where `jit` is `off`,
+`EXPLAIN (ANALYZE)` of a slow query shows no `JIT:` section. A `JIT:` section with an `Emission` time of hundreds of
+milliseconds is the symptom of this issue.
+
 ### 2. Logging & Swagger
 
 The API logging level and Swagger UI can be configured through `api.env`, and those of `sync-api` through

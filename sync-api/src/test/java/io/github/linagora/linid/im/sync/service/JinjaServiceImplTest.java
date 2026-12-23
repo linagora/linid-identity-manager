@@ -63,6 +63,15 @@ class JinjaServiceImplTest {
     }
 
     @Test
+    @DisplayName("render should keep the Jinja code of a value as plain text")
+    void testRender_valueWithJinjaCode() {
+        var result = service.render("{{ accounts.lastname | tojson }}",
+            Map.of("accounts", Map.of("lastname", "{{ 7*7 }}")));
+
+        assertEquals("\"{{ 7*7 }}\"", result);
+    }
+
+    @Test
     @DisplayName("render should insert an absent variable with tojson as null")
     void testRender_tojsonAbsent() {
         var result = service.render("{{ accounts.email | tojson }}", Map.of());

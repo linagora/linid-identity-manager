@@ -27,6 +27,7 @@
 package io.github.linagora.linid.im.sync.service;
 
 import com.hubspot.jinjava.Jinjava;
+import com.hubspot.jinjava.JinjavaConfig;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -39,9 +40,12 @@ import org.springframework.stereotype.Service;
 public class JinjaServiceImpl implements JinjaService {
 
     /**
-     * The Jinjava engine instance used to render templates.
+     * The Jinjava engine instance used to render templates. Nested interpretation is disabled: otherwise Jinja code in
+     * a value of the context, such as the name of an account, would be rendered too.
      */
-    private final Jinjava jinjava = new Jinjava();
+    private final Jinjava jinjava = new Jinjava(JinjavaConfig.newBuilder()
+        .withNestedInterpretationEnabled(false)
+        .build());
 
     @Override
     public String render(final String template, final Map<String, Object> context) {

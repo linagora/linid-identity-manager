@@ -21,7 +21,10 @@
           {
             "name": "externalId",
             "input": "Text",
-            "required": true
+            "required": true,
+            "inputSettings": {
+              "pattern": "^[ -~]{1,255}$"
+            }
           },
           {
             "name": "lastname",

@@ -218,7 +218,8 @@
         "label": "Identifier *",
         "hint": "Must be unique.",
         "validation": {
-          "required": "This field is required."
+          "required": "This field is required.",
+          "pattern": "Only printable ASCII characters, without accents, are allowed, 255 at most."
         }
       },
       "lastname": {

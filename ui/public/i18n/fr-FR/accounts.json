@@ -218,7 +218,8 @@
         "label": "Identifiant *",
         "hint": "Doit être unique.",
         "validation": {
-          "required": "Ce champ est requis."
+          "required": "Ce champ est requis.",
+          "pattern": "Seuls les caractères ASCII imprimables, sans accent, sont autorisés, 255 au plus."
         }
       },
       "lastname": {

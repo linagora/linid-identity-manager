@@ -6,9 +6,10 @@ Feature: Test Account creation page
   ## 103 Submitting an empty form should display required validation messages
   ## 104 validityPeriod.start invalidDate validation error
   ## 105 validityPeriod.start afterDate validation error
-  ## 106 Submitting a valid form should create the account
-  ## 107 Should display a success notification and redirect to the account details page
-  ## 108 Remove the created account
+  ## 106 externalId pattern validation error
+  ## 107 Submitting a valid form should create the account
+  ## 108 Should display a success notification and redirect to the account details page
+  ## 109 Remove the created account
 
   Scenario: Roundtrip about Account creation
 
@@ -62,7 +63,12 @@ Feature: Test Account creation page
     And  I click on '[data-cy="button_confirm"]'
     Then I expect the HTML element '[role="alert"]' contains "La date doit être postérieure à la date du jour."
 
-    ## 106 Submitting a valid form should create the account
+    ## 106 externalId pattern validation error
+    When I set the text "jérôme" in the HTML element '[data-cy="field_externalId"]'
+    And  I click on '[data-cy="button_confirm"]'
+    Then I expect the HTML element '.q-field:has([data-cy="field_externalId"]) [role="alert"]' contains "Seuls les caractères ASCII imprimables, sans accent, sont autorisés, 255 au plus."
+
+    ## 107 Submitting a valid form should create the account
     When I set the text "E2E_ACCOUNT_CREATION" in the HTML element '[data-cy="field_externalId"]'
     And  I set the text "AccountCreationE2E" in the HTML element '[data-cy="field_lastname"]'
     And  I set the text "TestE2E" in the HTML element '[data-cy="field_firstname"]'
@@ -70,12 +76,12 @@ Feature: Test Account creation page
     And  I set the text "01/01/2100" in the HTML element '[data-cy="field_validityPeriod.start"]'
     And  I click on '[data-cy="button_confirm"]'
 
-    ## 107 Should display a success notification and redirect to the account details page
+    ## 108 Should display a success notification and redirect to the account details page
     Then I expect the HTML element ".q-notification__message" to be visible
     And  I expect the HTML element ".q-notification__message" contains "Compte créé avec succès."
     And  I expect current url matches "{{ env.E2E_FRONT_URL }}/accounts/.*"
 
-    ## 108 Remove the created account (looked up by externalId)
+    ## 109 Remove the created account (looked up by externalId)
     Given I set http header 'Authorization' with '{{ env.E2E_AUTH_TOKEN }}'
     And   I set http header 'Content-Type' with 'application/x-www-form-urlencoded'
     When  I request '{{env.E2E_AUTH_URL}}/oauth2/token' with method 'POST' with body:

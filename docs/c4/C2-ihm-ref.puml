@@ -1,0 +1,51 @@
+@startuml C2-IHM-Ref
+' ============================================================================
+' IHM Ref — C4 Level 2: Containers
+' ============================================================================
+' C4_Component (which includes C4_Container) is needed to show LinPulsar as a
+' component of the LinOpenFactory boundary.
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.13.0/C4_Component.puml
+
+' Layout: user on top, IHM Ref configuration on the left, LinOpenFactory in
+' the middle, SSO on the right, OnePoint API at the bottom.
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+skinparam nodesep 70
+skinparam ranksep 90
+
+title IHM Ref — Containers (C2)
+
+' --- Actors -----------------------------------------------------------------
+Person(user, "Referential user", "Consults and manages the referential data.")
+
+' --- Middle: LinOpenFactory --------------------------------------------------------
+System_Boundary(lof, "LinOpenFactory") {
+  Component(lin_pulsar, "LinPulsar", "Vue 3, Quasar, Module Federation remote", "Shared UI components: layouts, generic pages, forms, dialogs, filters.")
+  Container(spa, "LinOpenFactoryUI (SPA)", "Vue 3, Quasar, Module Federation host", "Runs in the browser, pages built from the IHM Ref configuration with LinPulsar components. Holds only a session cookie.")
+  Container(bff, "LinOpenFactoryUI server (BFF)", "Node.js, Fastify", "Serves the SPA and its configuration; OIDC (code + PKCE); tokens kept in a server session; proxies /backend, /auth, /lin-pulsar.")
+}
+
+' --- Left: IHM Ref --------------------------------------------------------------------
+System_Boundary(ihm_ref, "IHM-Ref") {
+  Container(config, "IHM Ref configuration", "JSON files", "config.json, page modules, design, theme and translations of IHM Ref.")
+}
+
+' --- Right: SSO ---------------------------------------------------------------------
+Container_Ext(auth, "LemonLDAP::NG", "LemonLDAP::NG", "OIDC IdP & SSO portal, issues JWT access tokens.")
+
+' --- Bottom: OnePoint API -------------------------------------------------------------
+System_Ext(api, "Referential API", "REST API developed by OnePoint: business data of the referential.")
+
+' --- Relationships ------------------------------------------------------------
+Rel_D(user, spa, "Uses", "HTTPS")
+
+Rel_D(spa, bff, "Session cookie: /auth/*, /backend/*", "HTTPS")
+Rel_L(spa, lin_pulsar, "Runs federated components", "Module Federation")
+
+Rel_L(bff, config, "Serves config.json, modules, design, i18n")
+Rel_U(bff, lin_pulsar, "Proxies /lin-pulsar/", "HTTP")
+Rel_R(bff, auth, "OIDC code exchange, token refresh, userinfo, portal proxy", "HTTP(S)")
+Rel_D(bff, api, "Proxies /backend/ with Bearer token", "REST/HTTPS")
+
+SHOW_LEGEND()
+@enduml

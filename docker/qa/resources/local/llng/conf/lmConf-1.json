@@ -1,0 +1,76 @@
+{
+  "authentication": "DBI",
+  "cfgDate": 1711324800,
+  "cfgNum": 1,
+  "dbiAuthChain": "dbi:Pg:dbname=lemon;host=db",
+  "dbiAuthUser": "admin",
+  "dbiAuthPassword": "password",
+  "dbiAuthTable": "lemonldap_accounts",
+  "dbiAuthLoginCol": "username",
+  "dbiAuthPasswordCol": "password",
+  "dbiAuthPasswordHash": "",
+  "dbiUserChain": "dbi:Pg:dbname=lemon;host=db",
+  "dbiUserUser": "lemon_user",
+  "dbiUserPassword": "password",
+  "dbiUserTable": "lemonldap_accounts",
+  "dbiPasswordMailCol": "mail",
+  "userPivot": "username",
+  "dbiExportedVars": {
+    "cn": "cn",
+    "mail": "mail",
+    "uid": "username",
+    "roles": "roles"
+  },
+  "domain": "linid.localtest.me",
+  "issuerDBOpenIDConnectActivation": 1,
+  "key": "t3st-s3cr3t-k3y!",
+  "locationRules": {
+    "linid.localtest.me": {
+      "(?#errors)^/lmerror/": "accept",
+      "default": "accept"
+    }
+  },
+  "oidcRPMetaDataExportedVars": {
+    "linid-im": {
+      "email": "mail",
+      "name": "cn",
+      "preferred_username": "uid",
+      "roles": "roles"
+    }
+  },
+  "oidcRPMetaDataOptions": {
+    "linid-im": {
+      "oidcRPMetaDataOptionsAccessTokenClaims": 1,
+      "oidcRPMetaDataOptionsAccessTokenJWT": 1,
+      "oidcRPMetaDataOptionsAccessTokenSignAlg": "RS256",
+      "oidcRPMetaDataOptionsIDTokenSignAlg": "RS256",
+      "oidcRPMetaDataOptionsAllowPasswordGrant": 1,
+      "oidcRPMetaDataOptionsPublic": 0,
+      "oidcRPMetaDataOptionsRequirePKCE": 1,
+      "oidcRPMetaDataOptionsRefreshToken": 1,
+      "oidcRPMetaDataOptionsBypassConsent": 1,
+      "oidcRPMetaDataOptionsClientID": "linid-im-client",
+      "oidcRPMetaDataOptionsAdditionalAudiences": "linid-im-api",
+      "oidcRPMetaDataOptionsClientSecret": "linid-im-secret",
+      "oidcRPMetaDataOptionsRedirectUris": "https://linid.localtest.me:19320/auth/callback",
+      "oidcRPMetaDataOptionsPostLogoutRedirectUris": "https://linid.localtest.me:19320/auth/logged-out",
+      "oidcRPMetaDataOptionsIDTokenForceClaims": 1,
+      "oidcRPMetaDataOptionsExtraClaims": {
+        "roles": "roles"
+      },
+      "oidcRPMetaDataOptionsAccessTokenExpiration": 7200,
+      "oidcRPMetaDataOptionsIDTokenExpiration": 7200
+    }
+  },
+  "oidcServicePrivateKeySig": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC0Jv8OYp2QBYW5\nuu0O1iCXiXJW++Vv4IdL82RgHmNtLsWg4X6AHncf+Ol4VGIrIj4JZG4h7iHe3wBx\n1AlyP9z39PCK7NuOtJpa+EmCgx2FPvw8Il0gmISmXZJSiG9BzsZa/AJiPPLbHFv8\n+w1c15Qdx7fTpXYvC6gDgBzM8TxQ1Cs9K1HqMO+RKNSZVs5UwcrZkl26Fn12l7Fx\nxMR8NWbFYGGoCqb/edfEY4DvJCb/UGUVls6O/4TEdYcP1QzZWIG1eMJmAIhxJHHj\nXojnQ8FiWUdASAfnXrl0P9TH3YrjQYpUtiOOwAKsusKrBGiWgszKLvXf32EmT1Kl\nGkJh8SH/AgMBAAECggEAAsLgQOuxB46WHKEpVgNhL4FrT7r/qsXRvQ/Hd5OvqXJA\nlDUwl60f3U0W4wHEGW4mbkVsTLfWLBDV9GiwFmC1NdW6xB5aRScugHtywP3ae3ra\nKd/K9p9v1Q71Ga++qM8PCkD3lmLhxAr8u/VrIIOrYQN5JVTRaWov0pHpnxiJeKGp\nNTp1zqmjaVsysxUP1yMraPT7+owlrvAm7hNJFy3+KVwT1/0U+Tak+Pl6jsnrejpw\njjqyWYZSZtNJ2UYD3HLHr/zx8fUJakxofumgN8oRVbC+NB5ibxtBbrdAXzhk0lkg\n7UIjhGRthU4LWtibD6SKOMZwNL64C9pYTmiybTy04QKBgQD9s76JZQoz/OtF7PwX\ny63vfFHwZ+LjHLa/7qHk3UxzQozrBsf4S0lxm3a79zl0Ff9D05efqN3E87PLEQsd\nA4AQB4u2KFjiVJ/oqN1laqfVfZEQwVVAvghAzku1LP+g0RjOgKDYex/yqpaowWVU\noAqzUyTRHYQBsb5XcTJBeT7QHwKBgQC1yLaN32IYODXlwvg7Y/5v6VIHPou5KqU2\nxjwwawaunGC6Rs56o3dUCPQGRSScMRRGbF2WDt1XCIVqzwne5ZxDnC4NaZ8k0L5w\nrk3hPx3dbb7wEHJyK5VIXGGwHSgQ39aZ1Zh48Tvtap0+Qc+GEtwJVDYcTWYAobP7\npdMlwIXyIQKBgQCmx6HrWqPxd0QHjPpQflJSzGxlWTX7TWYKGMsO1Dgs0UQoQSX2\nYS/f4m6UtLptSQStRw03JWDc18SLKyIeKa3nW76Juk5sQ2t4HIKm6A17OHfEBwSP\nch2k1LlKWlGWG79uCXsztQVUlrZCLBj8H9XI+1CJtBiSsJFLlJuQFS+oywKBgDq5\nKxfrqLGwPuEJOc1dwQz/72q9rr9TYmmuYjU17cOsaqbiRsNhWSQBfGsmHOyEAku5\nqAXYqXH7I7ZcSZEC1ZcVtd7JVwq6kDqwZCI2lHw6fqrodUAiiigFB92vnYjN9nJd\niNLRAw3wGfnJorNqFkDBPnWoHyJnGlBZwjr41YxhAoGAIbIXtDEJrHsAhozD3i8D\nuY7a8tRLNXbcIFIPS1JyYryZMuei/Yk0TCoRQb9A5ggeir7UMZtoaJZo2cFe1Hhv\nY98BxtFUKDvW0wY9cuUuFbuk+YjVm5e6FD0VwktDaYqR6UvOnh9PCIkvGUxjqH1R\nF2G3rRaFL8X/PMnLhabdfM4=\n-----END PRIVATE KEY-----\n",
+  "oidcServicePublicKeySig": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtCb/DmKdkAWFubrtDtYg\nl4lyVvvlb+CHS/NkYB5jbS7FoOF+gB53H/jpeFRiKyI+CWRuIe4h3t8AcdQJcj/c\n9/TwiuzbjrSaWvhJgoMdhT78PCJdIJiEpl2SUohvQc7GWvwCYjzy2xxb/PsNXNeU\nHce306V2LwuoA4AczPE8UNQrPStR6jDvkSjUmVbOVMHK2ZJduhZ9dpexccTEfDVm\nxWBhqAqm/3nXxGOA7yQm/1BlFZbOjv+ExHWHD9UM2ViBtXjCZgCIcSRx416I50PB\nYllHQEgH5165dD/Ux92K40GKVLYjjsACrLrCqwRoloLMyi71399hJk9SpRpCYfEh\n/wIDAQAB\n-----END PUBLIC KEY-----\n",
+  "passwordDB": "DBI",
+  "persistentStorage": "Apache::Session::File",
+  "persistentStorageOptions": {
+    "Directory": "/var/lib/lemonldap-ng/psessions",
+    "LockDirectory": "/var/lib/lemonldap-ng/psessions/lock"
+  },
+  "portal": "https://linid.localtest.me:19320/auth",
+  "securedCookie": 1,
+  "userDB": "DBI"
+}

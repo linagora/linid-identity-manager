@@ -1,0 +1,30 @@
+@startuml C1-IHM-Ref
+' ============================================================================
+' IHM Ref — C4 Level 1: System Context
+' ============================================================================
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.13.0/C4_Context.puml
+
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+title IHM Ref — System Context (C1)
+
+' --- Actors -----------------------------------------------------------------
+Person(user, "Referential user", "Consults and manages the referential data.")
+
+' --- System -----------------------------------------------------------------
+System(ihm_ref, "IHM Ref", "Web UI of the referential, built entirely on LinOpenFactory: pages described by configuration files.")
+
+' --- External systems -------------------------------------------------------
+System_Ext(lof, "LinOpenFactory", "LINAGORA front-end platform: LinOpenFactoryUI (UI template with BFF) and LinPulsar (shared UI components).")
+System_Ext(api, "Referential API", "REST API developed by OnePoint: business data of the referential.")
+System_Ext(lemonldap, "LemonLDAP::NG", "OIDC Identity Provider & SSO portal.")
+
+' --- Relationships ----------------------------------------------------------
+Rel_D(user, ihm_ref, "Uses", "HTTPS")
+Rel_L(ihm_ref, lof, "Built on LinOpenFactoryUI, loads LinPulsar components", "Module Federation/HTTP")
+Rel_D(ihm_ref, api, "Reads/writes referential data", "REST/HTTPS")
+Rel_R(ihm_ref, lemonldap, "OIDC authentication", "OIDC/HTTPS")
+
+SHOW_LEGEND()
+@enduml

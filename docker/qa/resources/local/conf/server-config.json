@@ -1,0 +1,53 @@
+{
+  "environment": "__APP_ENV__",
+  "http": {
+    "port": 19320,
+    "trustProxy": false,
+    "tls": {
+      "cert": "/etc/server/certs/server.crt",
+      "key": "/etc/server/certs/server.key"
+    }
+  },
+  "oidc": {
+    "oauth2": {
+      "credentials": {
+        "client": { "id": "linid-im-client", "secret": "linid-im-secret" },
+        "options": { "authorizationMethod": "body" },
+        "http": { "headers": { "host": "linid.localtest.me" } }
+      },
+      "discovery": { "issuer": "http://auth" },
+      "scope": "openid email profile roles",
+      "callbackUri": "https://linid.localtest.me:19320/auth/callback",
+      "pkce": "S256",
+      "cookie": { "httpOnly": true, "sameSite": "lax", "secure": true }
+    },
+    "logoutUrl": "https://linid.localtest.me:19320/auth/oauth2/logout",
+    "postLogoutRedirectUri": "https://linid.localtest.me:19320/auth/logged-out",
+    "refreshMarginMilliseconds": 30000
+  },
+  "session": {
+    "secret": "e2e-only-session-secret-do-not-use-in-production",
+    "cookieName": "linid",
+    "maxAgeMilliseconds": 28800000,
+    "lruCache": {
+      "max": 10000,
+      "ttl": 28800000,
+      "ttlAutopurge": true
+    }
+  },
+  "proxies": [
+    { "prefix": "/backend", "upstream": "https://api:8443", "withAccessToken": true },
+    { "prefix": "/lin-pulsar", "upstream": "http://lin-pulsar" },
+    { "prefix": "/auth/me", "upstream": "http://auth", "rewritePrefix": "/oauth2/userinfo", "withAccessToken": true },
+    { "prefix": "/auth", "upstream": "http://auth" },
+    { "prefix": "/static", "upstream": "http://auth", "keepPrefix": true },
+    { "prefix": "/index.psgi", "upstream": "http://auth", "keepPrefix": true }
+  ],
+  "staticDir": "/app/spa",
+  "configJsonPath": "/app/spa/config.json",
+  "cache": {
+    "html": "no-cache, no-store, must-revalidate",
+    "assets": "public, max-age=604800, immutable"
+  },
+  "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}

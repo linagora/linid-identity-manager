@@ -284,3 +284,118 @@ EXECUTE FUNCTION hierarchy_lock('organizational_unit_closures');
 
 COMMENT ON TRIGGER trg_ou_hierarchy_lock ON organizational_units IS 'Trigger that invokes hierarchy_lock() before each DELETE, which also deletes the relations of the organizational unit, to take the lock of the organizational unit hierarchy before any organizational unit is locked.';
 COMMENT ON TRIGGER trg_ou_relation_hierarchy_lock ON organizational_unit_relations IS 'Trigger that invokes hierarchy_lock() before each INSERT or DELETE, to take the lock of the organizational unit hierarchy before any organizational unit is locked.';
+
+-- =========================================================
+-- 6. HIERARCHY PATHS (PRECOMPUTED)
+-- =========================================================
+
+-- Walking up the relations on every read of organizational_units_view is costly under row-level security: the paths
+-- are computed once, when an organizational unit is created or a relation is added or removed.
+
+CREATE TABLE organizational_unit_paths
+(
+    oun_id          UUID PRIMARY KEY REFERENCES organizational_units (oun_id) ON DELETE CASCADE,
+    hierarchy_paths JSONB NOT NULL DEFAULT '[[]]'::JSONB
+);
+
+COMMENT ON TABLE organizational_unit_paths IS 'Precomputed hierarchy paths of each organizational unit, maintained by the triggers of organizational_units and organizational_unit_relations.';
+
+COMMENT ON COLUMN organizational_unit_paths.oun_id IS 'Primary key (UUID) of the organizational unit. ON DELETE CASCADE removes the paths with the organizational unit.';
+COMMENT ON COLUMN organizational_unit_paths.hierarchy_paths IS 'JSON array of every hierarchy path of the organizational unit. Each path is an array of the identifiers of its ancestors, ordered from the top-most ancestor (a unit without parent, normally the root) down to its parent. The paths are sorted by their identifiers. A unit without parent gets a single empty path: [[]].';
+
+CREATE OR REPLACE FUNCTION organizational_unit_paths_rebuild(organizational_unit_ids UUID[])
+    RETURNS VOID
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+BEGIN
+    INSERT INTO organizational_unit_paths (oun_id, hierarchy_paths)
+    WITH RECURSIVE ancestors AS (
+        SELECT u.oun_id AS start_id,
+               u.oun_id AS oun_id,
+               ARRAY []::UUID[] AS path
+        FROM organizational_units u
+        WHERE u.oun_id = ANY (organizational_unit_ids)
+        UNION ALL
+        SELECT a.start_id,
+               r.parent_id,
+               r.parent_id || a.path
+        FROM ancestors a
+                 JOIN organizational_unit_relations r
+                      ON r.child_id = a.oun_id
+        -- Stops the recursion on a hierarchy that loops, which the cycle detection of the closures should prevent.
+        WHERE r.parent_id <> a.start_id
+          AND NOT r.parent_id = ANY (a.path)
+    ),
+    -- A path is complete when it reaches a unit without parent.
+    complete_paths AS (
+        SELECT a.start_id, a.path
+        FROM ancestors a
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM organizational_unit_relations r
+            WHERE r.child_id = a.oun_id
+        )
+    )
+    SELECT u.oun_id,
+           COALESCE(JSONB_AGG(TO_JSONB(p.path) ORDER BY p.path) FILTER (WHERE p.start_id IS NOT NULL), '[]'::JSONB)
+    FROM organizational_units u
+             LEFT JOIN complete_paths p
+                       ON p.start_id = u.oun_id
+    WHERE u.oun_id = ANY (organizational_unit_ids)
+    GROUP BY u.oun_id
+    ON CONFLICT (oun_id) DO UPDATE SET hierarchy_paths = EXCLUDED.hierarchy_paths;
+END;
+$$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION organizational_unit_paths_rebuild(UUID[]) FROM PUBLIC;
+
+COMMENT ON FUNCTION organizational_unit_paths_rebuild(UUID[]) IS 'Recomputes from organizational_unit_relations the hierarchy paths of the given organizational units. A deleted organizational unit is ignored.';
+
+CREATE OR REPLACE FUNCTION organizational_unit_paths_refresh()
+    RETURNS TRIGGER
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS
+$$
+DECLARE
+    changed_id UUID;
+BEGIN
+    IF TG_TABLE_NAME = 'organizational_units' THEN
+        changed_id := NEW.oun_id;
+    ELSIF TG_OP = 'DELETE' THEN
+        changed_id := OLD.child_id;
+    ELSE
+        changed_id := NEW.child_id;
+    END IF;
+
+    -- Only the paths of the changed unit and of its descendants go through the changed relation. The unit itself is
+    -- listed apart: its self closure may not be inserted yet. When an organizational unit is deleted, the closures of
+    -- its descendants may already be gone, but each of its children is refreshed by the deletion of its own relation.
+    PERFORM organizational_unit_paths_rebuild(ARRAY [changed_id] || ARRAY(
+        SELECT descendant_id
+        FROM organizational_unit_closures
+        WHERE ancestor_id = changed_id
+    ));
+
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION organizational_unit_paths_refresh() FROM PUBLIC;
+
+COMMENT ON FUNCTION organizational_unit_paths_refresh() IS 'Trigger function that recomputes the hierarchy paths of a created organizational unit, or of the child of an added or removed relation and of its descendants, under the lock of the organizational unit hierarchy for the relations.';
+
+CREATE TRIGGER trg_ou_paths_init
+    AFTER INSERT ON organizational_units
+    FOR EACH ROW
+EXECUTE FUNCTION organizational_unit_paths_refresh();
+
+CREATE TRIGGER trg_ou_relation_paths_refresh
+    AFTER INSERT OR UPDATE OR DELETE ON organizational_unit_relations
+    FOR EACH ROW
+EXECUTE FUNCTION organizational_unit_paths_refresh();
+
+COMMENT ON TRIGGER trg_ou_paths_init ON organizational_units IS 'Trigger that invokes organizational_unit_paths_refresh() after each INSERT, to store the single empty hierarchy path of a new organizational unit.';
+COMMENT ON TRIGGER trg_ou_relation_paths_refresh ON organizational_unit_relations IS 'Trigger that invokes organizational_unit_paths_refresh() after each INSERT, UPDATE or DELETE, to recompute the hierarchy paths of the child organizational unit and of its descendants.';

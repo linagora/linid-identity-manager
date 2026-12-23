@@ -81,6 +81,10 @@ superuser. `sync-api` needs no such role.
 > ⚠️ Check the [deployment constraints](../advanced/sync-api.md#%EF%B8%8F-deployment-constraints) of `sync-api` (PgBouncer,
 > `idle_session_timeout`, `max_connections`).
 
+> ⚠️ Keep **JIT compilation disabled** for the connections of LinId API: with the Row-Level Security policies, PostgreSQL
+> would compile the plans on every query, which takes about 500 ms. The default configuration of the API already does
+> it, see [PostgreSQL JIT compilation](../configuration/application/config-files.md#postgresql-jit-compilation).
+
 ### 2️⃣ Java Runtime
 
 * **Java 25** (LTS) or later

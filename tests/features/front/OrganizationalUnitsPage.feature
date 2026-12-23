@@ -7,6 +7,9 @@ Feature: Test Organizational Units page display
   ## 104 Should show the details of another OU when click see button of a OU
   ## 105 Should filter organizational units by functional role
   ## 106 Should display the organizational unit name in the tree filter chip
+  ## 107 Should display the tree of the organizational units below the table
+  ## 108 Should filter the tree and keep the ancestors of the matching organizational units
+  ## 109 Should open the page of an organizational unit when clicking its node
 
   Scenario: Roundtrip about Organizational Units page
 
@@ -100,3 +103,25 @@ Feature: Test Organizational Units page display
 
     When I click on '[data-cy="lin-pulsar-smart-filter-field"] [aria-label="Remove"]'
     Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units"
+
+    ## 107 Should display the tree of the organizational units below the table
+    And  I expect the HTML element '[data-cy="generic-entity-table"] ~ [data-cy="generic-tree-card"]' to be visible
+    And  I expect the HTML element '[data-cy="generic-tree-card_title"]' contains "Arborescence des unités organisationnelles"
+    And  I expect the HTML element '[data-cy="generic-tree-card"] .tree-header-type-root' contains "Linagora"
+    And  I expect the HTML element '[data-cy="generic-tree-card"] .q-tree__node:has(> .q-tree__node-header .tree-header-key-00000000-0000-4000-8000-00000000000a) [data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000c"]' contains "Division A1"
+    # Team Delta has two parents, Dept A2-1 and Dept B1-1: it is only shown under the first one.
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-00000000fff1"]' appear 1 times on screen
+    And  I expect the HTML element '[data-cy="generic-tree-card"] .q-tree__node:has(> .q-tree__node-header .tree-header-key-00000000-0000-4000-8000-0000000000b1) [data-cy="generic-tree-node-00000000-0000-4000-8000-00000000fff1"]' contains "Team Delta"
+
+    ## 108 Should filter the tree and keep the ancestors of the matching organizational units
+    When I set the text "team beta" in the HTML element '[data-cy="generic-tree-card"] [data-cy="organizational-unit-filter-input"]'
+    Then I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000b"]' not exists
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-000000000ee1"]' contains "Team Beta"
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-0000000000a1"]' contains "Dept A1-2"
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000c"]' contains "Division A1"
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000a"]' contains "Company A"
+
+    ## 109 Should open the page of an organizational unit when clicking its node
+    When I click on '[data-cy="generic-tree-node-00000000-0000-4000-8000-000000000ee1"]'
+    Then I expect current url is "{{ env.E2E_FRONT_URL }}/organizational-units/00000000-0000-4000-8000-000000000ee1"
+    And  I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "Team Beta"

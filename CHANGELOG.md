@@ -30,6 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrators and auditors and the managers of the application read them, the identity of the accounts they cannot
   read included, through the `computed_right_accounts(UUID)` function; any other caller gets `404`. The
   `computed_rights_select` policy is extended to these callers.
+- Added the **first parent** (`parentId`) of an organizational unit to the response of `GET /organizational-units`,
+  `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
+  `PUT /organizational-units/{id}/status/reactivate`: the first of its `parents`, sorted by name, or `null` for the
+  root.
+
+#### Frontend
+
+- Added the **tree of the organizational units** below the table of the Organizational units page, with a search that
+  keeps the ancestors of the matching units. A click on a unit opens its page. A unit with several parents is shown
+  once, under the first one.
 
 #### Documentation
 
@@ -42,7 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Changed the **migrations** of the database in place, as before 1.0.0: the views of the computed rights are inserted
   as V35 and V36, the following migrations are renumbered, and V18, V33 and the policies of the applications are
-  edited. A database created by an earlier version fails the Flyway validation and must be recreated.
+  edited. V5, V22 and V41 are edited to precompute the hierarchy paths of the organizational units in the new table
+  `organizational_unit_paths`, which `init_sync_api_linid_user.sql` grants to sync-api. A database created by an
+  earlier version fails the Flyway validation and must be recreated.
+- Changed the **database connections of `linid-api`** to run with `jit=off`: PostgreSQL compiled the plans of the views
+  under row-level security on every query, which took about 500 ms (about 1 s for `GET /organizational-units`) for
+  queries running in about 15 ms.
 
 #### Frontend
 
@@ -90,6 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed CVE-2026-150246 affecting the shadow-utils packages (`login`, `passwd` and `login.defs`), removed from the
   images of `linid-api` and `sync-api`, which do not use them.
 - Fixed CVE-2026-118028 affecting Tomcat, upgraded to **11.0.30** in `linid-api` and `sync-api`.
+- Fixed CVE-2026-59414 affecting Spring Boot, upgraded to **4.2.1**, with Spring Cloud **2026.0.1**, in `linid-api` and
+  `sync-api`.
 
 ## [0.13.0] - 2026-12-15
 

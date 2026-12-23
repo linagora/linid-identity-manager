@@ -344,6 +344,9 @@ command:
   paths are computed from every relation, whatever the caller can read.
 - `organizational_unit_closures`, which decides the scope of the managers, is read by every user and written only by
   these closure functions: its single policy is a `SELECT` policy.
+- `organizational_unit_paths` holds the `hierarchyPaths` of every unit, precomputed by `SECURITY DEFINER` triggers
+  when a unit is created or a relation is added or removed, instead of walking up the relations on every read of
+  `organizational_units_view`. Like the closures, it is read by every user and written only by these triggers.
 - `organizational_unit_accounts` is read by the OU, accounts and roles administrators and auditors, by the managers of
   the unit and by the attached account. The roles administrators and auditors read it so that `roles_view.deletable`
   counts every account holding a role. The SUPER_ADMIN, the accounts administrators and the managers of the unit attach

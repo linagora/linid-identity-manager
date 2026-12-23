@@ -12,6 +12,7 @@ Feature: Test the access control of the interface
   ## 205 Should show the see button of an account to an OU manager only when they can open it
   ## 206 Should offer every account to the users who attach one to an organizational unit or a group
   ## 207 Should show the managers card of a details page only to the users who can read its managers
+  ## 208 Should show to an OU manager the tree of the organizational units they can read
 
   ################## Redirections ##################
   ## 301 Should redirect a refused page to the landing page
@@ -290,6 +291,22 @@ Feature: Test the access control of the interface
       | rls-groups-auditor       | /groups/00000000-0000-4000-8000-000000009001               | All Staff | show   | exists     |
       | rls-accounts-admin       | /groups/00000000-0000-4000-8000-000000009001               | All Staff | hide   | not exists |
       | rls-applications-auditor | /applications/00000000-0000-4000-8000-00000000e001         | Intranet  | show   | exists     |
+
+  Scenario: 208 - Should show to an OU manager the tree of the organizational units they can read
+    Given I set the viewport size to 1920 px by 1080 px
+    And   I visit the '{{ env.E2E_FRONT_URL }}'
+    When  I set the text "rls-ou-manager" in the HTML element "input#userfield"
+    And   I set the text "password" in the HTML element "input#passwordfield"
+    And   I click on "button.btn-success"
+    Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
+
+    When I click on '[data-cy="item_moduleOrganizationalUnitsPage"]'
+    Then I expect the HTML element '[data-cy="generic-tree-card"]' to be visible
+    And  I expect the HTML element '[data-cy="generic-tree"] > .q-tree__node > .q-tree__node-header [data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000b"]' contains "Company B"
+    And  I expect the HTML element '[data-cy="generic-tree-card"] .tree-header-type-root' not exists
+    And  I expect the HTML element '[data-cy="generic-tree-node-00000000-0000-4000-8000-00000000000a"]' not exists
+    # Team Delta is also under Dept A2-1, which the manager cannot read.
+    And  I expect the HTML element '[data-cy="generic-tree-card"] .q-tree__node:has(> .q-tree__node-header .tree-header-key-00000000-0000-4000-8000-0000000000c1) [data-cy="generic-tree-node-00000000-0000-4000-8000-00000000fff1"]' contains "Team Delta"
 
   ####################################################
   ################## Redirections ####################

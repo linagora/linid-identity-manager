@@ -21,6 +21,33 @@
       "rowsPerPage": "Rows per page:",
       "paginationLabel": "{start}-{end} of {total}"
     },
+    "GenericTreeCard": {
+      "title": "Organizational unit tree",
+      "loadError": "Unable to load the organizational unit tree. Please try again later.",
+      "GenericTree": {
+        "filterLabel": "Search for an organizational unit",
+        "filterHint": "Enter all or part of the name",
+        "noNodesLabel": "No organizational unit available.",
+        "noResultsLabel": "No organizational unit matches the search.",
+        "types": {
+          "root": {
+            "label": "Linagora"
+          },
+          "COMPANY": {
+            "label": "{name}"
+          },
+          "DIVISION": {
+            "label": "{name}"
+          },
+          "DEPARTMENT": {
+            "label": "{name}"
+          },
+          "TEAM": {
+            "label": "{name}"
+          }
+        }
+      }
+    },
     "DeleteFavoriteDialog": {
       "title": "Delete a favorite?",
       "content": "Confirm deleting favorite \"{label}\"?",

@@ -156,3 +156,14 @@ CREATE POLICY organizational_unit_closures_select ON organizational_unit_closure
     USING (true);
 
 COMMENT ON POLICY organizational_unit_closures_select ON organizational_unit_closures IS 'Any user reads the closures of the organizational units; only the closure functions, which run with the rights of their owner, write them.';
+
+-- Same for the precomputed hierarchy paths: only the SECURITY DEFINER path functions of
+-- V5__create_table_organizational_units.sql write them. organizational_units_view joins them to the units the caller
+-- can read, so a policy on the units would only be evaluated a second time.
+ALTER TABLE organizational_unit_paths ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY organizational_unit_paths_select ON organizational_unit_paths
+    FOR SELECT
+    USING (true);
+
+COMMENT ON POLICY organizational_unit_paths_select ON organizational_unit_paths IS 'Any user reads the hierarchy paths of the organizational units; only the path functions, which run with the rights of their owner, write them.';

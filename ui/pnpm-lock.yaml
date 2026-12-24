@@ -16,8 +16,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@linagora/lin-pulsar-core':
-        specifier: 0.1.17
-        version: 0.1.17(@module-federation/enhanced@2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3)))(axios@1.21.1)(dayjs@1.11.23)(interactjs@1.10.28)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(quasar@2.35.6)(rxjs@7.8.2)(vue-i18n@11.4.23(vue@3.5.46(typescript@6.0.3)))(vue-router@5.5.1(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(@vue/compiler-sfc@3.5.46)(esbuild@0.28.2)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
+        specifier: 0.1.19
+        version: 0.1.19(@module-federation/enhanced@2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3)))(axios@1.21.1)(dayjs@1.11.23)(interactjs@1.10.28)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(quasar@2.35.6)(rxjs@7.8.2)(vue-i18n@11.4.23(vue@3.5.46(typescript@6.0.3)))(vue-router@5.5.1(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(@vue/compiler-sfc@3.5.46)(esbuild@0.28.2)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
       '@module-federation/enhanced':
         specifier: 2.9.4
         version: 2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))
@@ -827,8 +827,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@linagora/lin-pulsar-core@0.1.17':
-    resolution: {integrity: sha512-Os5EZBFmHpfydlwIQXsQPmdkRFIT2pmJwevKUEMAOFSsArrJ8dji6OHwxv89cRjoTkESYRZSM5cDwhOzSwtIvg==}
+  '@linagora/lin-pulsar-core@0.1.19':
+    resolution: {integrity: sha512-M3rsTCakGrHBsMkwey8Sn4FvmQqkEjhMSVVbQbF6WsQQmw/fGZ9hmip6YTP9RnHRBnGWDZeUEVQQ2bL2EJ5v1Q==}
     peerDependencies:
       '@module-federation/enhanced': 2.9.4
       axios: 1.21.1
@@ -4862,7 +4862,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@linagora/lin-pulsar-core@0.1.17(@module-federation/enhanced@2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3)))(axios@1.21.1)(dayjs@1.11.23)(interactjs@1.10.28)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(quasar@2.35.6)(rxjs@7.8.2)(vue-i18n@11.4.23(vue@3.5.46(typescript@6.0.3)))(vue-router@5.5.1(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(@vue/compiler-sfc@3.5.46)(esbuild@0.28.2)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))':
+  '@linagora/lin-pulsar-core@0.1.19(@module-federation/enhanced@2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3)))(axios@1.21.1)(dayjs@1.11.23)(interactjs@1.10.28)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(quasar@2.35.6)(rxjs@7.8.2)(vue-i18n@11.4.23(vue@3.5.46(typescript@6.0.3)))(vue-router@5.5.1(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(@vue/compiler-sfc@3.5.46)(esbuild@0.28.2)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.46(typescript@6.0.3)))(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       '@module-federation/enhanced': 2.9.4(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))
       axios: 1.21.1

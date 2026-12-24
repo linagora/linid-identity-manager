@@ -85,14 +85,14 @@
         "emitOnSubmit": "account-status-updated",
         "actions": {
           "activation.immediate": {
-            "url": "/accounts/{{ entity.id }}/status/schedule-activation",
+            "url": "/accounts/{{ entity.id }}/lifecycle/schedule-activation",
             "method": "PUT",
             "body": {
               "validityStart": "{{ immediateDate }}"
             }
           },
           "suspension.immediate": {
-            "url": "/accounts/{{ entity.id }}/status/suspend",
+            "url": "/accounts/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "formFields": [
               {
@@ -160,7 +160,7 @@
             }
           },
           "deactivation.immediate": {
-            "url": "/accounts/{{ entity.id }}/status/deactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/deactivate",
             "method": "PUT",
             "formFields": [
               {
@@ -249,7 +249,7 @@
             }
           },
           "revalidation.immediate": {
-            "url": "/accounts/{{ entity.id }}/status/reactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/reactivate",
             "method": "PUT",
             "formFields": [
               {
@@ -265,7 +265,7 @@
             }
           },
           "activation.scheduled": {
-            "url": "/accounts/{{ entity.id }}/status/schedule-activation",
+            "url": "/accounts/{{ entity.id }}/lifecycle/schedule-activation",
             "method": "PUT",
             "formFields": [
               {
@@ -287,7 +287,7 @@
             }
           },
           "suspension.scheduled": {
-            "url": "/accounts/{{ entity.id }}/status/suspend",
+            "url": "/accounts/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "formFields": [
               {
@@ -382,7 +382,7 @@
             }
           },
           "suspension.modify": {
-            "url": "/accounts/{{ entity.id }}/status/suspend",
+            "url": "/accounts/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "fillFormWithEntity": true,
             "formFields": [
@@ -478,7 +478,7 @@
             }
           },
           "deactivation.scheduled": {
-            "url": "/accounts/{{ entity.id }}/status/deactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/deactivate",
             "method": "PUT",
             "formFields": [
               {
@@ -580,7 +580,7 @@
             }
           },
           "deactivation.modify": {
-            "url": "/accounts/{{ entity.id }}/status/deactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/deactivate",
             "method": "PUT",
             "fillFormWithEntity": true,
             "formFields": [
@@ -683,7 +683,7 @@
             }
           },
           "reactivation.immediate": {
-            "url": "/accounts/{{ entity.id }}/status/reactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/reactivate",
             "method": "PUT",
             "formFields": [
               {
@@ -698,7 +698,7 @@
             }
           },
           "revalidation.scheduled": {
-            "url": "/accounts/{{ entity.id }}/status/reactivate",
+            "url": "/accounts/{{ entity.id }}/lifecycle/reactivate",
             "method": "PUT",
             "formFields": [
               {

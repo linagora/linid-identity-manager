@@ -24,21 +24,34 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
+import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 /**
- * Request payload for the {@code PUT /organizational-units/{id}/status/reactivation} endpoint.
+ * Request payload for the {@code PUT /accounts/{id}/lifecycle/suspend} and
+ * {@code PUT /organizational-units/{id}/lifecycle/suspend} endpoints, which suspend an account or an
+ * organizational unit.
  *
- * <p>Reactivation lifts the current suspension and requires a justification comment.</p>
- *
- * @param comment mandatory free-text justification for the reactivation
+ * @param suspensionPeriod time range during which the account or the organizational unit is suspended
+ * @param reason           high-level reason code explaining the suspension
+ * @param subreason        detailed classification of the suspension reason
+ * @param comment          free-text comment about the suspension
  */
-@Schema(description = "Request payload for reactivating an organizational unit")
-public record OrganizationalUnitReactivationRecord(
-    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
-        example = "Merger completed, unit reactivated")
+@Schema(description = "Request payload for suspending an account or an organizational unit")
+public record LifecycleSuspensionRecord(
+    @NotNull @Schema(description = "Time range during which the account or the organizational unit is suspended")
+    PeriodRecord suspensionPeriod,
+
+    @NotBlank @Schema(description = "High-level reason code", example = "DISCIPLINARY")
+    String reason,
+
+    @NotBlank @Schema(description = "Detailed classification of the suspension reason", example = "POLICY_VIOLATION")
+    String subreason,
+
+    @Schema(description = "Free-text comment", example = "Suspended pending investigation")
     String comment) {
 }

@@ -24,30 +24,33 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import java.time.OffsetDateTime;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/activation} endpoint.
+ * Request payload for the {@code PUT /accounts/{id}/lifecycle/reactivate} and
+ * {@code PUT /organizational-units/{id}/lifecycle/reactivate} endpoints, which reactivate an account or an
+ * organizational unit.
  *
- * <p>Business rules (enforced server-side):
- * <ul>
- *   <li>The current {@code activationAt} on the account must be {@code null}.</li>
- *   <li>The validity period and its start must be set.</li>
- *   <li>The validity period's start must be less than or equal to {@code now()}.</li>
- *   <li>The provided {@code activationAt} must be greater than or equal to the validity period's start.</li>
- *   <li>The provided {@code activationAt} must be less than or equal to {@code now()}.</li>
- * </ul>
+ * <p>Reactivation lifts a current suspension, or re-validates a deactivated account (validity period
+ * end in the past). It always requires a justification comment. When {@code validityEnd} is
+ * provided, the account validity period end is pushed to that date, re-validating a deactivated
+ * account; an organizational unit has no validity period and refuses it.</p>
  *
- * @param activationAt the requested activation timestamp
+ * @param comment     mandatory free-text justification for the reactivation
+ * @param validityEnd account only: optional new validity period end used to re-validate a deactivated
+ *                    account; {@code null} when only a suspension is being lifted
  */
-@Schema(description = "Request payload for activating an account")
-public record AccountActivationRecord(
-    @NotNull
-    @Schema(description = "Activation timestamp; must be >= validityPeriod.start",
-        example = "2025-02-01T00:00:00Z")
-    OffsetDateTime activationAt) {
+@Schema(description = "Request payload for reactivating an account or an organizational unit")
+public record LifecycleReactivationRecord(
+    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
+        example = "Investigation closed, account cleared")
+    String comment,
+
+    @Schema(description = "Account only: optional new validity period end to re-validate a deactivated account",
+        example = "2099-12-31T00:00:00Z")
+    OffsetDateTime validityEnd) {
 }

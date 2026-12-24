@@ -26,17 +26,10 @@
 
 package io.github.linagora.linid.im.api.service;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountMapper;
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
-import io.github.linagora.linid.im.api.model.account.AccountStatusMapper;
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
-import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleMapper;
 import io.github.linagora.linid.im.api.model.user.UserPermissionsDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
@@ -47,30 +40,24 @@ import io.github.linagora.linid.im.api.persistence.model.AccountGroupViewQueryFi
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitView;
 import io.github.linagora.linid.im.api.persistence.model.AccountOrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.AccountSearchResultProjection;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
 import io.github.linagora.linid.im.api.persistence.model.AccountView;
 import io.github.linagora.linid.im.api.persistence.model.AccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.GlobalRoleEnum;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccount;
 import io.github.linagora.linid.im.api.persistence.repository.AccountDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountGroupViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountOrganizationalUnitViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.AccountRepository;
-import io.github.linagora.linid.im.api.persistence.repository.AccountStatusRepository;
+import io.github.linagora.linid.im.api.persistence.repository.LifecycleRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRepository;
 import io.github.linagora.linid.im.api.persistence.repository.RoleRepository;
-import io.github.linagora.linid.im.api.service.validation.AccountActivationValidator;
 import io.github.linagora.linid.im.api.service.validation.AccountCreationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountDeactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountReactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountSuspensionValidator;
-import io.github.linagora.linid.im.api.service.validation.AccountValidityValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
-import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -94,23 +81,6 @@ import static io.github.linagora.linid.im.api.service.DataIntegrityViolations.ha
  * Implementation of {@link AccountService}.
  *
  * <p>Handles account CRUD operations and dynamic filtering via {@code spring-query-filter}.</p>
- *
- * <p><b>Note for status-mutation endpoints:</b> {@link AccountView} is mapped to the
- * {@code accounts_view} SQL view, which is computed by joining {@code accounts} and
- * {@code account_status}. Hibernate's first-level cache cannot detect that a write to
- * {@code account_status} invalidates a previously loaded {@link AccountView} instance.
- * To return a fresh view to the caller, methods that mutate {@link AccountStatus} must:
- * <ul>
- *   <li>use {@link AccountRepository#existsById} (not {@link #findById}) for the
- *       existence precondition, so the view is not loaded into the persistence context;</li>
- *   <li>load the persisted {@link AccountStatus} via
- *       {@link AccountStatusRepository#findByAccountId} and {@code orElseThrow} a 404 — every
- *       account is created with a companion status row in {@link #create}, so a missing row
- *       indicates a data integrity issue, not a normal flow;</li>
- *   <li>call {@code saveAndFlush} on {@link AccountStatusRepository} to push the changes
- *       to the database before reading the view;</li>
- *   <li>read the view only once, at the end of the operation, via {@link #findById}.</li>
- * </ul>
  */
 @Service
 @RequiredArgsConstructor
@@ -151,9 +121,9 @@ public class AccountServiceImpl implements AccountService {
     private final AccountDistinctViewRepository accountDistinctViewRepository;
 
     /**
-     * Repository for account status persistence operations.
+     * Repository creating the lifecycle of a newly created account.
      */
-    private final AccountStatusRepository accountStatusRepository;
+    private final LifecycleRepository lifecycleRepository;
 
     /**
      * Repository for organizational unit account link persistence operations.
@@ -186,40 +156,9 @@ public class AccountServiceImpl implements AccountService {
     private final AccountMapper accountMapper;
 
     /**
-     * Mapper creating the initial status entity for a newly created account.
+     * Mapper creating the initial lifecycle entity for a newly created account.
      */
-    private final AccountStatusMapper accountStatusMapper;
-
-    /**
-     * Shared mapper converting between API period records and persistence ranges, used to compute
-     * the reconstructed periods carried by the status-mutation business logic.
-     */
-    private final CommonMapper commonMapper;
-
-    /**
-     * Validator enforcing the business rules of the account activation flow.
-     */
-    private final AccountActivationValidator accountActivationValidator;
-
-    /**
-     * Validator enforcing the business rules of the account suspension flow.
-     */
-    private final AccountSuspensionValidator accountSuspensionValidator;
-
-    /**
-     * Validator enforcing the business rules of the account deactivation flow.
-     */
-    private final AccountDeactivationValidator accountDeactivationValidator;
-
-    /**
-     * Validator enforcing the business rules of the account reactivation flow.
-     */
-    private final AccountReactivationValidator accountReactivationValidator;
-
-    /**
-     * Validator enforcing the business rules of the account validity scheduling flow.
-     */
-    private final AccountValidityValidator accountValidityValidator;
+    private final LifecycleMapper lifecycleMapper;
 
     /**
      * Validator enforcing the business rules of the account creation flow.
@@ -258,8 +197,8 @@ public class AccountServiceImpl implements AccountService {
 
         Account createdAccount = accountRepository.save(entity);
 
-        AccountStatus statusEntity = accountStatusMapper.toAccountStatus(account, userPrincipal, createdAccount);
-        accountStatusRepository.save(statusEntity);
+        Lifecycle lifecycle = lifecycleMapper.toAccountLifecycle(account, userPrincipal, createdAccount);
+        lifecycleRepository.save(lifecycle);
 
         if (account.organizationalUnit() == null) {
             return createdAccount;
@@ -491,158 +430,5 @@ public class AccountServiceImpl implements AccountService {
         rlsInterceptor.securizeAsSystem();
 
         return accountRepository.findAccountByExternalId(externalId);
-    }
-
-    @Override
-    public AccountDistinctView suspend(final UserPrincipal userPrincipal,
-                               final UUID accountId,
-                               final AccountSuspensionRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureAccountExists(accountId);
-        AccountStatus status = loadStatus(accountId);
-
-        accountSuspensionValidator.validate(status, record, accountId);
-
-        accountStatusMapper.applySuspension(status, record, userPrincipal.getId());
-        accountStatusRepository.saveAndFlush(status);
-
-        return findById(userPrincipal, accountId);
-    }
-
-    @Override
-    public AccountDistinctView deactivate(final UserPrincipal userPrincipal,
-                                  final UUID accountId,
-                                  final AccountDeactivationRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureAccountExists(accountId);
-        AccountStatus status = loadStatus(accountId);
-
-        accountDeactivationValidator.validate(status, record, accountId);
-
-        // The deactivation timestamp becomes the validity period end; the existing start is preserved.
-        OffsetDateTime validityStart = commonMapper.startOf(status.getValidityPeriod());
-        status.setValidityPeriod(
-            commonMapper.toRange(new PeriodRecord(validityStart, record.deactivationAt())));
-        accountStatusMapper.applyDeactivation(status, record, userPrincipal.getId());
-        accountStatusRepository.saveAndFlush(status);
-
-        return findById(userPrincipal, accountId);
-    }
-
-    @Override
-    public AccountDistinctView reactivate(final UserPrincipal userPrincipal,
-                                  final UUID accountId,
-                                  final AccountReactivationRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureAccountExists(accountId);
-        AccountStatus status = loadStatus(accountId);
-
-        accountReactivationValidator.validate(status, record, accountId);
-
-        OffsetDateTime now = OffsetDateTime.now();
-
-        // Lift an existing suspension: a scheduled (not-yet-started) one is cancelled outright, since
-        // ending it at now would produce an invalid range; an already-started one is simply ended now.
-        // Its reason fields are cleared.
-        if (status.getSuspensionPeriod() != null) {
-            OffsetDateTime suspensionStart = commonMapper.startOf(status.getSuspensionPeriod());
-            if (suspensionStart != null && suspensionStart.isAfter(now)) {
-                status.setSuspensionPeriod(null);
-            } else {
-                status.setSuspensionPeriod(commonMapper.toRange(new PeriodRecord(suspensionStart, now)));
-            }
-            status.setSuspensionReason(null);
-            status.setSuspensionSubreason(null);
-            status.setSuspensionComment(null);
-        }
-
-        // Re-validate a deactivated account: push the validity period end to the requested date while
-        // preserving the existing start. The deactivation reason fields are intentionally kept.
-        if (record.validityEnd() != null) {
-            OffsetDateTime validityStart = commonMapper.startOf(status.getValidityPeriod());
-            status.setValidityPeriod(
-                commonMapper.toRange(new PeriodRecord(validityStart, record.validityEnd())));
-        }
-
-        accountStatusMapper.applyReactivation(status, record, userPrincipal.getId());
-        accountStatusRepository.saveAndFlush(status);
-
-        return findById(userPrincipal, accountId);
-    }
-
-    @Override
-    public AccountDistinctView updateValidity(final UserPrincipal userPrincipal,
-                                      final UUID accountId,
-                                      final AccountValidityRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureAccountExists(accountId);
-        AccountStatus status = loadStatus(accountId);
-
-        accountValidityValidator.validate(status, record, accountId);
-
-        // Only the validity period start is updated; the existing end is preserved.
-        OffsetDateTime validityEnd = commonMapper.endOf(status.getValidityPeriod());
-        status.setValidityPeriod(
-            commonMapper.toRange(new PeriodRecord(record.validityStart(), validityEnd)));
-        status.setUpdatedBy(userPrincipal.getId());
-        accountStatusRepository.saveAndFlush(status);
-
-        return findById(userPrincipal, accountId);
-    }
-
-    @Override
-    public AccountDistinctView updateActivation(final UserPrincipal userPrincipal,
-                                        final UUID accountId,
-                                        final AccountActivationRecord record) {
-        rlsInterceptor.securize(userPrincipal);
-
-        ensureAccountExists(accountId);
-        AccountStatus status = loadStatus(accountId);
-
-        accountActivationValidator.validate(status, record, accountId);
-
-        status.setActivationAt(record.activationAt());
-        status.setUpdatedBy(userPrincipal.getId());
-        accountStatusRepository.saveAndFlush(status);
-
-        return findById(userPrincipal, accountId);
-    }
-
-    /**
-     * Loads the persisted {@link AccountStatus} of an account, or throws a 404 when absent.
-     *
-     * @param accountId the account UUID
-     * @return the persisted status
-     * @throws ApiException with key {@code error.account.status.not_found} (HTTP 404) when no row exists
-     */
-    private AccountStatus loadStatus(final UUID accountId) {
-        return accountStatusRepository.findByAccountId(accountId)
-            .orElseThrow(() -> new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.account.status.not_found",
-                    Map.of("id", accountId.toString()))
-            ));
-    }
-
-    /**
-     * Ensures the account with the given identifier exists, without loading the read-only view.
-     *
-     * <p>Used as a precondition by the status-mutation endpoints to keep the {@code accounts_view}
-     * row out of the persistence context until the new status has been flushed.</p>
-     *
-     * @param accountId the account UUID
-     * @throws ApiException with key {@code error.account.not_found} (HTTP 404) when no account matches
-     */
-    private void ensureAccountExists(final UUID accountId) {
-        if (!accountRepository.existsById(accountId)) {
-            throw new ApiException(
-                HttpStatus.NOT_FOUND.value(),
-                I18nMessage.of("error.account.not_found", Map.of("id", accountId.toString()))
-            );
-        }
     }
 }

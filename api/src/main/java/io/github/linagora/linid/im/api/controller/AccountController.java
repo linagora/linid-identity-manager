@@ -26,22 +26,17 @@
 
 package io.github.linagora.linid.im.api.controller;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountApplicationRightDTO;
 import io.github.linagora.linid.im.api.model.account.AccountApplicationRightMapper;
 import io.github.linagora.linid.im.api.model.account.AccountDTO;
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountGroupMapper;
 import io.github.linagora.linid.im.api.model.account.AccountGroupViewDTO;
 import io.github.linagora.linid.im.api.model.account.AccountMapper;
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitMapper;
 import io.github.linagora.linid.im.api.model.account.AccountOrganizationalUnitViewDTO;
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.account.AccountRecord;
 import io.github.linagora.linid.im.api.model.account.AccountSearchResultDTO;
-import io.github.linagora.linid.im.api.model.account.AccountSuspensionRecord;
 import io.github.linagora.linid.im.api.model.account.AccountUpdateRecord;
-import io.github.linagora.linid.im.api.model.account.AccountValidityRecord;
 import io.github.linagora.linid.im.api.model.account.AccountViewDTO;
 import io.github.linagora.linid.im.api.model.common.AvatarEntity;
 import io.github.linagora.linid.im.api.model.sync.RecomputeRightsDTO;
@@ -401,127 +396,6 @@ public class AccountController {
         log.info("[{}] Received POST request to recompute the rights of account {}", userPrincipal.getEmail(), id);
         accountService.ensureChangeable(userPrincipal, id);
         return ResponseEntity.accepted().body(syncApiService.recomputeAccountRights(id));
-    }
-
-    /**
-     * Suspends the account (immediate or scheduled suspension).
-     *
-     * @param userPrincipal the authenticated user
-     * @param id            the account UUID
-     * @param record        the suspension request (suspension period and reason fields)
-     * @return the refreshed account view with computed {@code status} and {@code daysBeforeDeactivation}
-     */
-    @PutMapping("/{id}/status/suspend")
-    @Operation(summary = "Suspend the account (immediate or scheduled)")
-    @ApiResponse(responseCode = "200", description = "Account successfully suspended")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
-    public ResponseEntity<AccountViewDTO> suspend(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final AccountSuspensionRecord record) {
-        log.info("[{}] Received PUT request for account {} to suspend with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = accountService.suspend(userPrincipal, id, record);
-        return ResponseEntity.ok(accountMapper.toDTO(view));
-    }
-
-    /**
-     * Deactivates the account (immediate or scheduled deactivation, sets its validity period end).
-     *
-     * @param userPrincipal the authenticated user
-     * @param id            the account UUID
-     * @param record        the deactivation request (deactivation timestamp and reason fields)
-     * @return the refreshed account view with computed {@code status} and {@code daysBeforeDeactivation}
-     */
-    @PutMapping("/{id}/status/deactivate")
-    @Operation(summary = "Deactivate the account (immediate or scheduled)")
-    @ApiResponse(responseCode = "200", description = "Account successfully deactivated")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
-    public ResponseEntity<AccountViewDTO> deactivate(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final AccountDeactivationRecord record) {
-        log.info("[{}] Received PUT request for account {} to deactivate with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = accountService.deactivate(userPrincipal, id, record);
-        return ResponseEntity.ok(accountMapper.toDTO(view));
-    }
-
-    /**
-     * Reactivates the account (lifts its suspension).
-     *
-     * @param userPrincipal the authenticated user
-     * @param id            the account UUID
-     * @param record        the reactivation request (mandatory justification comment)
-     * @return the refreshed account view with computed {@code status} and {@code daysBeforeDeactivation}
-     */
-    @PutMapping("/{id}/status/reactivate")
-    @Operation(summary = "Reactivate the account (lifts its suspension)")
-    @ApiResponse(responseCode = "200", description = "Account successfully reactivated")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
-    public ResponseEntity<AccountViewDTO> reactivate(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final AccountReactivationRecord record) {
-        log.info("[{}] Received PUT request for account {} to reactivate with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = accountService.reactivate(userPrincipal, id, record);
-        return ResponseEntity.ok(accountMapper.toDTO(view));
-    }
-
-    /**
-     * Activates the account once business rules are satisfied.
-     *
-     * @param userPrincipal the authenticated user
-     * @param id            the account UUID
-     * @param record        the activation request carrying the new {@code activationAt}
-     * @return the refreshed account view
-     */
-    @PutMapping("/{id}/status/activate")
-    @Operation(summary = "Activate the account when business rules are met")
-    @ApiResponse(responseCode = "200", description = "Account successfully activated")
-    @ApiResponse(responseCode = "400", description = "Activation rules violated", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account or account status not found", content = @Content)
-    public ResponseEntity<AccountViewDTO> activate(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final AccountActivationRecord record) {
-        log.info("[{}] Received PUT request for account {} to update activation with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = accountService.updateActivation(userPrincipal, id, record);
-        return ResponseEntity.ok(accountMapper.toDTO(view));
-    }
-
-    /**
-     * Schedules the validity period start of the account (administrative action, distinct from the
-     * {@code activationAt} timestamp set by {@code /status/activate}).
-     *
-     * @param userPrincipal the authenticated user
-     * @param id            the account UUID
-     * @param record        the validity request (validity period start)
-     * @return the refreshed account view with computed {@code status} and {@code daysBeforeDeactivation}
-     */
-    @PutMapping("/{id}/status/schedule-activation")
-    @Operation(summary = "Schedule the validity period start of the account")
-    @ApiResponse(responseCode = "200", description = "Validity successfully updated")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this account", content = @Content)
-    @ApiResponse(responseCode = "404", description = "Account not found", content = @Content)
-    public ResponseEntity<AccountViewDTO> scheduleActivation(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final AccountValidityRecord record) {
-        log.info("[{}] Received PUT request for account {} to schedule activation with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = accountService.updateValidity(userPrincipal, id, record);
-        return ResponseEntity.ok(accountMapper.toDTO(view));
     }
 
     /**

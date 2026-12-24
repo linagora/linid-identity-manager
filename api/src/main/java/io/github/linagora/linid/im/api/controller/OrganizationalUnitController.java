@@ -38,9 +38,7 @@ import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUn
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountViewDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitDTO;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitViewDTO;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.model.ManagedResourceTypeEnum;
@@ -407,56 +405,6 @@ public class OrganizationalUnitController {
         log.info("[{}] Received PUT request for organizational unit {} with {}", userPrincipal.getEmail(), id, record);
         var entity = service.update(userPrincipal, id, record);
         return ResponseEntity.ok(mapper.toDTO(entity));
-    }
-
-    /**
-     * Suspends an organizational unit (immediate or scheduled suspension).
-     *
-     * @param userPrincipal the authenticated user performing the operation
-     * @param id            the organizational unit identifier
-     * @param record        the suspension request (suspension period and reason fields)
-     * @return the updated organizational unit including its embedded status
-     */
-    @PutMapping("/{id}/status/suspend")
-    @Operation(summary = "Suspend an organizational unit (immediate or scheduled)")
-    @ApiResponse(responseCode = "200", description = "Organizational unit successfully suspended")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
-        content = @Content)
-    @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
-    public ResponseEntity<OrganizationalUnitViewDTO> suspend(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final OrganizationalUnitSuspensionRecord record) {
-        log.info("[{}] Received PUT request for organizational unit {} to suspend with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = service.suspend(userPrincipal, id, record);
-        return ResponseEntity.ok(mapper.toDTO(view));
-    }
-
-    /**
-     * Reactivates an organizational unit (lifts its suspension).
-     *
-     * @param userPrincipal the authenticated user performing the operation
-     * @param id            the organizational unit identifier
-     * @param record        the reactivation request (mandatory justification comment)
-     * @return the updated organizational unit including its embedded status
-     */
-    @PutMapping("/{id}/status/reactivate")
-    @Operation(summary = "Reactivate an organizational unit (lifts its suspension)")
-    @ApiResponse(responseCode = "200", description = "Organizational unit successfully reactivated")
-    @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Caller not allowed to change this organizational unit",
-        content = @Content)
-    @ApiResponse(responseCode = "404", description = "Organizational unit not found", content = @Content)
-    public ResponseEntity<OrganizationalUnitViewDTO> reactivate(
-        @AuthenticationPrincipal final UserPrincipal userPrincipal,
-        @PathVariable final UUID id,
-        @Valid @RequestBody final OrganizationalUnitReactivationRecord record) {
-        log.info("[{}] Received PUT request for organizational unit {} to reactivate with {}",
-            userPrincipal.getEmail(), id, record);
-        var view = service.reactivate(userPrincipal, id, record);
-        return ResponseEntity.ok(mapper.toDTO(view));
     }
 
     /**

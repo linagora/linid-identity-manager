@@ -26,9 +26,9 @@
 
 package io.github.linagora.linid.im.api.service.validation;
 
-import io.github.linagora.linid.im.api.model.account.AccountDeactivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleDeactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -36,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /accounts/{id}/status/deactivation} request.
+ * Validates a {@code PUT /accounts/{id}/lifecycle/deactivate} request.
  *
  * <p>The deactivation timestamp becomes the validity period end; it must not lie before the
  * existing validity start nor in the past.</p>
@@ -58,13 +58,13 @@ public class AccountDeactivationValidator {
     /**
      * Runs every deactivation rule against the persisted state and the incoming request record.
      *
-     * @param current   the persisted {@link AccountStatus} of the targeted account
+     * @param current   the persisted {@link Lifecycle} of the targeted account
      * @param record    the deactivation request record
      * @param accountId the account UUID, used to enrich error messages
      * @throws io.github.linagora.linid.im.corelib.exception.ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final AccountStatus current,
-                         final AccountDeactivationRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleDeactivationRecord record,
                          final UUID accountId) {
         OffsetDateTime now = OffsetDateTime.now();
         Map<String, Object> context = Map.of("id", accountId.toString());

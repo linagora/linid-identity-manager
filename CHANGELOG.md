@@ -11,10 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Backend
 
-- Added the **hierarchy paths of the organizational units** (`hierarchyPaths`) to `GET /organizational-units`,
-  `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
-  `PUT /organizational-units/{id}/status/reactivate`: each path lists the identifiers of its ancestors from the
-  top-most ancestor (a unit without parent, normally the root) down to its parent.
+- Added the **hierarchy paths of the organizational units** (`hierarchyPaths`) to `GET /organizational-units` and
+  `GET /organizational-units/{id}`: each path lists the identifiers of its ancestors from the top-most ancestor (a unit
+  without parent, normally the root) down to its parent.
 - Added the **computed rights of an account**: `GET /accounts/{id}/applications` lists, page by page, the applications
   `sync-api` computed rights for, with the access, the application roles, the date of the computation and whether it is
   outdated (the payload, the script or the claims template changed since), filtered on `allow`, `name`, `code` and
@@ -30,10 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrators and auditors and the managers of the application read them, the identity of the accounts they cannot
   read included, through the `computed_right_accounts(UUID)` function; any other caller gets `404`. The
   `computed_rights_select` policy is extended to these callers.
-- Added the **first parent** (`parentId`) of an organizational unit to the response of `GET /organizational-units`,
-  `GET /organizational-units/{id}`, `PUT /organizational-units/{id}/status/suspend` and
-  `PUT /organizational-units/{id}/status/reactivate`: the first of its `parents`, sorted by name, or `null` for the
-  root.
+- Added the **first parent** (`parentId`) of an organizational unit to the response of `GET /organizational-units` and
+  `GET /organizational-units/{id}`: the first of its `parents`, sorted by name, or `null` for the root.
 - Added the **status of a recomputation of the rights**: `GET /accounts/{id}/recompute-rights` and
   `GET /applications/{id}/recompute-rights` answer `{ "running": true }` from the request of a recomputation to the end
   of its job, on any `sync-api` instance, which exposes the same endpoints.
@@ -66,13 +63,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Backend
 
 - Changed the **migrations** of the database in place, as before 1.0.0: the views of the computed rights are inserted
-  as V35 and V36, the following migrations are renumbered, and V18, V33 and the policies of the applications are
-  edited. V5, V22 and V41 are edited to precompute the hierarchy paths of the organizational units in the new table
+  as V34 and V35, the following migrations are renumbered, and V17, V32 and the policies of the applications are
+  edited. V4, V21 and V40 are edited to precompute the hierarchy paths of the organizational units in the new table
   `organizational_unit_paths`, which `init_sync_api_linid_user.sql` grants to sync-api. A database created by an
   earlier version fails the Flyway validation and must be recreated.
 - Changed the **database connections of `linid-api`** to run with `jit=off`: PostgreSQL compiled the plans of the views
   under row-level security on every query, which took about 500 ms (about 1 s for `GET /organizational-units`) for
   queries running in about 15 ms.
+- Changed the **storage of the lifecycles**: the `account_status` and `organizational_unit_status` tables are replaced
+  by a single `lifecycles` table, whose rows belong to exactly one account or one organizational unit and are deleted
+  with it, with its own Row-Level Security policies (`V41__create_policies_lifecycles.sql`). The existing migrations
+  were renumbered: existing development and E2E databases must be recreated.
+- Changed the **lifecycle endpoints**, now handled by a single `LifecycleController`:
+  `PUT /accounts/{id}/lifecycle/{suspend,reactivate,deactivate,activate,schedule-activation}` and
+  `PUT /organizational-units/{id}/lifecycle/{suspend,reactivate}` replace `PUT /accounts/{id}/status/*` and
+  `PUT /organizational-units/{id}/status/*`. They answer the lifecycle, without the computed status, instead of the
+  account or the organizational unit. The reactivation of an organizational unit with a `validityEnd` gets
+  `400 Bad Request`.
 
 #### Frontend
 
@@ -100,6 +107,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   former class must use the new one.
 - Changed the **organizational unit filter of the organizational units list** to keep the ticked organizational units
   instead of their children.
+- Changed the **lifecycle actions** of the `LinPulsar/LifecyclePanel` zones of `AccountDetailsPage.json` and
+  `OrganizationalUnitDetailsPage.json` to call the `PUT /accounts/{id}/lifecycle/*` and
+  `PUT /organizational-units/{id}/lifecycle/*` endpoints: a module configuration overriding these actions must do the
+  same.
 
 ### Removed
 

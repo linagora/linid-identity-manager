@@ -483,7 +483,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -544,7 +544,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2099-01-01T00:00:00Z",
@@ -600,7 +600,7 @@ Feature: Test the row-level security of the accounts through the API
       }
       """
     Then I expect status code is 201
-    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -614,7 +614,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 200
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/reactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Investigation closed"
@@ -670,7 +670,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/schedule-activation' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/schedule-activation' with method 'PUT' with body:
       """
       {
         "validityStart": "2090-01-01T00:00:00Z"
@@ -699,7 +699,7 @@ Feature: Test the row-level security of the accounts through the API
 
   Scenario Outline: 209 - Should return <status> when <caller> activates <account>
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/<id>/status/activate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/<id>/lifecycle/activate' with method 'PUT' with body:
       """
       {
         "activationAt": "2025-06-01T00:00:00Z"
@@ -786,7 +786,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -835,7 +835,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/status/deactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2099-01-01T00:00:00Z",
@@ -938,7 +938,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.superadminId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.superadminId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -972,7 +972,7 @@ Feature: Test the row-level security of the accounts through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.superadminId}}/status/deactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.superadminId}}/lifecycle/deactivate' with method 'PUT' with body:
       """
       {
         "deactivationAt": "2099-01-01T00:00:00Z",

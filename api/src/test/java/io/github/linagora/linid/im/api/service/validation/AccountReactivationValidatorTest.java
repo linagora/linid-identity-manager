@@ -30,9 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleReactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import java.time.OffsetDateTime;
@@ -67,9 +67,9 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("validate should accept reactivation when a suspension period is set")
     void testValidate_shouldAcceptWhenSuspended() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(now.minusDays(1), now.plusDays(10)));
-        AccountReactivationRecord record = new AccountReactivationRecord("comment", null);
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", null);
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -77,9 +77,9 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("validate should accept reactivation when the suspension is open-ended")
     void testValidate_shouldAcceptWhenSuspensionOpenEnded() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedInfinite(now.minusDays(1)));
-        AccountReactivationRecord record = new AccountReactivationRecord("comment", null);
+        LifecycleReactivationRecord record = new LifecycleReactivationRecord("comment", null);
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -87,9 +87,10 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("validate should accept reactivation when the account is deactivated (validity end in the past)")
     void testValidate_shouldAcceptWhenDeactivated() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(30), now.minusDays(1)));
-        AccountReactivationRecord record = new AccountReactivationRecord("comment", now.plusYears(1));
+        LifecycleReactivationRecord record =
+            new LifecycleReactivationRecord("comment", now.plusYears(1));
 
         assertDoesNotThrow(() -> validator.validate(status, record, ACCOUNT_ID));
     }
@@ -97,7 +98,7 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("ensureReactivatable should throw 400 when neither suspended nor deactivated")
     void testEnsureReactivatable_shouldThrowWhenNothingToReactivate() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedInfinite(now.minusDays(1)));
 
         ApiException ex = assertThrows(ApiException.class,
@@ -110,7 +111,7 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("ensureReactivatable should throw 400 when the suspension end is already in the past")
     void testEnsureReactivatable_shouldThrowWhenSuspensionEndInPast() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setSuspensionPeriod(closedOpen(now.minusDays(10), now.minusDays(1)));
         status.setValidityPeriod(closedInfinite(now.minusDays(20)));
 
@@ -124,9 +125,10 @@ class AccountReactivationValidatorTest {
     @Test
     @DisplayName("validate should throw 400 when the provided validity end is in the past")
     void testValidate_shouldThrowWhenValidityEndInPast() {
-        AccountStatus status = new AccountStatus();
+        Lifecycle status = new Lifecycle();
         status.setValidityPeriod(closedOpen(now.minusDays(30), now.minusDays(1)));
-        AccountReactivationRecord record = new AccountReactivationRecord("comment", now.minusDays(1));
+        LifecycleReactivationRecord record =
+            new LifecycleReactivationRecord("comment", now.minusDays(1));
 
         ApiException ex = assertThrows(ApiException.class,
             () -> validator.validate(status, record, ACCOUNT_ID));

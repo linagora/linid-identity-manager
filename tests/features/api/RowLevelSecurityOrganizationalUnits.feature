@@ -226,7 +226,7 @@ Feature: Test the row-level security of the organizational units through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["superadmin"] }}'
-    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -587,7 +587,7 @@ Feature: Test the row-level security of the organizational units through the API
     Then I expect status code is 201
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -663,7 +663,7 @@ Feature: Test the row-level security of the organizational units through the API
       }
       """
     Then I expect status code is 201
-    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/suspend' with method 'PUT' with body:
+    When I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -677,7 +677,7 @@ Feature: Test the row-level security of the organizational units through the API
     Then I expect status code is 200
 
     Given I set http header 'Authorization' with 'Bearer {{ ctx["<caller>"] }}'
-    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/reactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Reorganization cancelled"
@@ -747,7 +747,7 @@ Feature: Test the row-level security of the organizational units through the API
       }
       """
     Then  I expect status code is 200
-    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/suspend' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/suspend' with method 'PUT' with body:
       """
       {
         "suspensionPeriod": {
@@ -759,7 +759,7 @@ Feature: Test the row-level security of the organizational units through the API
       }
       """
     Then  I expect status code is 200
-    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/status/reactivate' with method 'PUT' with body:
+    When  I request '{{env.E2E_API_URL}}/organizational-units/{{ctx.ouId}}/lifecycle/reactivate' with method 'PUT' with body:
       """
       {
         "comment": "Reorganization cancelled"

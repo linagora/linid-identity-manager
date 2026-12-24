@@ -24,32 +24,37 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.organizationalunit;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
 
 /**
- * Request payload for the {@code PUT /organizational-units/{id}/status/suspension} endpoint.
+ * Request payload for the {@code PUT /accounts/{id}/lifecycle/deactivate} endpoint, which deactivates an
+ * account.
  *
- * @param suspensionPeriod time range during which the organizational unit is suspended
- * @param reason           high-level reason code explaining the suspension
- * @param subreason        detailed classification of the suspension reason
- * @param comment          free-text comment about the suspension
+ * <p>The {@code deactivationAt} timestamp becomes the upper bound of the account validity period; the
+ * existing lower bound is preserved.</p>
+ *
+ * @param deactivationAt timestamp at which the account is deactivated (validity period end)
+ * @param reason         high-level reason code explaining the deactivation
+ * @param subreason      detailed classification of the deactivation reason
+ * @param comment        free-text comment about the deactivation
  */
-@Schema(description = "Request payload for suspending an organizational unit")
-public record OrganizationalUnitSuspensionRecord(
-    @NotNull @Schema(description = "Time range during which the organizational unit is suspended")
-    PeriodRecord suspensionPeriod,
+@Schema(description = "Request payload for deactivating an account")
+public record LifecycleDeactivationRecord(
+    @NotNull @Schema(description = "Deactivation timestamp (validity period end)",
+        example = "2026-01-01T00:00:00Z")
+    OffsetDateTime deactivationAt,
 
-    @NotBlank @Schema(description = "High-level reason code", example = "REORGANIZATION")
+    @NotBlank @Schema(description = "High-level reason code", example = "OFFBOARDING")
     String reason,
 
-    @NotBlank @Schema(description = "Detailed classification of the suspension reason", example = "MERGER")
+    @NotBlank @Schema(description = "Detailed classification of the deactivation reason", example = "CONTRACT_END")
     String subreason,
 
-    @Schema(description = "Free-text comment", example = "Suspended pending department merger")
+    @Schema(description = "Free-text comment", example = "Deactivated after contract termination")
     String comment) {
 }

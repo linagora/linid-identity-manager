@@ -24,24 +24,30 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.model.lifecycle;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/validity} endpoint.
+ * Request payload for the {@code PUT /accounts/{id}/lifecycle/activate} endpoint, which activates an
+ * account.
  *
- * <p>Sets the validity period start (when the account becomes valid). This is an administrative
- * scheduling action, distinct from {@code PUT /accounts/{id}/status/activation} which records the
- * {@code activationAt} timestamp (the moment the user clicked the activation link). The existing
- * validity period end is preserved.</p>
+ * <p>Business rules (enforced server-side):
+ * <ul>
+ *   <li>The current {@code activationAt} on the account must be {@code null}.</li>
+ *   <li>The validity period and its start must be set.</li>
+ *   <li>The validity period's start must be less than or equal to {@code now()}.</li>
+ *   <li>The provided {@code activationAt} must be greater than or equal to the validity period's start.</li>
+ *   <li>The provided {@code activationAt} must be less than or equal to {@code now()}.</li>
+ * </ul>
  *
- * @param validityStart timestamp at which the account becomes valid (validity period start)
+ * @param activationAt the requested activation timestamp
  */
-@Schema(description = "Request payload for setting an account validity period start")
-public record AccountValidityRecord(
-    @NotNull @Schema(description = "Validity period start timestamp", example = "2026-01-01T00:00:00Z")
-    OffsetDateTime validityStart) {
+@Schema(description = "Request payload for activating an account")
+public record LifecycleActivationRecord(
+    @NotNull @Schema(description = "Activation timestamp; must be >= validityPeriod.start",
+        example = "2025-02-01T00:00:00Z")
+    OffsetDateTime activationAt) {
 }

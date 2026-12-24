@@ -26,16 +26,11 @@
 
 package io.github.linagora.linid.im.api.service;
 
-import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.model.common.PeriodRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitAccountUpdateRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitReactivationRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRecord;
 import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitRelationMapper;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitStatusMapperImpl;
-import io.github.linagora.linid.im.api.model.organizationalunit.OrganizationalUnitSuspensionRecord;
 import io.github.linagora.linid.im.api.model.user.UserPrincipal;
 import io.github.linagora.linid.im.api.persistence.interceptor.RlsInterceptor;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnit;
@@ -44,26 +39,19 @@ import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccou
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitAccountViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitDistinctView;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitRelation;
-import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitStatus;
 import io.github.linagora.linid.im.api.persistence.model.OrganizationalUnitViewQueryFilterDto;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitAccountViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.ManagerRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRelationRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitRepository;
-import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitStatusRepository;
 import io.github.linagora.linid.im.api.persistence.repository.OrganizationalUnitDistinctViewRepository;
 import io.github.linagora.linid.im.api.persistence.repository.RoleRepository;
-import io.github.linagora.linid.im.api.service.validation.OrganizationalUnitReactivationValidator;
-import io.github.linagora.linid.im.api.service.validation.OrganizationalUnitSuspensionValidator;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.github.zorin95670.executor.SpringQueryExecutor;
 import io.github.zorin95670.specification.SpringQueryFilterSpecification;
-import io.hypersistence.utils.hibernate.type.range.Range;
-import java.lang.reflect.Field;
 import java.sql.SQLException;
-import java.time.OffsetDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -76,7 +64,6 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -141,23 +128,7 @@ class OrganizationalUnitServiceImplTest {
     private OrganizationalUnitRelationMapper relationMapper;
 
     @Mock
-    private OrganizationalUnitStatusRepository organizationalUnitStatusRepository;
-
-    @Spy
-    private CommonMapper commonMapper = new CommonMapper();
-
-    @Mock
-    private OrganizationalUnitSuspensionValidator organizationalUnitSuspensionValidator;
-
-    @Mock
-    private OrganizationalUnitReactivationValidator organizationalUnitReactivationValidator;
-
-    @Mock
     private SpringQueryExecutor executor;
-
-    @Spy
-    private OrganizationalUnitStatusMapperImpl organizationalUnitStatusMapper = new OrganizationalUnitStatusMapperImpl();
-
 
     @Mock
     private RlsInterceptor rlsInterceptor;
@@ -171,11 +142,7 @@ class OrganizationalUnitServiceImplTest {
     private UserPrincipal userPrincipal;
 
     @BeforeEach
-    void setUp() throws NoSuchFieldException, IllegalAccessException {
-        Field generatedCommonMapper =
-            OrganizationalUnitStatusMapperImpl.class.getDeclaredField("commonMapper");
-        generatedCommonMapper.setAccessible(true);
-        generatedCommonMapper.set(organizationalUnitStatusMapper, commonMapper);
+    void setUp() {
         userPrincipal = new UserPrincipal();
         userPrincipal.setId(UUID.randomUUID());
         userPrincipal.setEmail("admin@example.com");
@@ -986,153 +953,6 @@ class OrganizationalUnitServiceImplTest {
         inOrder.verify(organizationalUnitRepository).findAll(any(SpringQueryFilterSpecification.class));
         inOrder.verify(rlsInterceptor).securize(userPrincipal);
         inOrder.verify(organizationalUnitRepository).findById(uuid);
-    }
-
-    @Test
-    @DisplayName("suspend should throw 404 when the organizational unit is unknown")
-    void testSuspend_shouldThrowExceptionOnUnknownOrganizationalUnit() {
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitSuspensionRecord(
-            new PeriodRecord(OffsetDateTime.now().plusDays(1), OffsetDateTime.now().plusDays(5)),
-            "REORGANIZATION", "MERGER", "comment");
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(false);
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.suspend(userPrincipal, uuid, record));
-
-        assertEquals(404, exception.getStatusCode());
-        assertEquals("error.organizational.unit.not_found", exception.getError().key());
-        assertEquals(uuid.toString(), exception.getError().context().get("id"));
-        verify(organizationalUnitStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("suspend should throw 404 when the organizational unit has no status row")
-    void testSuspend_shouldThrowExceptionOnMissingStatusRow() {
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitSuspensionRecord(
-            new PeriodRecord(OffsetDateTime.now().plusDays(1), OffsetDateTime.now().plusDays(5)),
-            "REORGANIZATION", "MERGER", "comment");
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(true);
-        when(organizationalUnitStatusRepository.findByOrganizationalUnitId(uuid)).thenReturn(Optional.empty());
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.suspend(userPrincipal, uuid, record));
-
-        assertEquals(404, exception.getStatusCode());
-        assertEquals("error.organizational.unit.status.not_found", exception.getError().key());
-        assertEquals(uuid.toString(), exception.getError().context().get("id"));
-        verify(organizationalUnitStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("suspend should apply suspension fields, save and return the refreshed view")
-    void testSuspend_shouldApplyFieldsSaveAndReturnView() {
-        var suspensionStart = OffsetDateTime.now().plusDays(1);
-        var suspensionEnd = OffsetDateTime.now().plusDays(5);
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitSuspensionRecord(
-            new PeriodRecord(suspensionStart, suspensionEnd),
-            "REORGANIZATION", "MERGER", "comment");
-        var status = OrganizationalUnitStatus.builder()
-            .id(UUID.randomUUID())
-            .organizationalUnitId(uuid)
-            .build();
-        var view = new OrganizationalUnitDistinctView();
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(true);
-        when(organizationalUnitStatusRepository.findByOrganizationalUnitId(uuid)).thenReturn(Optional.of(status));
-        when(organizationalUnitStatusRepository.saveAndFlush(status)).thenReturn(status);
-        when(organizationalUnitDistinctViewRepository.findFirstById(uuid)).thenReturn(Optional.of(view));
-
-        var result = service.suspend(userPrincipal, uuid, record);
-
-        assertEquals(view, result);
-        assertEquals("REORGANIZATION", status.getSuspensionReason());
-        assertEquals("MERGER", status.getSuspensionSubreason());
-        assertEquals("comment", status.getSuspensionComment());
-        assertEquals(userPrincipal.getId(), status.getUpdatedBy());
-        assertEquals(suspensionStart.toInstant(),
-            commonMapper.startOf(status.getSuspensionPeriod()).toInstant());
-        assertEquals(suspensionEnd.toInstant(),
-            commonMapper.endOf(status.getSuspensionPeriod()).toInstant());
-        verify(organizationalUnitSuspensionValidator).validate(status, record, uuid);
-        verify(organizationalUnitStatusRepository).saveAndFlush(status);
-
-        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository, organizationalUnitDistinctViewRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(organizationalUnitRepository).existsById(uuid);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(organizationalUnitDistinctViewRepository).findFirstById(uuid);
-    }
-
-    @Test
-    @DisplayName("reactivate should throw 404 when the organizational unit is unknown")
-    void testReactivate_shouldThrowExceptionOnUnknownOrganizationalUnit() {
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitReactivationRecord("reactivation comment");
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(false);
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.reactivate(userPrincipal, uuid, record));
-
-        assertEquals(404, exception.getStatusCode());
-        assertEquals("error.organizational.unit.not_found", exception.getError().key());
-        assertEquals(uuid.toString(), exception.getError().context().get("id"));
-        verify(organizationalUnitStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("reactivate should throw 404 when the organizational unit has no status row")
-    void testReactivate_shouldThrowExceptionOnMissingStatusRow() {
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitReactivationRecord("reactivation comment");
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(true);
-        when(organizationalUnitStatusRepository.findByOrganizationalUnitId(uuid)).thenReturn(Optional.empty());
-
-        var exception = assertThrows(ApiException.class,
-            () -> service.reactivate(userPrincipal, uuid, record));
-
-        assertEquals(404, exception.getStatusCode());
-        assertEquals("error.organizational.unit.status.not_found", exception.getError().key());
-        assertEquals(uuid.toString(), exception.getError().context().get("id"));
-        verify(organizationalUnitStatusRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("reactivate should lift the suspension, set the comment and return the refreshed view")
-    void testReactivate_shouldApplyFieldsSaveAndReturnView() {
-        var uuid = UUID.randomUUID();
-        var record = new OrganizationalUnitReactivationRecord("reactivation comment");
-        var status = OrganizationalUnitStatus.builder()
-            .id(UUID.randomUUID())
-            .organizationalUnitId(uuid)
-            .suspensionPeriod(Range.closedInfinite(OffsetDateTime.now().minusDays(5).toZonedDateTime()))
-            .build();
-        var view = new OrganizationalUnitDistinctView();
-
-        when(organizationalUnitRepository.existsById(uuid)).thenReturn(true);
-        when(organizationalUnitStatusRepository.findByOrganizationalUnitId(uuid)).thenReturn(Optional.of(status));
-        when(organizationalUnitStatusRepository.saveAndFlush(status)).thenReturn(status);
-        when(organizationalUnitDistinctViewRepository.findFirstById(uuid)).thenReturn(Optional.of(view));
-
-        var result = service.reactivate(userPrincipal, uuid, record);
-
-        assertEquals(view, result);
-        assertEquals("reactivation comment", status.getReactivationComment());
-        assertEquals(userPrincipal.getId(), status.getUpdatedBy());
-        verify(organizationalUnitReactivationValidator).validate(status, record, uuid);
-        verify(organizationalUnitStatusRepository).saveAndFlush(status);
-
-        var inOrder = inOrder(rlsInterceptor, organizationalUnitRepository, organizationalUnitDistinctViewRepository);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(organizationalUnitRepository).existsById(uuid);
-        inOrder.verify(rlsInterceptor).securize(userPrincipal);
-        inOrder.verify(organizationalUnitDistinctViewRepository).findFirstById(uuid);
     }
 
     @Test

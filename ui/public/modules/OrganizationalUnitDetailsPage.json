@@ -75,7 +75,7 @@
         "emitOnSubmit": "organizational-unit-status-updated",
         "actions": {
           "suspension.immediate": {
-            "url": "/organizational-units/{{ entity.id }}/status/suspend",
+            "url": "/organizational-units/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "formFields": [
               {
@@ -143,7 +143,7 @@
             }
           },
           "suspension.scheduled": {
-            "url": "/organizational-units/{{ entity.id }}/status/suspend",
+            "url": "/organizational-units/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "formFields": [
               {
@@ -238,7 +238,7 @@
             }
           },
           "suspension.modify": {
-            "url": "/organizational-units/{{ entity.id }}/status/suspend",
+            "url": "/organizational-units/{{ entity.id }}/lifecycle/suspend",
             "method": "PUT",
             "fillFormWithEntity": true,
             "formFields": [
@@ -321,7 +321,7 @@
             }
           },
           "reactivation.immediate": {
-            "url": "/organizational-units/{{ entity.id }}/status/reactivate",
+            "url": "/organizational-units/{{ entity.id }}/lifecycle/reactivate",
             "method": "PUT",
             "formFields": [
               {

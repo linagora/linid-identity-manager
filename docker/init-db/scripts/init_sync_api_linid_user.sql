@@ -9,10 +9,11 @@ GRANT SELECT
     TO sync_api_linid_user;
 
 -- The views run with the rights of their caller (security_invoker), so that the row-level security of their tables
--- applies: reading account_payload_view also needs SELECT on everything it reads.
+-- applies: reading account_payload_view also needs SELECT on everything it reads. organizational_units_view reads
+-- lifecycles, which also holds the lifecycles of the accounts: with BYPASSRLS, sync-api can read them too.
 GRANT SELECT
     ON account_organizational_units_view, account_groups_view, organizational_units_view, groups_view,
-    organizational_units, organizational_unit_status, organizational_unit_relations, organizational_unit_paths,
+    organizational_units, lifecycles, organizational_unit_relations, organizational_unit_paths,
     organizational_unit_accounts,
     roles, groups, group_accounts
     TO sync_api_linid_user;

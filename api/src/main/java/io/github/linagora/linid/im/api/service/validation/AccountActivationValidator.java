@@ -26,9 +26,9 @@
 
 package io.github.linagora.linid.im.api.service.validation;
 
-import io.github.linagora.linid.im.api.model.account.AccountActivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleActivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import io.hypersistence.utils.hibernate.type.range.Range;
@@ -43,10 +43,10 @@ import java.util.UUID;
 
 /**
  * Encapsulates the business rules applied when activating an account via
- * {@code PUT /accounts/{id}/status/activation}.
+ * {@code PUT /accounts/{id}/lifecycle/activate}.
  *
  * <p>Each rule is exposed as a public {@code ensureXxx} method so it can be tested in isolation.
- * The {@link #validate(AccountStatus, AccountActivationRecord, UUID)} entry point composes them
+ * The {@link #validate(Lifecycle, LifecycleActivationRecord, UUID)} entry point composes them
  * in the order required by the issue.</p>
  */
 @Component
@@ -62,13 +62,13 @@ public class AccountActivationValidator {
     /**
      * Runs every activation rule against the given status and request record.
      *
-     * @param status    the persisted {@link AccountStatus} of the targeted account
+     * @param status    the persisted {@link Lifecycle} of the targeted account
      * @param record    the request record carrying the requested {@code activationAt}
      * @param accountId the account UUID, used to enrich error messages
      * @throws ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final AccountStatus status,
-                         final AccountActivationRecord record,
+    public void validate(final Lifecycle status,
+                         final LifecycleActivationRecord record,
                          final UUID accountId) {
         ensureNotAlreadyActivated(status, accountId);
         OffsetDateTime validityStart = ensureValidityStartExists(status, accountId);
@@ -81,11 +81,11 @@ public class AccountActivationValidator {
     /**
      * Rejects activation when the account is already activated.
      *
-     * @param status    the persisted {@link AccountStatus}
+     * @param status    the persisted {@link Lifecycle}
      * @param accountId the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.activation.already_activated} (HTTP 400)
      */
-    public void ensureNotAlreadyActivated(final AccountStatus status, final UUID accountId) {
+    public void ensureNotAlreadyActivated(final Lifecycle status, final UUID accountId) {
         if (status.getActivationAt() != null) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST.value(),
@@ -99,12 +99,12 @@ public class AccountActivationValidator {
      * Ensures the account has a validity period with a defined lower bound, returning that bound
      * as an {@link OffsetDateTime} for downstream comparisons.
      *
-     * @param status    the persisted {@link AccountStatus}
+     * @param status    the persisted {@link Lifecycle}
      * @param accountId the account UUID, used in the error message
      * @return the validity period's lower bound as an {@link OffsetDateTime}
      * @throws ApiException with key {@code error.account.status.activation.validity_required} (HTTP 400)
      */
-    public OffsetDateTime ensureValidityStartExists(final AccountStatus status, final UUID accountId) {
+    public OffsetDateTime ensureValidityStartExists(final Lifecycle status, final UUID accountId) {
         Range<ZonedDateTime> validity = status.getValidityPeriod();
 
         if (validity == null || !validity.hasLowerBound()) {
@@ -146,7 +146,7 @@ public class AccountActivationValidator {
      * @param accountId     the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.activation.before_validity_start} (HTTP 400)
      */
-    public void ensureActivationAfterStart(final AccountActivationRecord record,
+    public void ensureActivationAfterStart(final LifecycleActivationRecord record,
                                            final OffsetDateTime validityStart,
                                            final UUID accountId) {
         if (record.activationAt().isBefore(validityStart)) {
@@ -168,7 +168,7 @@ public class AccountActivationValidator {
      * @param accountId the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.activation.in_future} (HTTP 400)
      */
-    public void ensureActivationNotInFuture(final AccountActivationRecord record,
+    public void ensureActivationNotInFuture(final LifecycleActivationRecord record,
                                             final OffsetDateTime now,
                                             final UUID accountId) {
         if (record.activationAt().isAfter(now)) {

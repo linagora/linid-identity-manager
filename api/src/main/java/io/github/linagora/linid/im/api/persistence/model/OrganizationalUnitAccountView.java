@@ -60,7 +60,7 @@ import java.util.UUID;
  * and exposes a denormalized representation of accounts associated with organizational units.
  *
  * <p>The view aggregates core identity information (name, email, external identifiers),
- * organizational membership, and lifecycle state derived from underlying status tables
+ * organizational membership, and lifecycle state derived from the {@code lifecycles} table
  * and database logic.
  *
  * <p>This entity is immutable and intended strictly for read operations; persistence
@@ -130,7 +130,7 @@ public class OrganizationalUnitAccountView extends AbstractViewEntity {
     private String email;
 
     /**
-     * Time range during which the account is considered valid. {@code null} when no status row exists.
+     * Time range during which the account is considered valid. {@code null} when no lifecycle row exists.
      */
     @Type(PostgreSQLRangeType.class)
     @Column(name = "validity_period", columnDefinition = "tstzrange")

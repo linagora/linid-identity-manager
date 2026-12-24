@@ -24,31 +24,38 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.model.account;
+package io.github.linagora.linid.im.api.persistence.repository;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import java.time.OffsetDateTime;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 /**
- * Request payload for the {@code PUT /accounts/{id}/status/reactivate} endpoint.
+ * Spring Data JPA repository for {@link Lifecycle}.
  *
- * <p>Reactivation either lifts a current suspension or re-validates a deactivated account
- * (validity period end in the past). It always requires a justification comment. When
- * {@code validityEnd} is provided, the account validity period end is pushed to that date,
- * re-validating a deactivated account.</p>
- *
- * @param comment     mandatory free-text justification for the reactivation
- * @param validityEnd optional new validity period end used to re-validate a deactivated account;
- *                    {@code null} when only a suspension is being lifted
+ * <p>Lifecycle rows have a one-to-one relationship with accounts and organizational units (enforced
+ * by the unique constraints on {@code act_id} and {@code oun_id}); use {@link #findByAccountId(UUID)}
+ * or {@link #findByOrganizationalUnitId(UUID)} to resolve the lifecycle of a given account or
+ * organizational unit.</p>
  */
-@Schema(description = "Request payload for reactivating an account")
-public record AccountReactivationRecord(
-    @NotBlank @Schema(description = "Mandatory justification for the reactivation",
-        example = "Investigation closed, account cleared")
-    String comment,
+public interface LifecycleRepository extends JpaRepository<Lifecycle, UUID>,
+    JpaSpecificationExecutor<Lifecycle> {
 
-    @Schema(description = "Optional new validity period end to re-validate a deactivated account",
-        example = "2099-12-31T00:00:00Z")
-    OffsetDateTime validityEnd) {
+    /**
+     * Retrieves the {@link Lifecycle} row associated with the given account.
+     *
+     * @param accountId the owning account's unique identifier
+     * @return an {@link Optional} with the matching row, or {@link Optional#empty()} when none exists
+     */
+    Optional<Lifecycle> findByAccountId(UUID accountId);
+
+    /**
+     * Retrieves the {@link Lifecycle} row associated with the given organizational unit.
+     *
+     * @param organizationalUnitId the owning organizational unit's unique identifier
+     * @return an {@link Optional} with the matching row, or {@link Optional#empty()} when none exists
+     */
+    Optional<Lifecycle> findByOrganizationalUnitId(UUID organizationalUnitId);
 }

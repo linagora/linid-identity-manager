@@ -13,6 +13,7 @@ Feature: Test the generic audit trigger function f_audit()
 
   ################## Related rows ##################
   ## 201 Should record the related rows named by the trigger arguments, without their excluded columns
+  ## 202 Should record the suspended organizational unit, and no account, in the audit of its lifecycle
 
   ################## Search path ##################
   ## 301 Should not record the changes in a temporary table named audit
@@ -172,6 +173,29 @@ Feature: Test the generic audit trigger function f_audit()
 
     When  I execute sql request "ROLLBACK"
 
+  Scenario: 202 - Should record the suspended organizational unit, and no account, in the audit of its lifecycle
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "BEGIN"
+    And   I execute sql request "UPDATE lifecycles SET suspension_period = tstzrange(now(), NULL), suspension_reason = 'ORGANIZATIONAL_CHANGE', updated_by = $1 WHERE oun_id = $2 RETURNING lfc_id" with values:
+      """
+      ["00000000-0000-4000-8000-00000000a001", "00000000-0000-4000-8000-00000000fff1"]
+      """
+    Then  I expect 1 database results
+    And   I store 'lifecycleId' as '{{ctx.dbResults[0].lfc_id}}' in context
+
+    When  I execute sql request "SELECT operation, payload->'row'->>'suspension_reason' AS suspension_reason, payload->'organizational_unit'->>'oun_id' AS organizational_unit_id, payload->'organizational_unit'->>'name' AS organizational_unit, jsonb_typeof(payload->'account') AS account FROM audit WHERE table_name = 'lifecycles' AND record_id = $1 AND changed_at = now()" with values:
+      """
+      ["{{ctx.lifecycleId}}"]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].operation}}' is 'UPDATE'
+    And   I expect '{{ctx.dbResults[0].suspension_reason}}' is 'ORGANIZATIONAL_CHANGE'
+    And   I expect '{{ctx.dbResults[0].organizational_unit_id}}' is '00000000-0000-4000-8000-00000000fff1'
+    And   I expect '{{ctx.dbResults[0].organizational_unit}}' is 'Team Delta'
+    And   I expect '{{ctx.dbResults[0].account}}' is 'null'
+
+    When  I execute sql request "ROLLBACK"
+
   ######################################################################
   ################## Search path #######################################
   ######################################################################
@@ -217,11 +241,11 @@ Feature: Test the generic audit trigger function f_audit()
     When  I execute sql request "BEGIN"
     # Without any policy, RLS hides every row of accounts from the accounts that do not own it nor bypass RLS.
     And   I execute sql request "ALTER TABLE accounts ENABLE ROW LEVEL SECURITY"
-    And   I execute sql request "UPDATE account_status SET updated_by = $1 WHERE act_id = $2" with values:
+    And   I execute sql request "UPDATE lifecycles SET updated_by = $1 WHERE act_id = $2" with values:
       """
       ["00000000-0000-4000-8000-00000000a002", "00000000-0000-4000-8000-00000000a013"]
       """
-    And   I execute sql request "SELECT payload->'changed_by'->>'external_id' AS changed_by, payload->'account'->>'external_id' AS account FROM audit WHERE table_name = 'account_status' AND payload->'row'->>'act_id' = $1 AND changed_at = now()" with values:
+    And   I execute sql request "SELECT payload->'changed_by'->>'external_id' AS changed_by, payload->'account'->>'external_id' AS account FROM audit WHERE table_name = 'lifecycles' AND payload->'row'->>'act_id' = $1 AND changed_at = now()" with values:
       """
       ["00000000-0000-4000-8000-00000000a013"]
       """

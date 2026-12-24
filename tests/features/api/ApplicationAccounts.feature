@@ -48,7 +48,7 @@ Feature: Test API application accounts endpoints
     Then  I expect 2 database results
     And   I store 'account1Id' as '{{ctx.dbResults[0].act_id}}' in context
     And   I store 'account2Id' as '{{ctx.dbResults[1].act_id}}' in context
-    When  I execute sql request "INSERT INTO account_status (act_id, validity_period, activation_at, created_by, updated_by) VALUES ($1, tstzrange(now() - interval '1 day', NULL), now(), $3, $3), ($2, tstzrange(now() + interval '1 year', NULL), NULL, $3, $3) RETURNING ast_id" with values:
+    When  I execute sql request "INSERT INTO lifecycles (act_id, validity_period, activation_at, created_by, updated_by) VALUES ($1, tstzrange(now() - interval '1 day', NULL), now(), $3, $3), ($2, tstzrange(now() + interval '1 year', NULL), NULL, $3, $3) RETURNING lfc_id" with values:
       """
       [
         "{{ctx.account1Id}}",

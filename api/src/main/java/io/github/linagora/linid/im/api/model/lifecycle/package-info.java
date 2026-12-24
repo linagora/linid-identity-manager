@@ -24,28 +24,10 @@
  * LinID Identity Manager software.
  */
 
-package io.github.linagora.linid.im.api.persistence.repository;
-
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
-import java.util.Optional;
-import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-
 /**
- * Spring Data JPA repository for {@link AccountStatus}.
+ * Model classes for the lifecycle of the accounts and of the organizational units.
  *
- * <p>Status rows have a one-to-one relationship with accounts (enforced by a unique index on
- * {@code act_id}); use {@link #findByAccountId(UUID)} to resolve the status of a given account.</p>
+ * <p>This package contains the requests, DTOs and mappers of the {@code /accounts/{id}/lifecycle} and
+ * {@code /organizational-units/{id}/lifecycle} endpoints, shared by the accounts and the organizational units.</p>
  */
-public interface AccountStatusRepository extends JpaRepository<AccountStatus, UUID>,
-    JpaSpecificationExecutor<AccountStatus> {
-
-    /**
-     * Retrieves the {@link AccountStatus} row associated with the given account.
-     *
-     * @param accountId the owning account's unique identifier
-     * @return an {@link Optional} with the matching row, or {@link Optional#empty()} when none exists
-     */
-    Optional<AccountStatus> findByAccountId(UUID accountId);
-}
+package io.github.linagora.linid.im.api.model.lifecycle;

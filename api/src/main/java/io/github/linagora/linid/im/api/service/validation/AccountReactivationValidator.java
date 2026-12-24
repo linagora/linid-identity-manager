@@ -26,9 +26,9 @@
 
 package io.github.linagora.linid.im.api.service.validation;
 
-import io.github.linagora.linid.im.api.model.account.AccountReactivationRecord;
 import io.github.linagora.linid.im.api.model.common.CommonMapper;
-import io.github.linagora.linid.im.api.persistence.model.AccountStatus;
+import io.github.linagora.linid.im.api.model.lifecycle.LifecycleReactivationRecord;
+import io.github.linagora.linid.im.api.persistence.model.Lifecycle;
 import io.github.linagora.linid.im.corelib.exception.ApiException;
 import io.github.linagora.linid.im.corelib.i18n.I18nMessage;
 import java.time.OffsetDateTime;
@@ -39,10 +39,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Validates a {@code PUT /accounts/{id}/status/reactivate} request.
+ * Validates a {@code PUT /accounts/{id}/lifecycle/reactivate} request.
  *
  * <p>The mandatory justification comment is enforced by {@code @NotBlank} on
- * {@link AccountReactivationRecord}. This validator ensures there is something to reactivate:
+ * {@link LifecycleReactivationRecord}. This validator ensures there is something to reactivate:
  * either an active suspension to lift, or a deactivated account (validity period end in the past)
  * to re-validate. When a new {@code validityEnd} is provided, it must not be in the past.</p>
  */
@@ -64,13 +64,13 @@ public class AccountReactivationValidator {
      * Runs every reactivation rule: the account must have something to reactivate (an active
      * suspension or an expired validity), and any provided new validity end must not be in the past.
      *
-     * @param current   the persisted {@link AccountStatus} of the targeted account
+     * @param current   the persisted {@link Lifecycle} of the targeted account
      * @param record    the reactivation request record
      * @param accountId the account UUID, used to enrich error messages
      * @throws ApiException if any rule is violated (HTTP 400)
      */
-    public void validate(final AccountStatus current,
-                         final AccountReactivationRecord record,
+    public void validate(final Lifecycle current,
+                         final LifecycleReactivationRecord record,
                          final UUID accountId) {
         ensureReactivatable(current, accountId);
         periodValidator.ensureEndNotInPast(record.validityEnd(), OffsetDateTime.now(),
@@ -81,11 +81,11 @@ public class AccountReactivationValidator {
      * Rejects reactivation when there is nothing to reactivate, i.e. the account is neither currently
      * suspended (an active suspension period) nor deactivated (a validity period end in the past).
      *
-     * @param current   the persisted account status
+     * @param current   the persisted account lifecycle
      * @param accountId the account UUID, used in the error message
      * @throws ApiException with key {@code error.account.status.nothing_to_reactivate} (HTTP 400)
      */
-    public void ensureReactivatable(final AccountStatus current, final UUID accountId) {
+    public void ensureReactivatable(final Lifecycle current, final UUID accountId) {
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime suspensionEnd = commonMapper.endOf(current.getSuspensionPeriod());
         boolean suspended = current.getSuspensionPeriod() != null

@@ -1,8 +1,9 @@
--- Row-level security of the accounts and of their status and payloads. A protected account, one for
--- which holds_administrator_role() is true, is updated and deleted by the SUPER_ADMIN only. The policies call the
--- helpers without argument in a subquery, so that PostgreSQL evaluates them once per query, not once per row. An
--- UPDATE policy without WITH CHECK applies its USING clause to the new row too: a row cannot leave the caller's scope.
--- The update scope, protection apart, is updates_every_account() or managed_accounts(), as in accounts_view.
+-- Row-level security of the accounts and of their payloads; the policies of their lifecycle are in
+-- V41__create_policies_lifecycles.sql. A protected account, one for which holds_administrator_role() is true, is
+-- updated and deleted by the SUPER_ADMIN only. The policies call the helpers without argument in a subquery, so that
+-- PostgreSQL evaluates them once per query, not once per row. An UPDATE policy without WITH CHECK applies its USING
+-- clause to the new row too: a row cannot leave the caller's scope. The update scope, protection apart, is
+-- updates_every_account() or managed_accounts(), as in accounts_view.
 
 ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
 
@@ -47,41 +48,6 @@ CREATE POLICY accounts_delete ON accounts
             AND NOT holds_administrator_role(act_id)));
 
 COMMENT ON POLICY accounts_delete ON accounts IS 'The SUPER_ADMIN deletes every account; the accounts administrators delete the accounts that are not protected.';
-
-ALTER TABLE account_status ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY account_status_select ON account_status
-    FOR SELECT
-    USING (act_id IN (SELECT act_id
-                      FROM accounts));
-
-COMMENT ON POLICY account_status_select ON account_status IS 'A user reads the status of the accounts they can read.';
-
-CREATE POLICY account_status_insert ON account_status
-    FOR INSERT
-    WITH CHECK (((SELECT updates_every_account())
-            OR act_id IN (SELECT managed_accounts()))
-        AND ((SELECT is_super_admin())
-            OR NOT holds_administrator_role(act_id)));
-
-COMMENT ON POLICY account_status_insert ON account_status IS 'The SUPER_ADMIN creates the status of every account; the accounts administrators that of the accounts that are not protected, and an organizational unit manager that of those attached to the organizational units they manage, with their descendants.';
-
-CREATE POLICY account_status_update ON account_status
-    FOR UPDATE
-    USING (((SELECT updates_every_account())
-            OR act_id IN (SELECT managed_accounts()))
-        AND ((SELECT is_super_admin())
-            OR NOT holds_administrator_role(act_id)));
-
-COMMENT ON POLICY account_status_update ON account_status IS 'The SUPER_ADMIN suspends, deactivates and reactivates every account; the accounts administrators the accounts that are not protected, and an organizational unit manager those attached to the organizational units they manage, with their descendants.';
-
-CREATE POLICY account_status_delete ON account_status
-    FOR DELETE
-    USING ((SELECT is_super_admin())
-        OR ((SELECT has_global_role('ACCOUNTS_ADMIN'))
-            AND NOT holds_administrator_role(act_id)));
-
-COMMENT ON POLICY account_status_delete ON account_status IS 'The SUPER_ADMIN deletes the status of every account; the accounts administrators that of the accounts that are not protected.';
 
 -- No policy: every access is denied to the API database user. sync-api, the only user of this table, has the BYPASSRLS
 -- attribute.

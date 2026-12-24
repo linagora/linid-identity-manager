@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Undefined]
+## [0.14.0] - 2026-12-24
 
 ### Added
 
@@ -139,6 +139,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OrganizationalUnitDetailsPage.json` to call the `PUT /accounts/{id}/lifecycle/*` and
   `PUT /organizational-units/{id}/lifecycle/*` endpoints: a module configuration overriding these actions must do the
   same.
+- Upgraded `@linagora/lin-pulsar-core` to **0.1.19** and the `linagora/lin-pulsar` image to **v0.4.12**.
+- Changed the **advanced search of the lists**, brought by this upgrade, to keep one chip per filter: searching again on
+  the same filter adds the values to its chip for a list or a tree, and replaces its value for a text, a number or a
+  date.
 
 #### Documentation
 
@@ -181,6 +185,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the deleted related row, and now keeps it as it was before the deletion, read from the latest audit record of
   that row (`null` when it has none). `V2__create_table_audit.sql` was changed in place: existing development and E2E
   databases must be recreated, as `flyway repair` would not apply this fix.
+
+#### Frontend
+
+- Fixed the **advanced search of the lists**, through the `linagora/lin-pulsar` image `v0.4.12`: a search with an empty
+  input no longer adds a filter, and the filters of a URL or a favorite holding several filters on the same field are
+  now all applied, instead of the last one only.
 
 ## [0.13.0] - 2026-12-15
 
@@ -1244,3 +1254,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.12.2]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.2
 [0.12.3]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.12.3
 [0.13.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.13.0
+[0.14.0]: https://github.com/linagora/linid-identity-manager/releases/tag/v0.14.0

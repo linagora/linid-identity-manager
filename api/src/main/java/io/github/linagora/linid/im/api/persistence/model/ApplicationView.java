@@ -29,6 +29,7 @@ package io.github.linagora.linid.im.api.persistence.model;
 import io.github.zorin95670.predicate.FilterType;
 import io.github.zorin95670.processor.annotation.QueryFilter;
 import io.github.zorin95670.processor.annotation.QueryFilterField;
+import io.hypersistence.utils.hibernate.type.array.ListArrayType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -37,6 +38,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -46,6 +48,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.Type;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -108,6 +111,15 @@ public class ApplicationView extends AbstractViewEntity {
     private String type;
 
     /**
+     * Standard OpenID Connect scopes of the application, in order. Each scope adds its standard claims, rendered by
+     * sync-api before the specific claims. Always holds {@code openid}, which gives the {@code sub}.
+     */
+    // Not @JdbcTypeCode(SqlTypes.ARRAY): Hibernate would reuse the JSON type of the other List<String> fields
+    @Column(name = "scopes", nullable = false, columnDefinition = "text[]")
+    @Type(ListArrayType.class)
+    private List<String> scopes;
+
+    /**
      * Additional deployment-specific attributes stored as JSON.
      * <p>
      * This field allows integrators and customers to extend the standard data model
@@ -119,7 +131,8 @@ public class ApplicationView extends AbstractViewEntity {
     private Map<String, Object> extraParameters;
 
     /**
-     * Template used to generate the claims exposed to the application.
+     * Template of the specific claims of the application, rendered after the claims of the scopes: its keys override
+     * them.
      */
     @Column(name = "claims_template", nullable = false)
     @FilterType(type = String.class)

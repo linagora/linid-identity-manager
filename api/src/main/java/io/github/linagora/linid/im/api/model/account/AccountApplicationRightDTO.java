@@ -84,8 +84,8 @@ public class AccountApplicationRightDTO {
     /**
      * Whether the rights wait for a recomputation.
      */
-    @Schema(description = "True when the payload of the account, the script or the claims template of the "
-        + "application changed since the computation: the rights are those of the previous version until the next "
-        + "cycle or a recomputation", example = "false")
+    @Schema(description = "True when the payload of the account, the script, the scopes or the claims template of "
+        + "the application changed since the computation: the rights are those of the previous version until the "
+        + "next cycle or a recomputation", example = "false")
     private Boolean outdated;
 }

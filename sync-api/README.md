@@ -60,6 +60,19 @@ handshake the clients without a certificate signed by a CA of `SSL_CLIENT_TRUSTS
 
 ---
 
+## Claims
+
+The claims of an application are the claims of each of its scopes, in their order, then its specific claims template.
+The claims of the five standard OpenID Connect scopes (`openid`, `profile`, `email`, `address`, `phone`) come from the
+JSON templates of `sync-data.job.scopes`. The defaults are in `src/main/resources/application.yaml`, and the file of
+`EXTERNAL_CONFIGURATION` can override any of them. `ScopeClaimsServiceImpl` checks them against OpenID Connect Core
+1.0 (claims of the scope only, of their type, null and empty claims left out): the startup fails on an invalid
+template, and a pair whose scope claims break these rules is in error.
+
+👉 Rules and defaults: [docs/configuration/application/config-files.md](../docs/configuration/application/config-files.md#-claims-of-the-scopes--sync-datajobscopes)
+
+---
+
 ## Endpoints
 
 | Endpoint                                   | Description                                          |

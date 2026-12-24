@@ -9,6 +9,10 @@ Feature: Test API Application endpoints
   ## 103 Should return 400 with another application with same code
   ## 104 Should return 400 with invalid application code
   ## 105 Should create an application with empty extra parameters when they are omitted
+  ## 106 Should create an application with the openid scope and empty specific claims when both are omitted
+  ## 107 Should return 400 with invalid scopes
+  ## 108 Should create an application with scopes and store a blank specific claims template as {}
+  ## 109 Should add the openid scope when the scopes omit it, on creation and on update
 
   ################## Find All (GET /applications) ####################
   ## 201 Should return paginated list of applications
@@ -27,6 +31,8 @@ Feature: Test API Application endpoints
   ## 503 Should return 400 when updating with a code used by another application
   ## 504 Should return 400 with a bad request payload (missing required fields)
   ## 505 Should keep the extra parameters when the update payload omits them
+  ## 506 Should keep the scopes and the specific claims when the update payload omits them
+  ## 507 Should change the claims template checksum when only the scopes change
 
   ################## Deploy (POST /applications/{id}/deploy) ##########
   ## 601 Should trigger deployment of an application no force
@@ -77,6 +83,7 @@ Feature: Test API Application endpoints
     And  I expect '{{response.body.name}}' is 'Application 101'
     And  I expect '{{response.body.description}}' is 'An application for tests'
     And  I expect '{{response.body.type}}' is 'OIDC'
+    And  I expect '{{response.body.scopes | dump}}' is '["openid"]'
     And  I expect '{{response.body.extraParameters | dump}}' is '{}'
     And  I expect '{{response.body.createdBy}}' is not empty
     And  I expect '{{response.body.updatedBy}}' is not empty
@@ -107,7 +114,6 @@ Feature: Test API Application endpoints
       | code           | null      | "name" | "OIDC" | "{}"           |
       | name           | "app-102" | null   | "OIDC" | "{}"           |
       | type           | "app-102" | "name" | null   | "{}"           |
-      | claimsTemplate | "app-102" | "name" | "OIDC" | null           |
 
   Scenario: 103 - Should return 400 with another application with same code
     When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
@@ -174,6 +180,103 @@ Feature: Test API Application endpoints
     And  I expect '{{response.body.extraParameters | dump}}' is '{}'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.app105Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 106 - Should create an application with the openid scope and empty specific claims when both are omitted
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-106",
+        "name": "Application 106",
+        "type": "OIDC"
+      }
+      """
+    Then I expect status code is 201
+    And  I expect '{{response.body.scopes | dump}}' is '["openid"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{}'
+    And  I store 'app106Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app106Id}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{}'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app106Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario Outline: 107 - Should return 400 with invalid scopes (<case>)
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-107",
+        "name": "Application 107",
+        "type": "OIDC",
+        "scopes": <scopes>
+      }
+      """
+    Then I expect status code is 400
+    And  I expect '{{response.body.errorKey}}' is '<errorKey>'
+
+    # No application is created
+    When I request '{{env.E2E_API_URL}}/applications?code=app-107' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.totalElements}}' is '0'
+
+    Examples:
+      | case               | scopes               | errorKey                          |
+      | non-standard scope | ["openid", "groups"] | error.application.scope.invalid   |
+      | duplicate scope    | ["openid", "openid"] | error.application.scope.duplicate |
+
+  Scenario: 108 - Should create an application with scopes and store a blank specific claims template as {}
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-108",
+        "name": "Application 108",
+        "type": "OIDC",
+        "scopes": ["openid", "profile", "email"],
+        "claimsTemplate": "  "
+      }
+      """
+    Then I expect status code is 201
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","profile","email"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{}'
+    And  I store 'app108Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app108Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 109 - Should add the openid scope when the scopes omit it, on creation and on update
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-109",
+        "name": "Application 109",
+        "type": "OIDC",
+        "scopes": []
+      }
+      """
+    Then I expect status code is 201
+    And  I expect '{{response.body.scopes | dump}}' is '["openid"]'
+    And  I store 'app109Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app109Id}}' with method 'PUT' with body:
+      """
+      {
+        "code": "app-109",
+        "name": "Application 109",
+        "type": "OIDC",
+        "scopes": ["email"]
+      }
+      """
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","email"]'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app109Id}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","email"]'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app109Id}}' with method 'DELETE'
     Then I expect status code is 204
 
   ####################################################
@@ -413,7 +516,6 @@ Feature: Test API Application endpoints
       | code           | null      | "name" | "OIDC" | "{}"           |
       | name           | "app-504" | null   | "OIDC" | "{}"           |
       | type           | "app-504" | "name" | null   | "{}"           |
-      | claimsTemplate | "app-504" | "name" | "OIDC" | null           |
 
   Scenario: 505 - Should keep the extra parameters when the update payload omits them
     When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
@@ -446,6 +548,93 @@ Feature: Test API Application endpoints
     And  I expect '{{response.body.extraParameters | dump}}' is '{"test":"test"}'
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.app505Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 506 - Should keep the scopes and the specific claims when the update payload omits them
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-506",
+        "name": "Application 506",
+        "type": "OIDC",
+        "scopes": ["openid", "email"],
+        "claimsTemplate": "{ \"level\": 1 }"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'app506Id' as '{{response.body.id}}' in context
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app506Id}}' with method 'PUT' with body:
+      """
+      {
+        "code": "app-506",
+        "name": "Application 506 updated",
+        "type": "OIDC"
+      }
+      """
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","email"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{ "level": 1 }'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app506Id}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.name}}' is 'Application 506 updated'
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","email"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{ "level": 1 }'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app506Id}}' with method 'DELETE'
+    Then I expect status code is 204
+
+  Scenario: 507 - Should change the claims template checksum when only the scopes change
+    When I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "app-507",
+        "name": "Application 507",
+        "type": "OIDC",
+        "scopes": ["openid"],
+        "claimsTemplate": "{}"
+      }
+      """
+    Then I expect status code is 201
+    And  I store 'app507Id' as '{{response.body.id}}' in context
+
+    # The checksum is not exposed by the API: it is read in the database, and compared with the SHA-256 of the scopes,
+    # joined by line breaks, of a "---" line and of the claims template, the input of ChecksumService
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When I execute sql request "SELECT claims_template_checksum AS checksum, claims_template_checksum = encode(sha256(convert_to(array_to_string(scopes, chr(10)) || chr(10) || '---' || chr(10) || claims_template, 'UTF8')), 'hex') AS checksum_matches FROM applications WHERE app_id = $1" with values:
+      """
+      [
+        "{{ctx.app507Id}}"
+      ]
+      """
+    Then I expect 1 database results
+    And  I expect '{{ctx.dbResults[0].checksum_matches}}' is 'true'
+    And  I store 'oldChecksum' as '{{ctx.dbResults[0].checksum}}' in context
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app507Id}}' with method 'PUT' with body:
+      """
+      {
+        "code": "app-507",
+        "name": "Application 507",
+        "type": "OIDC",
+        "scopes": ["openid", "email"],
+        "claimsTemplate": "{}"
+      }
+      """
+    Then I expect status code is 200
+
+    When I execute sql request "SELECT claims_template_checksum AS checksum, claims_template_checksum = encode(sha256(convert_to(array_to_string(scopes, chr(10)) || chr(10) || '---' || chr(10) || claims_template, 'UTF8')), 'hex') AS checksum_matches FROM applications WHERE app_id = $1" with values:
+      """
+      [
+        "{{ctx.app507Id}}"
+      ]
+      """
+    Then I expect 1 database results
+    And  I expect '{{ctx.dbResults[0].checksum_matches}}' is 'true'
+    And  I expect '{{ctx.dbResults[0].checksum}}' is not '{{ctx.oldChecksum}}'
+
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.app507Id}}' with method 'DELETE'
     Then I expect status code is 204
 
   ####################################################
@@ -640,13 +829,14 @@ Feature: Test API Application endpoints
     And  I expect '{{response.body.content[0].description}}' is 'System identity manager application'
     And  I expect '{{response.body.content[0].domain}}' is 'Security'
     And  I expect '{{response.body.content[0].type}}' is 'System'
+    And  I expect '{{response.body.content[0].scopes | dump}}' is '["openid"]'
     # The claims template spans several lines: its line breaks are removed to compare it on one line
     And  I expect '{{response.body.content[0].claimsTemplate | replace("\n", "")}}' is '{% raw %}{  "sub": {{ payload.external_id | tojson }},  "email": {{ payload.email | tojson }}}{% endraw %}'
 
-    # The checksum is not exposed by the API: it is read in the database, and compared with the SHA-256 of the claims
-    # template, the algorithm of ChecksumService
+    # The checksum is not exposed by the API: it is read in the database, and compared with the SHA-256 of the scopes,
+    # joined by line breaks, of a "---" line and of the claims template, the input of ChecksumService
     Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
-    When I execute sql request "SELECT claims_template_checksum = encode(sha256(convert_to(claims_template, 'UTF8')), 'hex') AS checksum_matches FROM applications WHERE code = 'LINID'"
+    When I execute sql request "SELECT claims_template_checksum = encode(sha256(convert_to(array_to_string(scopes, chr(10)) || chr(10) || '---' || chr(10) || claims_template, 'UTF8')), 'hex') AS checksum_matches FROM applications WHERE code = 'LINID'"
     Then I expect 1 database results
     And  I expect '{{ctx.dbResults[0].checksum_matches}}' is 'true'
 

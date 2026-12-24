@@ -36,7 +36,7 @@ package io.github.linagora.linid.im.sync.persistence.model;
  *
  * @param payloadChecksum        the current checksum of the payload of the account
  * @param scriptChecksum         the current checksum of the script of the application
- * @param claimsTemplateChecksum the current checksum of the claims template of the application
+ * @param claimsTemplateChecksum the current checksum of the scopes and the claims template of the application
  */
 public record PairChecksums(String payloadChecksum, String scriptChecksum, String claimsTemplateChecksum) {
 }

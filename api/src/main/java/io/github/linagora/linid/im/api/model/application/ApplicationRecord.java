@@ -26,10 +26,12 @@
 
 package io.github.linagora.linid.im.api.model.application;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -37,15 +39,20 @@ import java.util.Map;
  *
  * <p>The {@code roles} are intentionally omitted: they are managed as a sub-resource, through the
  * {@code /applications/{applicationId}/roles} endpoints. The {@code claimsTemplateChecksum} is computed from
- * the {@code claimsTemplate} by the service and is therefore not part of the request. The {@code script}, its
- * {@code scriptChecksum}, the {@code deployedAt} date and the {@code configuration} are managed by a separate
- * process and are therefore not part of the request.</p>
+ * the {@code scopes} and the {@code claimsTemplate} by the service and is therefore not part of the request. The
+ * {@code script}, its {@code scriptChecksum}, the {@code deployedAt} date and the {@code configuration} are managed
+ * by a separate process and are therefore not part of the request.</p>
  *
  * @param code           functional unique identifier of the application
  * @param name           human-readable name of the application
  * @param description     optional free-text description of the application
  * @param type           type of the application
- * @param claimsTemplate template used to generate the claims of the application
+ * @param scopes         standard OpenID Connect scopes of the application, each adding its standard claims, stored
+ *                       in the standard order whatever their order, with {@code openid} even when omitted;
+ *                       {@code ["openid"]} on creation and the stored scopes on update when {@code null}
+ * @param claimsTemplate template of the specific claims of the application, rendered after the claims of the
+ *                       scopes; {@code {}} when blank, on creation when {@code null}, and the stored template on
+ *                       update when {@code null}
  * @param domain         optional domain associated with the application
  * @param extraParameters additional deployment-specific attributes stored as JSON.
  */
@@ -65,8 +72,19 @@ public record ApplicationRecord(
     @NotBlank @Schema(description = "Type of the application", example = "OIDC")
     String type,
 
-    @NotBlank @Schema(description = "Template used to generate the claims of the application",
-        example = "{ \"sub\": \"{{ id }}\" }")
+    @ArraySchema(
+        arraySchema = @Schema(description = "Standard OpenID Connect scopes of the application (openid, profile, "
+            + "email, address, phone), each adding its standard claims, stored in this order whatever the order "
+            + "given. openid is always stored, even when omitted from the list. Defaults to "
+            + "[\"openid\"] on creation; the stored scopes are kept when omitted on update",
+            example = "[\"openid\", \"email\"]"),
+        schema = @Schema(allowableValues = {"openid", "profile", "email", "address", "phone"}))
+    List<String> scopes,
+
+    @Schema(description = "Template of the specific claims of the application, rendered after the claims of the "
+        + "scopes, whose keys it can override. Stored as {} when blank, or when omitted on creation; the stored "
+        + "template is kept when omitted on update",
+        example = "{ \"roles\": {{ roles | tojson }} }")
     String claimsTemplate,
 
     @Schema(description = "Optional domain associated with the application", example = "Security")

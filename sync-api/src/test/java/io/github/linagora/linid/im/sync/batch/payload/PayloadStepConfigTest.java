@@ -348,7 +348,7 @@ class PayloadStepConfigTest {
     }
 
     private static SyncDataProperties properties(final String mapping) {
-        return new SyncDataProperties(Map.of("accounts", new SourceProperties("act_id")), mapping);
+        return new SyncDataProperties(Map.of("accounts", new SourceProperties("act_id")), mapping, Map.of());
     }
 
     private PayloadProcessor processor(final String mapping) {

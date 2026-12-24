@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS applications
     description              TEXT,
     type                     VARCHAR(255) NOT NULL,
     extra_parameters         JSONB        NOT NULL DEFAULT '{}'::JSONB,
-    claims_template          TEXT         NOT NULL,
+    scopes                   TEXT[]       NOT NULL DEFAULT ARRAY ['openid']::TEXT[],
+    claims_template          TEXT         NOT NULL DEFAULT '{}',
     claims_template_checksum TEXT         NOT NULL,
     script                   TEXT,
     script_checksum          TEXT,
@@ -16,7 +17,9 @@ CREATE TABLE IF NOT EXISTS applications
     created_by               UUID,
     updated_by               UUID,
     insert_date              TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    update_date              TIMESTAMPTZ  NOT NULL DEFAULT now()
+    update_date              TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT ck_applications_scopes CHECK (scopes <@ ARRAY ['openid', 'profile', 'email', 'address', 'phone']::TEXT[]
+        AND 'openid' = ANY (scopes))
 );
 
 CREATE UNIQUE INDEX idx_applications_code ON applications (code);
@@ -35,7 +38,7 @@ CREATE TRIGGER tg_applications_audit
     FOR EACH ROW
 EXECUTE FUNCTION f_audit();
 
-COMMENT ON TABLE applications IS 'Table storing application definitions, including identification, claims template, optional provisioning script and configuration, and audit data.';
+COMMENT ON TABLE applications IS 'Table storing application definitions, including identification, scopes and specific claims template, optional provisioning script and configuration, and audit data.';
 
 COMMENT ON COLUMN applications.app_id IS 'Primary key. UUID automatically generated for each application.';
 COMMENT ON COLUMN applications.code IS 'Functional unique identifier of the application. Unique constraint enforced.';
@@ -43,8 +46,9 @@ COMMENT ON COLUMN applications.name IS 'Human-readable name of the application.'
 COMMENT ON COLUMN applications.description IS 'Optional free-text description of the application.';
 COMMENT ON COLUMN applications.type IS 'Type of the application.';
 COMMENT ON COLUMN applications.extra_parameters IS 'JSONB column containing custom attributes and metadata defined by the deployment. Intended for customer-specific or integration-specific extensions that are not part of the standard data model.';
-COMMENT ON COLUMN applications.claims_template IS 'Template used to generate the claims exposed to the application.';
-COMMENT ON COLUMN applications.claims_template_checksum IS 'SHA-256 checksum (lowercase hexadecimal) computed by the API from the claims template. Used to detect changes to the claims template.';
+COMMENT ON COLUMN applications.scopes IS 'Standard OpenID Connect scopes of the application (openid, profile, email, address, phone), in order. Each scope adds its standard claims, whose templates are defined in the sync-api configuration. Always holds openid, which gives the sub.';
+COMMENT ON COLUMN applications.claims_template IS 'Template of the specific claims of the application, rendered after the claims of the scopes: its keys override them. ''{}'' when the application has no specific claim.';
+COMMENT ON COLUMN applications.claims_template_checksum IS 'SHA-256 checksum (lowercase hexadecimal) computed by the API from the scopes joined by a newline, then a newline, ---, a newline, then the claims template. Used to detect changes to the claims of the application.';
 COMMENT ON COLUMN applications.script IS 'Optional OPA Rego policy script stored to compute the access rights of the application.';
 COMMENT ON COLUMN applications.script_checksum IS 'Deterministic hash (e.g. SHA-256) computed from the script. Used to detect changes to the script. NULL when no script is defined.';
 COMMENT ON COLUMN applications.deployed_at IS 'Optional date and time when the application script was deployed on OPA. Stored in UTC (TIMESTAMPTZ). NULL when the application has not yet been deployed or requires redeployment.';
@@ -54,6 +58,8 @@ COMMENT ON COLUMN applications.created_by IS 'Identifier of the creator of this 
 COMMENT ON COLUMN applications.updated_by IS 'Identifier of the last updater of this record (user, service, or system).';
 COMMENT ON COLUMN applications.insert_date IS 'Date and time when the application record was created. Default is now(). Stored in UTC (TIMESTAMPTZ).';
 COMMENT ON COLUMN applications.update_date IS 'Date and time when the application record was last updated. Default is now(). Stored in UTC (TIMESTAMPTZ).';
+
+COMMENT ON CONSTRAINT ck_applications_scopes ON applications IS 'Ensures that the scopes are standard OpenID Connect scopes and that they hold openid.';
 
 COMMENT ON INDEX idx_applications_code IS 'Unique index on code to enforce uniqueness and improve query performance when searching by code.';
 

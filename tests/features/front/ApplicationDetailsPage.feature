@@ -26,7 +26,11 @@ Feature: Test Application details page display
   ################## Profile panel edition ##################
   ## 201 Edit dialog should open with the current values and close on cancel
   ## 202 Edit dialog should display required validation errors on empty required fields
-  ## 203 Should edit the application and display the updated values in the panel
+  ## 203 Should edit the application and display the updated values in the panel, keeping its scopes
+
+  ################## Scopes edition ##################
+  ## 204 Scopes dialog should open with the scopes, except openid, and the specific scopes, and close on cancel
+  ## 205 Should edit the scopes and the specific scopes and display them in the scopes section
 
   ################## Export application script ##################
   ## 301 Export button should be enabled
@@ -112,8 +116,13 @@ Feature: Test Application details page display
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--description"] [data-cy="value"]' contains "An application for the details page tests"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--deployedAt"] [data-cy="title"]' contains "Déployée le"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--deployedAt"] [data-cy="value"]' contains "-"
-    And  I expect the HTML element '[data-cy="details-section_claims"]' to be visible
-    And  I expect the HTML element '[data-cy="details-section_claims"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "id"'
+    And  I expect the HTML element '[data-cy="details-section_scopes"]' to be visible
+    And  I expect the HTML element '[data-cy="details-section_scopes"]' contains "Scopes de l'application"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"]' contains "Scopes standards OIDC"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--claimsTemplate"]' contains "Scopes spécifiques"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"] [data-cy="value"]' contains "OpenID"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "id"'
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="form-dialog-button"]' contains "Modifier les scopes"
     And  I expect the HTML element '[data-cy="details-section_audit"]' to be visible
     And  I expect the HTML element '[data-cy="details-section_audit"] [data-cy="information-card--createdBy"]' contains "admin_fn admin_ln"
     And  I expect the HTML element '[data-cy="entity-profile-panel_back-button"]' contains "Liste des applications"
@@ -380,14 +389,15 @@ Feature: Test Application details page display
     And  I expect the HTML element '[data-cy="field_type"]' to have value "OIDC"
     And  I expect the HTML element '[data-cy="field_domain"]' to have value "Security"
     And  I expect the HTML element '[data-cy="field_description"]' to have value "An application for the details page tests"
-    And  I expect the HTML element '[data-cy="field_claimsTemplate"]' to have value '{ "sub": "id" }'
     And  I expect the HTML element '[data-cy="form-dialog_field-container_code"]' contains "Code *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_name"]' contains "Nom *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_type"]' contains "Type *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_domain"]' contains "Domaine applicatif"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_domain"]' not contains "Domaine applicatif *"
     And  I expect the HTML element '[data-cy="form-dialog_field-container_description"]' not contains "Description *"
-    And  I expect the HTML element '[data-cy="form-dialog_field-container_claimsTemplate"]' contains "Modèle de génération des claims *"
+    # The scopes and the specific claims are edited in their own section
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="form-dialog_field-container_claimsTemplate"]' not exists
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="form-dialog_field-container_scopes"]' not exists
     And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_confirm"]' contains "Enregistrer"
     And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="button_cancel"]' contains "Annuler"
     When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
@@ -403,8 +413,6 @@ Feature: Test Application details page display
     Then I expect the HTML element '[data-cy="form-dialog_field-container_name"]' contains "Ce champ est requis."
     When I clear the text in the HTML element '[data-cy="field_type"]'
     Then I expect the HTML element '[data-cy="form-dialog_field-container_type"]' contains "Ce champ est requis."
-    When I clear the text in the HTML element '[data-cy="field_claimsTemplate"]'
-    Then I expect the HTML element '[data-cy="form-dialog_field-container_claimsTemplate"]' contains "Ce champ est requis."
     When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '[data-cy="entity-profile-panel_subtitle"]' contains "app-detail-101"
@@ -418,8 +426,6 @@ Feature: Test Application details page display
     And  I set the text "Identity" in the HTML element '[data-cy="field_domain"]'
     And  I clear the text in the HTML element '[data-cy="field_description"]'
     And  I set the text "An edited application" in the HTML element '[data-cy="field_description"]'
-    And  I clear the text in the HTML element '[data-cy="field_claimsTemplate"]'
-    And  I set the text '{% raw %}{{} "sub": "login" }{% endraw %}' in the HTML element '[data-cy="field_claimsTemplate"]'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Application modifiée avec succès."
@@ -427,7 +433,52 @@ Feature: Test Application details page display
     And  I expect the HTML element '[data-cy="entity-profile-panel_subtitle"]' contains "app-detail-101"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--domain"] [data-cy="value"]' contains "Identity"
     And  I expect the HTML element '[data-cy="entity-profile-panel"] [data-cy="information-card--description"] [data-cy="value"]' contains "An edited application"
-    And  I expect the HTML element '[data-cy="details-section_claims"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "login"'
+    # The panel does not send the scopes and the specific claims: the API keeps them
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"] [data-cy="value"]' contains "OpenID"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "id"'
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.applicationId}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{ "sub": "id" }'
+
+    ###########################################################
+    ################## Scopes edition #########################
+    ###########################################################
+
+    ## 204 Scopes dialog should open with the scopes, except openid, and the specific scopes, and close on cancel
+    When I click on '[data-cy="details-section_scopes"] [data-cy="form-dialog-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    And  I expect the HTML element '[data-cy="form-dialog"]' contains "Modifier les scopes de Application Detail 101 edited"
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_scopes"]' contains "Scopes standards OIDC"
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_scopes"]' contains "Chaque scope ajoute ses claims standards. openid, qui donne le sub, est toujours ajouté."
+    And  I expect the HTML element '[data-cy="form-dialog"] [role="checkbox"]:has([data-cy="field_scopes_profile"])' to have attribute "aria-checked" with value "false"
+    # openid cannot be chosen: every application keeps it
+    And  I expect the HTML element '[data-cy="form-dialog"] [data-cy="field_scopes_openid"]' not exists
+    And  I expect the HTML element '[data-cy="field_claimsTemplate"]' to have value '{ "sub": "id" }'
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_claimsTemplate"]' contains "Scopes spécifiques"
+    And  I expect the HTML element '[data-cy="form-dialog_field-container_claimsTemplate"]' contains "Modèle JSON ajouté après les claims des scopes standards OIDC, peut les remplacer."
+    When I click on '[data-cy="form-dialog"] [data-cy="button_cancel"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+
+    ## 205 Should edit the scopes and the specific scopes and display them in the scopes section
+    When I click on '[data-cy="details-section_scopes"] [data-cy="form-dialog-button"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
+    When I click on '[data-cy="form-dialog"] [data-cy="field_scopes_profile"]'
+    Then I expect the HTML element '[data-cy="form-dialog"] [role="checkbox"]:has([data-cy="field_scopes_profile"])' to have attribute "aria-checked" with value "true"
+    When I clear the text in the HTML element '[data-cy="field_claimsTemplate"]'
+    And  I set the text '{% raw %}{{} "sub": "login" }{% endraw %}' in the HTML element '[data-cy="field_claimsTemplate"]'
+    And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
+    Then I expect the HTML element '[data-cy="form-dialog"]' not exists
+    And  I expect the HTML element '.q-notification__message' contains "Scopes modifiés avec succès."
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"] [data-cy="value"]' contains "Profil"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"] [data-cy="value"]' contains "OpenID"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "login"'
+    And  I expect the HTML element '[data-cy="entity-profile-panel_title"]' contains "Application Detail 101 edited"
+    When I request '{{env.E2E_API_URL}}/applications/{{ctx.applicationId}}' with method 'GET'
+    Then I expect status code is 200
+    And  I expect '{{response.body.scopes | dump}}' is '["openid","profile"]'
+    And  I expect '{{response.body.claimsTemplate}}' is '{ "sub": "login" }'
+    And  I expect '{{response.body.name}}' is 'Application Detail 101 edited'
 
     ###########################################################
     ################## Export application script ##############
@@ -508,14 +559,14 @@ Feature: Test Application details page display
     And   I expect '{{ctx.dbResults[0].external_id}}' is 'user4'
     And   I expect '{{ctx.dbResults[0].allow}}' is 'true'
     And   I expect '{{ctx.dbResults[0].roles}}' is '["agent"]'
-    And   I expect '{{ctx.dbResults[0].claims}}' is '{"login": "user4@example.com", "allowed": true, "profiles": ["agent"]}'
+    And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "user4", "login": "user4@example.com", "allowed": true, "profiles": ["agent"]}'
     And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
 
     # user5 has no group: only force_allow allows it
     And   I expect '{{ctx.dbResults[1].external_id}}' is 'user5'
     And   I expect '{{ctx.dbResults[1].allow}}' is 'true'
     And   I expect '{{ctx.dbResults[1].roles}}' is '["requester"]'
-    And   I expect '{{ctx.dbResults[1].claims}}' is '{"login": "user5@example.com", "allowed": true, "profiles": ["requester"]}'
+    And   I expect '{{ctx.dbResults[1].claims}}' is '{"sub": "user5", "login": "user5@example.com", "allowed": true, "profiles": ["requester"]}'
     And   I expect '{{ctx.dbResults[1].to_compute}}' is 'false'
 
     ## 306 Accounts card - should display the accounts with rights once the recomputation is complete
@@ -841,6 +892,10 @@ Feature: Test Application details page display
     And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="generic-editable-table-card_add-button"]' not exists
     And  I expect the HTML element '[data-cy="delete-button_00000000-0000-4000-8000-00000000c00e"]' not exists
     And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(1) [data-cy="entity-cell-table_actions_00000000-0000-4000-8000-00000000c00e"]' not exists
+    # The auditor reads the scopes and the specific claims, without the button editing them
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--scopes"] [data-cy="value"]' contains "OpenID"
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="information-card--claimsTemplate"] [data-cy="value"]' contains '"sub": "id"'
+    And  I expect the HTML element '[data-cy="details-section_scopes"] [data-cy="form-dialog-button"]' not exists
 
     When I request '{{env.E2E_API_URL}}/applications/{{ctx.objectId}}' with method 'DELETE'
     Then I expect status code is 204

@@ -1210,14 +1210,14 @@ Feature: Test Account details page display
     And   I expect '{{ctx.dbResults[0].app_code}}' is 'dev-platform'
     And   I expect '{{ctx.dbResults[0].allow}}' is 'true'
     And   I expect '{{ctx.dbResults[0].roles}}' is '["developer", "maintainer"]'
-    And   I expect '{{ctx.dbResults[0].claims}}' is '{"uid": "user3", "teams": ["Division A1", "Team Beta"], "groups": ["all-staff", "developers"], "allowed": true}'
+    And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "user3", "uid": "user3", "teams": ["Division A1", "Team Beta"], "groups": ["all-staff", "developers"], "allowed": true}'
     And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
 
     # helpdesk gives the signal allow to the group all-staff, but force_disallow prevails for the group developers
     And   I expect '{{ctx.dbResults[1].app_code}}' is 'helpdesk'
     And   I expect '{{ctx.dbResults[1].allow}}' is 'false'
     And   I expect '{{ctx.dbResults[1].roles}}' is '[]'
-    And   I expect '{{ctx.dbResults[1].claims}}' is '{"login": "user3@example.com", "allowed": false, "profiles": []}'
+    And   I expect '{{ctx.dbResults[1].claims}}' is '{"sub": "user3", "login": "user3@example.com", "allowed": false, "profiles": []}'
     And   I expect '{{ctx.dbResults[1].to_compute}}' is 'false'
 
     # intranet allows Team Beta, and gives the role editor to the group developers

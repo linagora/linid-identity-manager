@@ -4,6 +4,7 @@ SELECT a.app_id,
        a.name,
        a.description,
        a.type,
+       a.scopes,
        a.claims_template,
        a.script,
        a.script IS NOT NULL                                            AS "has_script",
@@ -27,7 +28,8 @@ COMMENT ON COLUMN applications_view.code IS 'Functional unique identifier of the
 COMMENT ON COLUMN applications_view.name IS 'Human-readable name of the application.';
 COMMENT ON COLUMN applications_view.description IS 'Optional free-text description of the application.';
 COMMENT ON COLUMN applications_view.type IS 'Type of the application.';
-COMMENT ON COLUMN applications_view.claims_template IS 'Template used to generate the claims exposed to the application.';
+COMMENT ON COLUMN applications_view.scopes IS 'Standard OpenID Connect scopes of the application, in order. Each scope adds its standard claims. Always holds openid, which gives the sub.';
+COMMENT ON COLUMN applications_view.claims_template IS 'Template of the specific claims of the application, rendered after the claims of the scopes: its keys override them.';
 COMMENT ON COLUMN applications_view.has_script IS 'Indicates whether an OPA Rego policy script is defined for the application.';
 COMMENT ON COLUMN applications_view.script IS 'Optional OPA Rego policy script stored to compute the access rights of the application.';
 COMMENT ON COLUMN applications_view.script_checksum IS 'Deterministic hash computed from the script. NULL when no script is defined.';

@@ -9,6 +9,7 @@ Feature: Test API application recompute endpoint
   ## 104 Should return 404 for an unknown application id
   ## 105 Should answer that a recomputation is already running without starting a new one
   ## 106 Should store the payloads of the accounts and the rights on the recomputed application only
+  ## 107 Should store the claims of the scopes merged with the specific claims, and compute them again when the scopes change
 
   ################## Status (GET /applications/{id}/recompute-rights) ##############
   ## 201 Should answer that no recomputation of the application is running
@@ -267,6 +268,7 @@ Feature: Test API application recompute endpoint
         "code": "e2e-application-recomputed",
         "name": "E2E application recomputed",
         "type": "OIDC",
+        "scopes": ["openid"],
         "claimsTemplate": "{% raw %}{ \"sub\": {{ payload.external_id | tojson }}, \"email\": {{ payload.email | tojson }}, \"units\": {{ payload.organizational_units | tojson }}, \"allowed\": {{ allow | tojson }}, \"roles\": {{ roles | tojson }} }{% endraw %}"
       }
       """
@@ -327,6 +329,7 @@ Feature: Test API application recompute endpoint
         "code": "e2e-application-not-recomputed",
         "name": "E2E application not recomputed",
         "type": "OIDC",
+        "scopes": ["openid"],
         "claimsTemplate": "{% raw %}{ \"uid\": {{ payload.external_id | tojson }}, \"profiles\": {{ roles | tojson }} }{% endraw %}"
       }
       """
@@ -431,6 +434,144 @@ Feature: Test API application recompute endpoint
     Then  I expect status code is 204
 
     When  I request '{{env.E2E_API_URL}}/applications/{{ctx.otherAppId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+    When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'
+    Then  I expect status code is 204
+
+  Scenario: 107 - Should store the claims of the scopes merged with the specific claims, and compute them again when the scopes change
+    # The sync_api database is the one of the lock awaited after each recomputation
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "sync_api"
+
+    When  I request '{{env.E2E_API_URL}}/accounts' with method 'POST' with body:
+      """
+      {
+        "externalId": "ext-application-recompute-107",
+        "lastname": "Doe",
+        "firstname": "John",
+        "email": "application-recompute-107@example.com",
+        "validityPeriod": {
+          "start": "2080-01-01T00:00:00Z",
+          "end": "2100-01-01T00:00:00Z"
+        },
+        "organizationalUnit": "00000000-0000-4000-8000-0000000000b1",
+        "roleId": "00000000-0000-4000-8000-00000000f001",
+        "extraParameters": {}
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'accountId' as '{{response.body.id}}' in context
+
+    # The specific claims override email_verified, given true by the email scope. The payload of the e2e mapping has
+    # no address: the address scope gives no claim
+    When  I request '{{env.E2E_API_URL}}/applications' with method 'POST' with body:
+      """
+      {
+        "code": "e2e-application-recompute-107",
+        "name": "E2E application recompute 107",
+        "type": "OIDC",
+        "scopes": ["openid", "profile", "email", "address"],
+        "claimsTemplate": "{% raw %}{ \"email_verified\": false, \"roles\": {{ roles | tojson }} }{% endraw %}"
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'appId' as '{{response.body.id}}' in context
+
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/roles' with method 'POST' with body:
+      """
+      {
+        "name": "editor"
+      }
+      """
+    Then  I expect status code is 201
+
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/rules' with method 'POST' with body:
+      """
+      {
+        "code": "RULE_1",
+        "priority": 1,
+        "script": "roles contains \"editor\" if input.email == \"application-recompute-107@example.com\"",
+        "disabled": false
+      }
+      """
+    Then  I expect status code is 201
+    And   I store 'ruleId' as '{{response.body.id}}' in context
+
+    # Rules are created disabled: enabling the rule adds it to the script of the application
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/rules/{{ctx.ruleId}}' with method 'PUT' with body:
+      """
+      {
+        "code": "RULE_1",
+        "priority": 1,
+        "script": "roles contains \"editor\" if input.email == \"application-recompute-107@example.com\"",
+        "disabled": false
+      }
+      """
+    Then  I expect status code is 200
+
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/deploy' with method 'POST'
+    Then  I expect status code is 200
+
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/recompute-rights' with method 'POST'
+    Then  I expect status code is 202
+    And   I expect '{{response.body.alreadyRunning}}' is 'false'
+
+    # Lock key of the recomputation of the application, computed as in scenario 106
+    When  I execute sql request "SELECT (('x' || substr(id, 1, 8))::bit(32) # ('x' || substr(id, 9, 8))::bit(32) # ('x' || substr(id, 17, 8))::bit(32) # ('x' || substr(id, 25, 8))::bit(32))::int AS key FROM replace('{{ctx.appId}}', '-', '') AS id"
+    Then  I store 'lockKey' as '{{ctx.dbResults[0].key}}' in context
+    # Waits for the end of the job, which holds its lock until then (see scenario 106)
+    When  I execute sql request "SELECT pg_advisory_lock(4, {{ctx.lockKey}})"
+    And   I execute sql request "SELECT pg_advisory_unlock(4, {{ctx.lockKey}})"
+
+    # The claims of the openid, profile and email scopes, then the specific claims. The jsonb text sorts the keys by
+    # length
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "SELECT claims::text AS claims, to_compute FROM computed_rights JOIN account_computed_rights_view USING (act_id, app_id) WHERE act_id = $1 AND app_id = $2" with values:
+      """
+      [
+        "{{ctx.accountId}}",
+        "{{ctx.appId}}"
+      ]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "ext-application-recompute-107", "name": "John Doe", "email": "application-recompute-107@example.com", "roles": ["editor"], "given_name": "John", "family_name": "Doe", "email_verified": false}'
+    And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
+
+    # Only the scopes change: the checksum of the claims changes, so the pair is computed again
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'PUT' with body:
+      """
+      {
+        "code": "e2e-application-recompute-107",
+        "name": "E2E application recompute 107",
+        "type": "OIDC",
+        "scopes": ["openid"],
+        "claimsTemplate": "{% raw %}{ \"email_verified\": false, \"roles\": {{ roles | tojson }} }{% endraw %}"
+      }
+      """
+    Then  I expect status code is 200
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "sync_api"
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}/recompute-rights' with method 'POST'
+    Then  I expect status code is 202
+    And   I expect '{{response.body.alreadyRunning}}' is 'false'
+    # Waits for the end of the job, which holds its lock until then (see scenario 106)
+    When  I execute sql request "SELECT pg_advisory_lock(4, {{ctx.lockKey}})"
+    And   I execute sql request "SELECT pg_advisory_unlock(4, {{ctx.lockKey}})"
+
+    Given I setup database with driver "postgres" host "{{env.E2E_DATABASE_HOST}}" port 5432 user "{{env.E2E_DATABASE_ADMIN_USER}}" password "{{env.E2E_DATABASE_ADMIN_PASSWORD}}" database "{{env.E2E_DATABASE_NAME}}"
+    When  I execute sql request "SELECT claims::text AS claims, to_compute FROM computed_rights JOIN account_computed_rights_view USING (act_id, app_id) WHERE act_id = $1 AND app_id = $2" with values:
+      """
+      [
+        "{{ctx.accountId}}",
+        "{{ctx.appId}}"
+      ]
+      """
+    Then  I expect 1 database results
+    And   I expect '{{ctx.dbResults[0].claims}}' is '{"sub": "ext-application-recompute-107", "roles": ["editor"], "email_verified": false}'
+    And   I expect '{{ctx.dbResults[0].to_compute}}' is 'false'
+
+    # Deletes the test data: the rights and the payload are deleted with the application and the account
+    When  I request '{{env.E2E_API_URL}}/applications/{{ctx.appId}}' with method 'DELETE'
     Then  I expect status code is 204
 
     When  I request '{{env.E2E_API_URL}}/accounts/{{ctx.accountId}}' with method 'DELETE'

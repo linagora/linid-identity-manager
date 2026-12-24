@@ -147,6 +147,30 @@ sync:
     # Each pair costs an OPA call, during which the chunk holds a connection of the linid-api pool
     chunk-size: ${SYNC_COMPUTE_CHUNK_SIZE:100}
 
+sync-data:
+  job:
+    # Claims added by each scope (OpenID Connect Core 1.0, 5.4): JSON object templates, rendered like the claims
+    # template of the applications. The sources and the payload mapping come from EXTERNAL_CONFIGURATION, which can also
+    # override any of these templates: its entries are merged with these ones. Each template may only give the standard
+    # claims of its scope, of their type; the claims rendered as null or as an empty string are left out. The startup
+    # fails when a standard scope has no template, when another scope is configured, or when a template breaks these
+    # rules
+    scopes:
+      openid: |
+        { "sub": {{ payload.external_id | tojson }} }
+      profile: |
+        {
+          "name": {{ ((payload.firstname or '') ~ ' ' ~ (payload.lastname or '')) | trim | tojson }},
+          "given_name": {{ payload.firstname | tojson }},
+          "family_name": {{ payload.lastname | tojson }}
+        }
+      email: |
+        {% if payload.email %}{ "email": {{ payload.email | tojson }}, "email_verified": true }{% else %}{}{% endif %}
+      address: |
+        { "address": {{ payload.address | tojson }} }
+      phone: |
+        { "phone_number": {{ payload.phone_number | tojson }} }
+
 opa:
   # OPA server, on which linid-api deploys the policies of the applications
   server-url: ${OPA_SERVER_URL:http://opa:8181}

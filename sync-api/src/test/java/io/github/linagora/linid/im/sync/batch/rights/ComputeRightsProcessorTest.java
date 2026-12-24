@@ -251,8 +251,8 @@ class ComputeRightsProcessorTest {
     }
 
     private static AccountComputedRightView pair(final UUID accountId, final UUID applicationId) {
-        return new AccountComputedRightView(accountId, "jdoe", applicationId, "APP", "{}", Map.of("sub", "jdoe"),
-            "payload-checksum", "script-checksum", "claims-template-checksum", true);
+        return new AccountComputedRightView(accountId, "jdoe", applicationId, "APP", "{}", List.of(),
+            Map.of("sub", "jdoe"), "payload-checksum", "script-checksum", "claims-template-checksum", true);
     }
 
     private static ApplicationRole role(final UUID applicationId, final String name) {

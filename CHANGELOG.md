@@ -34,6 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the **status of a recomputation of the rights**: `GET /accounts/{id}/recompute-rights` and
   `GET /applications/{id}/recompute-rights` answer `{ "running": true }` from the request of a recomputation to the end
   of its job, on any `sync-api` instance, which exposes the same endpoints.
+- Added the **scopes** of the applications: a list of standard OpenID Connect scopes (`openid`, `profile`, `email`,
+  `address`, `phone`), stored in that order, set when an application is created or updated. Every application holds
+  `openid`, the `LINID` application included: it is the default on creation, and the API adds it when a request omits
+  it. Changing the scopes computes the claims of the application again.
+- Added the **claims of the scopes** to the claims computed by `sync-api`: each scope adds its standard claims,
+  rendered from the templates of the new `sync-data.job.scopes` property (defaults in `application.yaml`, each one
+  overridable in the file of `EXTERNAL_CONFIGURATION`) and checked against OpenID Connect Core 1.0, then the specific
+  claims template of the application overrides them. A claim rendered as `null` or as an empty string is left out.
+  `sync-api` no longer starts when a template of the scopes breaks these rules. A change of these templates only
+  applies to the claims computed afterwards.
 
 #### Frontend
 
@@ -49,6 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page for its owner and the accounts administrators and auditors.
 - The **recompute buttons** of the account and application pages wait for the end of the recomputation, then reload
   these cards.
+- Added the **standard OIDC scopes** to the creation form of the applications, and an **Application scopes** section to
+  their details page, showing the standard OIDC scopes and the specific scopes (the specific claims template), with a
+  button editing both. `openid`, always added by the API, is not offered among the scopes to check.
+- Added a **pattern validation on the external identifier** of the account creation form: only printable ASCII
+  characters (without accents), up to 255, are accepted.
 
 #### Documentation
 
@@ -80,9 +95,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PUT /organizational-units/{id}/status/*`. They answer the lifecycle, without the computed status, instead of the
   account or the organizational unit. The reactivation of an organizational unit with a `validityEnd` gets
   `400 Bad Request`.
+- Made the **claims template** of the applications optional: an absent or blank one is stored as `{}`, and an update
+  without it keeps the stored one, as an update without `scopes` keeps the stored scopes. It now holds the specific
+  claims only, added after the claims of the scopes.
+- Computed `claims_template_checksum` from the scopes and the claims template, so that a change of the scopes also
+  makes the computed rights of the application outdated. The migrations `V10`, `V13`, `V17`, `V23`, `V32`, `V34` and
+  `V35` are edited in place: the existing dev and e2e databases must be recreated.
+- Added `firstname` and `lastname` to the payload `mapping` of the dev and e2e `sync-api` configurations, read by the
+  default template of the `profile` scope: a deployment with its own `mapping` must add them for `profile` to give the
+  names of the accounts.
 
 #### Frontend
 
+- Moved the **claims template** of the applications from the creation form and the edit form of the profile panel to
+  the **Application scopes** section of the details page. The `claims` section of `ApplicationCreationPage.json` and
+  `ApplicationDetailsPage.json` is renamed `scopes`, with its translations (`formSections.claims`, `sections.claims`)
+  and design keys (`form-section-claims`, `sections.claims`): an override of the former keys no longer applies.
 - Moved the **lifecycle** of the account and organizational unit details pages to the `LifecyclePanel` of LinPulsar:
   its banners, info texts, dropdowns, dialogs and requests are configured by the `props` of a `LinPulsar/LifecyclePanel`
   zone, its translations by the `LifecyclePanel` key of the details pages, and its design by the `lifecycle-panel`
@@ -112,6 +140,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PUT /organizational-units/{id}/lifecycle/*` endpoints: a module configuration overriding these actions must do the
   same.
 
+#### Documentation
+
+- Described the scopes of the applications, the claims they add and the `sync-data.job.scopes` property in the claims,
+  `sync-api` and configuration files documentation.
+
 ### Removed
 
 #### Frontend
@@ -128,6 +161,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Security
 
+- Rendered the **templates of `sync-api`** (payload `mapping`, specific claims templates of the applications and
+  templates of the scopes) without nested interpretation: Jinja code held by a value, such as the name of an account,
+  was rendered too, and could add or replace keys of the payload, such as the `external_id` the `sub` claim is usually
+  rendered from.
 - Fixed CVE-2026-150246 affecting the shadow-utils packages (`login`, `passwd` and `login.defs`), removed from the
   images of `linid-api` and `sync-api`, which do not use them.
 - Fixed CVE-2026-118028 affecting Tomcat, upgraded to **11.0.30** in `linid-api` and `sync-api`.

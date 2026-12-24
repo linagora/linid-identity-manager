@@ -36,7 +36,9 @@ export interface ApplicationDTO {
   description?: string;
   /** Type of the application. */
   type: string;
-  /** Template used to generate the claims of the application. */
+  /** Standard OpenID Connect scopes of the application, each adding its standard claims; openid is always present. */
+  scopes: string[];
+  /** Template of the specific claims of the application, added after the claims of its scopes. */
   claimsTemplate: string;
   /** Indicates whether an OPA Rego policy script is defined for the application. */
   hasScript: boolean;

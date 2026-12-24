@@ -117,8 +117,8 @@ public class AccountApplicationRightView {
     private OffsetDateTime computedAt;
 
     /**
-     * Whether the payload of the account, the script or the claims template of the application changed since the last
-     * successful computation.
+     * Whether the payload of the account, the script, the scopes or the claims template of the application changed
+     * since the last successful computation.
      */
     @Column(name = "outdated")
     @FilterType(type = Boolean.class)

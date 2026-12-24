@@ -33,7 +33,8 @@ import java.util.List;
  *
  * @param allow  the allow returned by OPA
  * @param roles  the roles returned by OPA
- * @param claims the claims rendered from the claims template of the application, a JSON object kept as rendered
+ * @param claims the claims, a JSON object: the claims of the scopes of the application merged with its specific claims,
+ *               without the claims that have no value
  */
 public record ComputedRightRecord(boolean allow, List<String> roles, String claims) {
 }

@@ -5,7 +5,8 @@ SELECT 'LINID',
        'Security',
        'System',
        claims_template,
-       encode(sha256(convert_to(claims_template, 'UTF8')), 'hex')
+       -- Checksum of the default scopes, openid only, and of the claims template, computed like the API
+       encode(sha256(convert_to(E'openid\n---\n' || claims_template, 'UTF8')), 'hex')
 FROM (VALUES ('{
   "sub": {{ payload.external_id | tojson }},
   "email": {{ payload.email | tojson }}

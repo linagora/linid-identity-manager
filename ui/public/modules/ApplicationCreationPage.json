@@ -44,12 +44,14 @@
         ]
       },
       {
-        "id": "claims",
+        "id": "scopes",
         "fields": [
           {
-            "name": "claimsTemplate",
-            "input": "TextArea",
-            "required": true
+            "name": "scopes",
+            "input": "CheckboxList",
+            "inputSettings": {
+              "values": ["profile", "email", "address", "phone"]
+            }
           }
         ]
       }

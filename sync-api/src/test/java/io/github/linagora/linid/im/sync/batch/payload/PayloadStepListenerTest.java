@@ -184,7 +184,7 @@ class PayloadStepListenerTest {
     }
 
     private static PayloadStepListener listener(final String mapping) {
-        return new PayloadStepListener(new PayloadServiceImpl(new SyncDataProperties(Map.of(), mapping),
+        return new PayloadStepListener(new PayloadServiceImpl(new SyncDataProperties(Map.of(), mapping, Map.of()),
             new JinjaServiceImpl(), new ChecksumServiceImpl(), JsonMapper.builder().build()));
     }
 }

@@ -25,12 +25,12 @@ Ensuring these are met will allow a smooth setup and avoid common issues.
 
 The LinId database needs the following PostgreSQL roles:
 
-| Role                       | Login | Used by                              | Purpose                                                                                           |
-| -------------------------- | ----- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `DATABASE_ADMIN_USER`      | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                 |
-| `DATABASE_USER`            | Yes   | LinId backend at runtime             | Reads and writes the tables, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
-| `linid_audit_trigger_role` | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                |
-| `linid_runtime_role`       | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions that read what Row-Level Security hides   |
+| Role                       | Login | Used by                              | Purpose                                                                                                                                |
+| -------------------------- | ----- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_ADMIN_USER`      | Yes   | Flyway migrations of LinId backend   | Creates the tables, views, functions and triggers                                                                                      |
+| `DATABASE_USER`            | Yes   | LinId backend at runtime             | Reads and writes the tables, except `audit`, which it only reads, with the grants of [`init_db.sql`](../../docker/init-db/init_db.sql) |
+| `linid_audit_trigger_role` | No    | Owner of the audit trigger functions | Lets the audit triggers write the `*_audit` tables                                                                                     |
+| `linid_runtime_role`       | No    | Granted to `DATABASE_USER`           | Lets LinId backend run the `SECURITY DEFINER` functions that read what Row-Level Security hides                                        |
 
 `DATABASE_USER` must not be a superuser, own the tables or have the `BYPASSRLS` attribute, since PostgreSQL then
 ignores the Row-Level Security policies (see [Row-Level Security](../../api/README.md#row-level-security)). It must

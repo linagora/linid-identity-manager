@@ -72,7 +72,9 @@ Feature: Test Organizational Unit details panel display
     When I click on '[data-cy="lifecycle-buttons-card_suspension"]'
     And  I click on '[data-cy="dropdown-button_item_suspension.immediate"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
-    When I select '.q-menu .q-item:contains("Suspension Reason A")' in '[data-cy="field_reason"]'
+    # This click waits for the end of the opening animation of the dialog, which the selection below does not
+    When I click on '[data-cy="form-dialog_title"]'
+    And  I select '.q-menu .q-item:contains("Suspension Reason A")' in '[data-cy="field_reason"]'
     And  I select '.q-menu .q-item:contains("Suspension Sub-reason A.1")' in '[data-cy="field_subreason"]'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
@@ -384,7 +386,9 @@ Feature: Test Organizational Unit details panel display
     And  I expect the HTML element '[data-cy="generic-editable-table-card"]:eq(0) [data-cy="generic-entity-table"]' contains "Member"
     When I click on '[data-cy="edit-button_{{ctx.attachedAccountId}}"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' to be visible
-    When I select '.q-menu .q-item:contains("Role OUA UI")' in '[data-cy="field_roleId"]'
+    # This click waits for the end of the opening animation of the dialog, which the selection below does not
+    When I click on '[data-cy="form-dialog_title"]'
+    And  I select '.q-menu .q-item:contains("Role OUA UI")' in '[data-cy="field_roleId"]'
     And  I click on '[data-cy="form-dialog"] [data-cy="button_confirm"]'
     Then I expect the HTML element '[data-cy="form-dialog"]' not exists
     And  I expect the HTML element '.q-notification__message' contains "Rôle fonctionnel mis à jour avec succès."
@@ -461,7 +465,8 @@ Feature: Test Organizational Unit details panel display
     Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     When I click on '[data-cy="item_moduleOrganizationalUnitsPage"]'
-    And  I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    Then I expect current url contains "{{ env.E2E_FRONT_URL }}/organizational-units"
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
     And  I set the text "E2E OU Managers 1" in the HTML element '[data-cy="text-search-filter-panel_input"]'
     And  I click on '[data-cy="text-search-filter-panel_search"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
@@ -559,7 +564,8 @@ Feature: Test Organizational Unit details panel display
     Then  I expect current url is "{{ env.E2E_FRONT_URL }}/accounts"
 
     When I click on '[data-cy="item_moduleOrganizationalUnitsPage"]'
-    And  I click on '[data-cy="lin-pulsar-smart-filter-field"]'
+    Then I expect current url contains "{{ env.E2E_FRONT_URL }}/organizational-units"
+    When I click on '[data-cy="lin-pulsar-smart-filter-field"]'
     And  I set the text "E2E OU Managers 2" in the HTML element '[data-cy="text-search-filter-panel_input"]'
     And  I click on '[data-cy="text-search-filter-panel_search"]'
     Then I expect the HTML element '[data-cy="item-row"]' appear 1 times on screen
